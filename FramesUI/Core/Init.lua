@@ -20,23 +20,34 @@ FUI.Widgets = {}
 -- Every addon can turn animation off for all of them (reduced motion).
 if FUI.motion == nil then FUI.motion = true end
 
--- Art lives next to this file, inside whichever addon embeds the winning copy:
--- debugstack names this file's path ("Interface/AddOns/<addon>/.../Core/Init.lua").
-local function FindMediaPath()
+-- Art and fonts live next to this file, inside whichever addon embeds the
+-- winning copy: debugstack names this file's path
+-- ("Interface/AddOns/<addon>/.../Core/Init.lua").
+local function FindFolder()
 	local stack = debugstack and debugstack(1, 1, 0) or ""
 	local folder = stack:match("AddOns[\\/](.-)[\\/]Core[\\/]Init%.lua")
 	if not folder then return nil end
-	return "Interface\\AddOns\\" .. folder:gsub("/", "\\") .. "\\Art\\"
+	return "Interface\\AddOns\\" .. folder:gsub("/", "\\") .. "\\"
 end
 
-FUI.mediaPath = FindMediaPath()
-
--- For hosts whose loader hides the path (embedded through a renamed folder).
-function FUI:SetMediaPath(path)
-	self.mediaPath = path:gsub("[\\/]?$", "\\")
+-- For hosts whose loader hides the path: the library's own folder.
+function FUI:SetMediaPath(folder)
+	folder = folder:gsub("[\\/]+$", "") .. "\\"
+	self.mediaPath = folder .. "Art\\"
+	self.fontPath = folder .. "Fonts\\"
 end
+
+local folder = FindFolder()
+if folder then FUI:SetMediaPath(folder) end
 
 function FUI:Media(name)
 	assert(self.mediaPath, "FramesUI: media path unknown; call LibStub(\"FramesUI-1.0\"):SetMediaPath(...)")
 	return self.mediaPath .. name
+end
+
+-- A font file of the library, or a game font path as is.
+function FUI:FontFile(name)
+	if name:find("\\", 1, true) then return name end
+	assert(self.fontPath, "FramesUI: media path unknown; call LibStub(\"FramesUI-1.0\"):SetMediaPath(...)")
+	return self.fontPath .. name
 end

@@ -53,6 +53,9 @@ describe("FramesUI-1.0 library #library", function()
 		local FUI = LibStub("FramesUI-1.0")
 		assert.equals("Interface\\AddOns\\FramesUI_Gallery\\Libs\\FramesUI\\Art\\", FUI.mediaPath)
 		assert.equals("Interface\\AddOns\\FramesUI_Gallery\\Libs\\FramesUI\\Art\\Rails", FUI:Media("Rails"))
+		assert.equals("Interface\\AddOns\\FramesUI_Gallery\\Libs\\FramesUI\\Fonts\\RobotoCondensed-Bold.ttf",
+			FUI:FontFile("RobotoCondensed-Bold.ttf"))
+		assert.equals("Fonts\\FRIZQT__.TTF", FUI:FontFile("Fonts\\FRIZQT__.TTF"))
 		assert.is_not_nil(ns.UI)
 	end)
 

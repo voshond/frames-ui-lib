@@ -7,6 +7,10 @@
 | Polymorph-1.0 | v0.1.0 | MIT, Copyright (c) 2026 noelcserepy (`FramesUI/Libs/Polymorph/LICENSE`) | https://github.com/noelcserepy/polymorph |
 | LibStub | minor 2 | Public domain | https://www.wowace.com/projects/libstub |
 
+`FramesUI/Fonts/` holds Roboto Condensed (Regular, Medium, Bold) under the SIL
+Open Font License 1.1 (`FramesUI/Fonts/RobotoCondensed-OFL.txt`), copied from
+unit-frames.
+
 No Blizzard art is in this repository or used by the library. The border
 copies the line profile of `Interface\Tooltips\UI-Tooltip-Border` with
 generated art. The proof renderer downloads Blizzard art for the gallery's

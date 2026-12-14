@@ -16,6 +16,7 @@ FramesUI/            the library; the only folder an addon embeds
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
   Art/               generated art (Rails.tga, Shadows.tga, Atlas.lua, Glow.tga)
+  Fonts/             Roboto Condensed Regular, Medium and Bold (OFL)
   Border/            boxes, rails and loose pieces
   Components/        widgets
 FramesUI_Gallery/    demo addon: /fui shows every piece and component
@@ -90,6 +91,10 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })` |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
+
+Text uses Roboto Condensed, as unit-frames does: Bold for titles and headings,
+Medium for labels and buttons, Regular for body text. Theme `fonts.faces` takes
+another file in `FramesUI/Fonts/` or a game font path.
 
 Widgets have hover, pressed, selected and disabled states. Colours come from
 theme tokens (`FramesUI/Core/Theme.lua`), and the presets are `grey` and

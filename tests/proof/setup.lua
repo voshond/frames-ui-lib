@@ -25,6 +25,10 @@ local ART_REF = (function()
 	return assert(pin:match('"art"%s*:%s*{%s*"ref"%s*:%s*"(%x+)"'), "no art ref in clientdata/forever.json")
 end)()
 
+local FONT_DIR = "FramesUI/Fonts"
+local FONT_FAMILY = "Roboto Condensed"
+local FONT_WEIGHTS = { Regular = 400, Medium = 500, Bold = 700 }
+
 local Setup = { Helpers = Helpers, ArtDir = ART_DIR, ArtRef = ART_REF }
 
 local function GithubToken()
@@ -51,6 +55,13 @@ function Setup.Texture(path)
 		return nil
 	end
 	return blizzardArt(path)
+end
+
+-- The library's fonts by weight; game fonts fall back to the default family.
+function Setup.Font(path)
+	local weight = type(path) == "string" and path:match("RobotoCondensed%-(%a+)%.ttf$")
+	if weight then return FONT_FAMILY, FONT_WEIGHTS[weight] or 400 end
+	return nil
 end
 
 -- The client tiles backdrop edges on OnSizeChanged; the mock never resolves
@@ -88,7 +99,10 @@ function Setup.Proof()
 		outDir = os.getenv("FUI_PROOF_DIR") or ".proof",
 		title = "FramesUI proof",
 		settle = Setup.Settle,
-		assets = { textures = Setup.Texture },
+		assets = {
+			textures = Setup.Texture,
+			fonts = { dirs = { FONT_DIR }, family = Setup.Font, default = FONT_FAMILY, defaultWeight = 400 },
+		},
 	})
 end
 

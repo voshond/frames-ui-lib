@@ -45,21 +45,27 @@ Theme.defaults = {
 		transparent = { 0, 0, 0, 0 },
 	},
 	fonts = {
-		file = "Fonts\\FRIZQT__.TTF",
+		-- Roboto Condensed (Fonts/, as in unit-frames). A face is a file in
+		-- the library's Fonts folder or a game font path ("Fonts\\FRIZQT__.TTF").
+		faces = {
+			regular = "RobotoCondensed-Regular.ttf",
+			medium = "RobotoCondensed-Medium.ttf",
+			bold = "RobotoCondensed-Bold.ttf",
+		},
 		-- Forever wants "" rather than "NONE" for no outline.
 		flags = "",
-		title = 18, h1 = 16, h2 = 14, h3 = 12, body = 12, label = 11, small = 10,
+		title = 20, h1 = 17, h2 = 15, h3 = 13, body = 13, label = 12, small = 11,
 	},
-	-- Each text style's font size and colour.
+	-- Each text style's size, face and colour.
 	text = {
-		title = { font = "title", color = "heading" },
-		h1 = { font = "h1", color = "heading" },
-		h2 = { font = "h2", color = "heading" },
-		h3 = { font = "h3", color = "heading" },
-		body = { font = "body", color = "text" },
-		muted = { font = "body", color = "textMuted" },
-		label = { font = "label", color = "text" },
-		small = { font = "small", color = "textMuted" },
+		title = { font = "title", face = "bold", color = "heading" },
+		h1 = { font = "h1", face = "bold", color = "heading" },
+		h2 = { font = "h2", face = "bold", color = "heading" },
+		h3 = { font = "h3", face = "medium", color = "heading" },
+		body = { font = "body", face = "regular", color = "text" },
+		muted = { font = "body", face = "regular", color = "textMuted" },
+		label = { font = "label", face = "medium", color = "text" },
+		small = { font = "small", face = "regular", color = "textMuted" },
 	},
 	spacing = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16, xxl = 24 },
 	-- Control heights; a control is at least two border sizes tall.
