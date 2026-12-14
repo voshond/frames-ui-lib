@@ -102,8 +102,7 @@ function Rail:ApplyEnd(side, style, base, size, texel)
 		return nil
 	end
 	local texture = self:Texture(key, style == "tee" and "overlay" or "line")
-	local layer = style == "tee" and Pieces.LAYERS.overlay or Pieces.LAYERS.line
-	texture:SetDrawLayer(layer[1], layer[2])
+	Pieces.SetLayer(texture, style == "tee" and "overlay" or "line")
 	Pieces.SetRail(texture, name .. self:Variant())
 	local anchor = side == "from" and self.opts.from or self.opts.to
 	local point = side == "from" and "TOPLEFT" or (self.opts.axis == "h" and "TOPRIGHT" or "BOTTOMLEFT")

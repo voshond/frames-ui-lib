@@ -91,6 +91,32 @@ describe("Generated border art #art", function()
 		assert.equals(0, select(2, corner(6, 6)))
 	end)
 
+	it("has an inset tier that only shades the inside of a box", function()
+		local atlas = LoadAtlas()
+		local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Shadows.tga"))
+		local span = atlas.cell + 2 * atlas.pad
+		local cell = atlas.shadows.tiers.inset["strip.v3"]
+		local function Alpha(x) return select(2, pixel(cell[1] * span + x, cell[2] * span + span / 2)) end
+		local line = atlas.pad + 3
+		assert.equals(0, Alpha(line - 1))
+		assert.equals(0, Alpha(line))
+		assert.is_true(Alpha(line + 1) > Alpha(line + 2))
+		assert.is_true(Alpha(line + 2) > 0)
+		-- Pieces that are no box edge have no inset shade.
+		local tee = atlas.shadows.tiers.inset["tee.h3.s"]
+		for y = 0, span - 1 do
+			for x = 0, span - 1 do assert.equals(0, select(2, pixel(tee[1] * span + x, tee[2] * span + y))) end
+		end
+	end)
+
+	it("draws a bevelled fill, full at the top and darker at the bottom", function()
+		local width, height, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Fill.tga"))
+		assert.equals(8, width)
+		assert.is_true(pixel(4, 0) > 250)
+		assert.is_true(pixel(4, height - 1) < pixel(4, height / 2))
+		assert.equals(pixel(0, 10), pixel(7, 10))
+	end)
+
 	it("has a glow tier that only lights the outside of a box", function()
 		local atlas = LoadAtlas()
 		assert.is_not_nil(atlas.shadows.tiers.glow["chamfer.tl"])

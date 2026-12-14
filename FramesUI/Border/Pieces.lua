@@ -27,23 +27,59 @@ local STRIPS = {
 }
 Pieces.STRIPS = STRIPS
 
--- Line art drawn above shadows and fills, overlays above lines; the hover
--- wash sits on the fill.
+--[[
+Layers. The box's outer shadow, fill and hover wash stay on the host, under
+its content. Everything on `top` goes on the host's overlay frame, above
+its content, as unit-frames lifts its borders: a bar or an icon inside a
+box never covers the line or shows a shadow over it.
+]]
 Pieces.LAYERS = {
 	shadow = { "BACKGROUND", -8 },
-	glow = { "BORDER", 1 },
 	fill = { "BACKGROUND", -7 },
 	wash = { "BACKGROUND", -6 },
-	railShadow = { "BORDER", -2 },
-	line = { "BORDER", 0 },
-	overlay = { "BORDER", 2 },
+	inset = { "BORDER", -3, top = true },
+	railShadow = { "BORDER", -2, top = true },
+	line = { "BORDER", 0, top = true },
+	glow = { "BORDER", 1, top = true },
+	overlay = { "BORDER", 2, top = true },
 }
 
-function Pieces.Texture(parent, layer)
+-- How far above its host the overlay frame sits.
+local OVERLAY_LEVELS = 10
+local overlays = setmetatable({}, { __mode = "k" })
+
+-- The frame a host's border lines draw on, above the host's content.
+function Pieces.Overlay(host)
+	local overlay = overlays[host]
+	if not overlay then
+		overlay = CreateFrame("Frame", nil, host)
+		overlay:SetAllPoints(host)
+		overlays[host] = overlay
+	end
+	overlay:SetFrameLevel(host:GetFrameLevel() + OVERLAY_LEVELS)
+	return overlay
+end
+
+function Pieces.Texture(host, layer)
 	local spec = Pieces.LAYERS[layer]
+	local parent = spec.top and Pieces.Overlay(host) or host
 	local texture = parent:CreateTexture(nil, spec[1])
 	texture:SetDrawLayer(spec[1], spec[2])
 	return texture
+end
+
+-- Moves a texture made with Pieces.Texture to another layer.
+function Pieces.SetLayer(texture, layer)
+	local spec = Pieces.LAYERS[layer]
+	texture:SetDrawLayer(spec[1], spec[2])
+end
+
+-- A button's bevelled background (Art/Fill.tga): tint it with SetVertexColor.
+function Pieces.SetFill(texture)
+	local fill = FUI.Atlas.fill
+	local middle = fill.width / 2
+	texture:SetTexture(FUI:Media(fill.file))
+	texture:SetTexCoord((middle - 1) / fill.width, (middle + 1) / fill.width, 0, 1)
 end
 
 -- One physical pixel in the region's units.

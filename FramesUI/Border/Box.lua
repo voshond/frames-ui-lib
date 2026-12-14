@@ -15,6 +15,8 @@ tooltip border's line and halo, on whole pixels.
 		shadow = "outer",             -- "inner", "outer" or false
 		shine = true,                 -- the tooltip border's brighter top edge
 		halo = "outer",               -- "both" (default) or "outer": no dark ring over the fill
+		inset = true,                 -- a soft inner shadow under the line (buttons, fields)
+		bevel = true,                 -- a fill lighter at the top, like the stock buttons
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
@@ -26,6 +28,11 @@ nothing. joinShine draws a join's rail side like a shiny rail.
 
 shine: cards and buttons; halo "outer": boxes with a bright fill (buttons,
 checkboxes), where the line's inner halo would darken the fill's edge.
+fillInset sets how far the fill sits inside the frame, in texels (3).
+
+The lines, glow and inner shadow draw on the host's overlay frame
+(Pieces.Overlay), above the host's content; the fill and outer shadow
+under it.
 ]]
 local Pieces = FUI.Pieces
 local Motion = FUI.Motion
@@ -48,7 +55,7 @@ function Box:New(context, host, opts)
 	nextId = nextId + 1
 	local box = setmetatable({
 		context = context, host = host, opts = opts or {}, id = nextId,
-		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {},
+		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {},
 	}, self)
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
@@ -95,7 +102,7 @@ end
 -- How far the fill sits inside the frame's edges.
 function Box:GetInset()
 	local _, texel = self:GetMetrics()
-	return (self.opts.inset or self.context.theme.border.inset) * texel
+	return (self.opts.fillInset or self.context.theme.border.inset) * texel
 end
 
 -- The art variant of a piece: shiny on the top, solid with an outer halo.
@@ -177,7 +184,11 @@ function Box:ApplyFill(size)
 	fill:ClearAllPoints()
 	fill:SetPoint("TOPLEFT", self.host, "TOPLEFT", Inset("left"), -Inset("top"))
 	fill:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -Inset("right"), Inset("bottom"))
-	fill:SetColorTexture(1, 1, 1, 1)
+	if self.opts.bevel then
+		Pieces.SetFill(fill)
+	else
+		fill:SetColorTexture(1, 1, 1, 1)
+	end
 	fill:SetShown(self.fillToken ~= false and self.shown ~= false)
 end
 
@@ -187,10 +198,28 @@ function Box:Apply()
 	self.size = size
 	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
 	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
+	Pieces.Overlay(self.host)
 	self:ApplyFill(size)
+	self:ApplyInset()
 	self:ApplyColors()
 	self:ApplyGlow()
 	if self.shown == false then self:SetShown(false) end
+end
+
+-- The inner shadow: each piece's halo in the inset tier, inside only.
+function Box:ApplyInset()
+	for key, part in pairs(self.outline) do
+		if self.opts.inset then
+			local inset = Owned(self, self.insets, key, "inset")
+			Pieces.SetShadow(inset, "inset", part.name)
+			Pieces.PlaceShadow(inset, part.target, part.texel)
+			inset:SetVertexColor(0, 0, 0, 1)
+			inset:SetShown(self.shown ~= false)
+		end
+	end
+	for key, inset in pairs(self.insets) do
+		if not self.opts.inset or not self.outline[key] then inset:Hide() end
+	end
 end
 
 --[[
@@ -264,6 +293,9 @@ function Box:SetShown(shown)
 	end
 	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
 	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
+	for key, texture in pairs(self.insets) do
+		texture:SetShown(shown and self.opts.inset and self.outline[key] ~= nil or false)
+	end
 	if self.fill then self.fill:SetShown(shown and self.fillToken ~= false) end
 end
 
