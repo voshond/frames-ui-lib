@@ -108,6 +108,14 @@ function Widget:Hide() self.frame:Hide() end
 function Widget:SetShown(shown) self.frame:SetShown(shown) end
 function Widget:IsShown() return self.frame:IsShown() end
 
+-- A font string's width on one line. GetStringWidth can be stale right after
+-- SetFont; the unbounded width is measured from the text itself.
+function Widget.TextWidth(fontString)
+	local width = fontString.GetUnboundedStringWidth and fontString:GetUnboundedStringWidth()
+	if type(width) ~= "number" or width <= 0 then width = fontString:GetStringWidth() end
+	return width
+end
+
 -- A GameTooltip on hover: title and an optional wrapped line.
 function Widget.AttachTooltip(frame, title, text)
 	if not title then return end

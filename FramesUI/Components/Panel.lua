@@ -13,7 +13,8 @@ frame inside the padding.
 
 opts: title, header (header height; 32 with a title), fill (token,
 "panel"), shadow ("outer"), corners ("chamfer"), padding (spacing token
-or number, "lg").
+or number, "lg"), shine (the shiny top on the box and its header rail;
+false turns it off).
 ]]
 local Panel = FUI.Widget:Extend("Panel")
 
@@ -39,6 +40,7 @@ function Panel:OnCreate(parent, opts)
 			to = { frame, "TOPRIGHT", 0, -self.headerHeight },
 			ends = "tee",
 			shadow = "inner",
+			shine = opts.shine ~= false,
 			border = opts.border,
 		})
 		if opts.title then

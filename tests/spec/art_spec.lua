@@ -50,7 +50,7 @@ describe("Generated border art #art", function()
 		-- shiny top); shiny pieces draw their top line in 247.
 		for name, cell in pairs(LoadAtlas().rails.pieces) do
 			local allowed = { [165] = true }
-			local chamfer = name:match("^chamfer%.") ~= nil
+			local chamfer = name:match("chamfer") ~= nil
 			if name:match("%.shine") then
 				allowed[247] = true
 				if chamfer then allowed[170] = true end
@@ -91,7 +91,7 @@ describe("Generated border art #art", function()
 		assert.equals(0, select(2, corner(6, 6)))
 	end)
 
-	it("has a glow tier that reaches further than the shadows", function()
+	it("has a glow tier that only lights the outside of a box", function()
 		local atlas = LoadAtlas()
 		assert.is_not_nil(atlas.shadows.tiers.glow["chamfer.tl"])
 		assert.is_not_nil(atlas.shadows.tiers.glow["strip.h3"])
@@ -101,10 +101,13 @@ describe("Generated border art #art", function()
 			local cell = atlas.shadows.tiers[tier]["strip.v3"]
 			return select(2, pixel(cell[1] * span + x, cell[2] * span + span / 2))
 		end
-		-- 9 texels left of the line (texel 3 + pad): no shadow, still glow.
-		local x = atlas.pad + 3 - 9
-		assert.equals(0, Alpha("outer", x))
-		assert.is_true(Alpha("glow", x) > 0)
+		-- Left of the line (texel 3 + pad) both reach out; right of it, inside
+		-- the box, only the shadow does.
+		local line = atlas.pad + 3
+		assert.is_true(Alpha("outer", line - 4) > 0)
+		assert.is_true(Alpha("glow", line - 4) > 0)
+		assert.is_true(Alpha("outer", line + 4) > 0)
+		assert.equals(0, Alpha("glow", line + 4))
 	end)
 
 	it("draws power-of-two 32-bit top-left TGAs", function()

@@ -12,10 +12,11 @@ FUI.Theme = Theme
 
 Theme.defaults = {
 	border = {
-		-- Nominal size in UI units. A border cell is 14 texels, and each
-		-- texel is drawn as the nearest whole number of physical pixels
-		-- (one on a 1080p screen at UI scale 1, two at 1440p).
-		size = 14,
+		-- Nominal size in UI units, like a backdrop's edgeSize (the addons'
+		-- tooltip borders use 12). A border cell is 14 texels, and each texel
+		-- is drawn as the nearest whole number of physical pixels: one up to
+		-- about 1.75 pixels per UI unit, two on a 4K screen.
+		size = 12,
 		-- Fill inset under the border, in texels (the tooltip backdrop's 3).
 		inset = 3,
 	},
@@ -39,6 +40,9 @@ Theme.defaults = {
 		accentPressed = { 0.24, 0.52, 0.86, 1 },
 		accentMuted = { 0.31, 0.64, 1, 0.3 },
 		onAccent = { 0.03, 0.05, 0.08, 1 },
+		-- The line around an accent fill. The art's grey darkens a line
+		-- (0.65 of its colour, 0.97 on a shiny top), so it starts light.
+		accentBorder = { 0.8, 0.9, 1, 1 },
 		danger = { 1, 0.35, 0.3, 1 },
 		-- The mouseover wash over a fill (unit-frames' default is 0.12).
 		hover = { 1, 1, 1, 0.08 },
@@ -69,21 +73,22 @@ Theme.defaults = {
 	},
 	spacing = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16, xxl = 24 },
 	-- Control heights; a control is at least two border sizes tall.
-	controls = { sm = 24, md = 28, lg = 32 },
-	-- Button colours: variant, then state, then fill/border/text tokens.
+	controls = { sm = 24, md = 28, lg = 32, check = 20 },
+	-- Button colours: variant, then state, then fill/border/text tokens, and
+	-- glow: the colour of the glow around it in that state.
 	buttons = {
 		default = {
 			normal = { fill = "surface", border = "border", text = "text" },
 			hover = { fill = "surface", border = "borderHover", text = "heading" },
 			pressed = { fill = "surfacePressed", border = "borderHover", text = "text" },
-			selected = { fill = "selected", border = "accent", text = "heading" },
+			selected = { fill = "selected", border = "accent", text = "heading", glow = "accent" },
 			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
 		},
 		primary = {
-			normal = { fill = "accent", border = "accent", text = "onAccent" },
-			hover = { fill = "accentHover", border = "accentHover", text = "onAccent" },
-			pressed = { fill = "accentPressed", border = "accentPressed", text = "onAccent" },
-			selected = { fill = "accentHover", border = "borderStrong", text = "onAccent" },
+			normal = { fill = "accent", border = "accentBorder", text = "onAccent" },
+			hover = { fill = "accentHover", border = "borderStrong", text = "onAccent" },
+			pressed = { fill = "accentPressed", border = "accentBorder", text = "onAccent" },
+			selected = { fill = "accentHover", border = "borderStrong", text = "onAccent", glow = "accent" },
 			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
 		},
 		ghost = {
@@ -101,8 +106,21 @@ Theme.defaults = {
 		checked = { fill = "accentMuted", border = "accent", check = "accent" },
 		disabled = { fill = "surface", border = "borderDisabled", check = "textDisabled" },
 	},
-	-- The glow around selected and marked controls (its reach is in the art).
-	glow = { opacity = 0.8 },
+	-- Text fields: Input, SearchBox and the Select button.
+	input = {
+		normal = { fill = "background", border = "border", text = "text" },
+		hover = { fill = "background", border = "borderHover", text = "text" },
+		focused = { fill = "background", border = "accent", text = "heading", glow = "accent" },
+		disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
+	},
+	-- Rows of a Select's list.
+	option = {
+		normal = { fill = "transparent", text = "text" },
+		hover = { fill = "hover", text = "heading" },
+		selected = { fill = "selected", text = "heading" },
+	},
+	-- The glow around selected and focused controls (its reach is in the art).
+	glow = { opacity = 0.55 },
 	motion = { duration = 0.12 },
 }
 

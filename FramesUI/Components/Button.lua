@@ -16,8 +16,8 @@ A push button in the tooltip border.
 
 States: hover, pressed, selected (SetSelected: a toggle or the current
 page), disabled (SetEnabled). Colours come from theme.buttons[variant][state].
-Hover adds unit-frames' mouseover wash; selected adds a glow around the
-border in the accent colour.
+Hover adds unit-frames' mouseover wash; a state's glow token in the theme
+adds a glow around the border (selected default and primary buttons).
 ]]
 local Motion = FUI.Motion
 local Pixel = FUI.Pixel
@@ -52,6 +52,10 @@ function Button:OnCreate(parent, opts)
 	end)
 	FUI.Widget.AttachTooltip(frame, opts.tooltip, opts.tooltipText)
 	if opts.disabled then frame:Disable() end
+	-- A font loaded for the first time measures its text a frame late.
+	frame:HookScript("OnShow", function()
+		if not self.released then self:Apply() end
+	end)
 end
 
 function Button:GetVariant()
@@ -68,7 +72,7 @@ function Button:OnApply(theme)
 	local frame, height = self.frame, self:ControlHeight()
 	self.text:SetFont(self.context:Font(self.opts.size == "sm" and "small" or "label"))
 	local iconSize = height - 2 * (self.box:GetInset() + 4)
-	local content = self.text:GetStringWidth()
+	local content = FUI.Widget.TextWidth(self.text)
 	if self.icon then
 		self.icon:SetSize(iconSize, iconSize)
 		content = content + iconSize + ((self.opts.text or "") ~= "" and ICON_GAP or 0)
@@ -88,7 +92,7 @@ function Button:LayoutContent(offset)
 			self.icon:SetPoint("CENTER", self.frame, "CENTER", 0, -offset)
 			return
 		end
-		local width = self.icon:GetWidth() + ICON_GAP + self.text:GetStringWidth()
+		local width = self.icon:GetWidth() + ICON_GAP + FUI.Widget.TextWidth(self.text)
 		self.icon:SetPoint("LEFT", self.frame, "CENTER", -width / 2, -offset)
 		self.text:SetPoint("LEFT", self.icon, "RIGHT", ICON_GAP, 0)
 	else
@@ -102,7 +106,7 @@ function Button:ApplyState()
 	self.box:SetColors(style.fill, style.border)
 	local state = self.state
 	FUI.Highlight.SetWash(self.context, self.wash, state.hover and not state.pressed and not state.disabled)
-	self:SetGlow(state.selected and not state.disabled)
+	self:SetGlow(style.glow ~= nil, style.glow)
 	Motion.Color(self.context, self.text, "text", self.context:Color(style.text), function(r, g, b, a)
 		self.text:SetTextColor(r, g, b, a)
 	end)

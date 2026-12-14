@@ -38,12 +38,12 @@ local function Build(UI, page)
 	local intro = UI:Paragraph(page, {
 		width = 820,
 		text = "Column 1 is BackdropTemplate with UI-Tooltip-Border, as the addons draw it today. Column 2 is a "
-			.. "FramesUI box of the same size with the shiny top: the same line and halo, on whole pixels. "
-			.. "Columns 3 and 4 add what the backdrop cannot draw.",
+			.. "FramesUI box of the same nominal size with the shiny top: the same line and halo, on whole "
+			.. "pixels. Columns 3 and 4 add what the backdrop cannot draw.",
 	})
 	intro:SetPoint("TOPLEFT", heading:GetFrame(), "BOTTOMLEFT", 0, -6)
 
-	local captions = { "BackdropTemplate", "FramesUI box, shine", "Sharp corners + shadow", "Header rail + tees" }
+	local captions = { "BackdropTemplate", "FramesUI box", "Sharp corners", "Shiny rail, tees, shadow" }
 	for index, caption in ipairs(captions) do
 		local text = UI:Text(page, { text = caption, style = "h3" })
 		text:SetPoint("TOPLEFT", 90 + (index - 1) * COLUMN, -72)
@@ -54,12 +54,12 @@ local function Build(UI, page)
 		label:SetPoint("TOPLEFT", 0, top - BOX_HEIGHT / 2 + 6)
 		Backdrop(UI, page, size):SetPoint("TOPLEFT", 90, top)
 		LibBox(UI, page, size, { corners = "chamfer", shine = true }):SetPoint("TOPLEFT", 90 + COLUMN, top)
-		LibBox(UI, page, size, { corners = "sharp", shadow = "outer" }):SetPoint("TOPLEFT", 90 + 2 * COLUMN, top)
-		local headed = LibBox(UI, page, size, { corners = "chamfer" })
+		LibBox(UI, page, size, { corners = "sharp", shine = true }):SetPoint("TOPLEFT", 90 + 2 * COLUMN, top)
+		local headed = LibBox(UI, page, size, { corners = "chamfer", shine = true, shadow = "outer" })
 		headed:SetPoint("TOPLEFT", 90 + 3 * COLUMN, top)
 		UI:Rail(headed, {
 			axis = "h", from = { headed, "TOPLEFT", 0, -24 }, to = { headed, "TOPRIGHT", 0, -24 },
-			ends = "tee", shadow = "inner", size = size,
+			ends = "tee", shadow = "inner", size = size, shine = true,
 		})
 		UI:Rail(headed, {
 			axis = "v", from = { headed, "TOPLEFT", 60, -24 }, to = { headed, "BOTTOMLEFT", 60, 0 },

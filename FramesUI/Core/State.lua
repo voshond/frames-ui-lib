@@ -10,7 +10,7 @@ colours follow.
 local State = {}
 FUI.State = State
 
-local PRECEDENCE = { "disabled", "pressed", "selected", "hover", "focused" }
+local PRECEDENCE = { "disabled", "pressed", "selected", "focused", "hover" }
 
 -- The state that decides a control's colours. checked counts as selected
 -- unless the theme table has a "checked" entry of its own.

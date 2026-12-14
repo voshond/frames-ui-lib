@@ -91,6 +91,50 @@ describe("Border boxes #border", function()
 		assert.equals("chamfer.tl", Name(plain.corners.tl))
 	end)
 
+	it("turns a tab's walls into the rail, sharply or chamfered, shiny on request", function()
+		local FUI, UI, frame = Setup()
+		local rails = FUI.Atlas.rails
+		local function Name(texture)
+			local coords = State(texture).texCoords
+			for name, cell in pairs(rails.pieces) do
+				if math.abs(coords[1] - (cell[1] * 16 + 1) / rails.width) < 1e-9
+					and math.abs(coords[3] - (cell[2] * 16 + 1) / rails.height) < 1e-9 then
+					return name
+				end
+			end
+		end
+		local sharp = UI:Box(frame, { corners = { bl = "join", br = "join" }, open = { bottom = true } })
+		assert.equals("join.left", Name(sharp.corners.bl))
+		local cut = UI:Box(frame, {
+			corners = { bl = "joinChamfer", br = "joinChamfer" }, open = { bottom = true }, joinShine = true,
+		})
+		assert.equals("join.left.chamfer.shine", Name(cut.corners.bl))
+		assert.equals("join.right.chamfer.shine", Name(cut.corners.br))
+		local rail = UI:Rail(frame, {
+			axis = "h", from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 }, ends = "tee", shine = true,
+		})
+		assert.equals("tee.v3.e.shine", Name(rail.textures.fromPiece))
+		assert.equals("strip.h3.shine", Name(rail.textures.strip))
+		local upright = UI:Rail(frame, {
+			axis = "v", from = { frame, "TOPLEFT", 40, 0 }, to = { frame, "BOTTOMLEFT", 40, 0 }, ends = "cap", shine = true,
+		})
+		assert.equals("strip.v3", Name(upright.textures.strip))
+	end)
+
+	it("stops a shadow at the cell's edge where the line runs on, and pads it elsewhere", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, { shadow = "outer" })
+		local pad = 8 * TEXEL
+		-- The top-left corner's line runs on east and south.
+		local corner = State(box.shadows["corner.tl"]).points
+		Near(-pad, corner[1][4], "corner left"); Near(pad, corner[1][5], "corner top")
+		Near(0, corner[2][4], "corner right"); Near(0, corner[2][5], "corner bottom")
+		-- The top edge is padded across only.
+		local edge = State(box.shadows["edge.top"]).points
+		Near(0, edge[1][4], "edge left"); Near(pad, edge[1][5], "edge top")
+		Near(0, edge[2][4], "edge right"); Near(-pad, edge[2][5], "edge bottom")
+	end)
+
 	it("puts the fill under the border at the inset, and to the rail under an open edge", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { open = { bottom = true } })

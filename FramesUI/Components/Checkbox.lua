@@ -18,7 +18,6 @@ local State = FUI.State
 
 local Checkbox = FUI.Widget:Extend("Checkbox")
 
-local CHECK = "Interface\\Buttons\\UI-CheckBox-Check"
 local LABEL_GAP = 8
 
 function Checkbox:OnCreate(parent, opts)
@@ -32,9 +31,7 @@ function Checkbox:OnCreate(parent, opts)
 	})
 	self.wash = FUI.Highlight.Wash(self.box)
 	self.check = self.boxFrame:CreateTexture(nil, "OVERLAY")
-	self.check:SetTexture(CHECK)
-	-- Blizzard's check is yellow; grey, it takes the accent colour exactly.
-	self.check:SetDesaturated(true)
+	FUI.Pieces.SetIcon(self.check, "check")
 	self.check:SetPoint("CENTER")
 	if opts.label then
 		self.label = self.context:Text(frame, { text = opts.label, style = "label" })
@@ -48,11 +45,13 @@ function Checkbox:OnCreate(parent, opts)
 end
 
 function Checkbox:OnApply(theme)
-	local size = math.max(theme.controls.sm, 2 * self.box:GetMetrics())
+	local size = math.max(theme.controls.check, 2 * self.box:GetMetrics())
 	self.boxFrame:SetSize(size, size)
 	self.boxFrame:ClearAllPoints()
 	self.boxFrame:SetPoint("LEFT", self.frame, "LEFT")
-	self.check:SetSize(size + 2, size + 2)
+	-- The glyph fills 60% of its cell, so this leaves a margin inside the box.
+	local glyph = size - 2 * self.box:GetInset()
+	self.check:SetSize(glyph, glyph)
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	local width = size
 	if self.label then

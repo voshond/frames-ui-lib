@@ -39,7 +39,7 @@ end
 local BASES = { h3 = "h", h12 = "bottom", v3 = "v", v12 = "right" }
 
 -- The continuous line an overlay goes on, across the whole tile.
-local function BaseLine(UI, holder, base, offset, size)
+local function BaseLine(UI, holder, base, offset, size, shadow)
 	local Pieces = FUI.Pieces
 	local line = Pieces.Texture(holder, "line")
 	local span = TILE / ZOOM
@@ -52,13 +52,20 @@ local function BaseLine(UI, holder, base, offset, size)
 	end
 	Pieces.SetStrip(line, BASES[base])
 	line:SetVertexColor(UI:ColorRGBA("border"))
+	if shadow then
+		local _, texel = UI:BorderSize(holder)
+		local under = Pieces.Texture(holder, "railShadow")
+		Pieces.SetShadow(under, shadow, Pieces.StripShadow(BASES[base]))
+		Pieces.PlaceShadow(under, line, texel)
+		under:SetVertexColor(0, 0, 0, 1)
+	end
 end
 
 local function PieceAt(UI, holder, name, shadow)
 	local size = UI:BorderSize(holder)
 	local offset = (TILE / ZOOM - size) / 2
 	local base = name:match("^tee%.(%a%d+)%.") or name:match("^cross%.(%a%d+)$")
-	if base then BaseLine(UI, holder, base, offset, size) end
+	if base then BaseLine(UI, holder, base, offset, size, shadow) end
 	return UI:Piece(holder, { name = name, at = { holder, "TOPLEFT", offset, -offset }, shadow = shadow })
 end
 
@@ -69,7 +76,7 @@ local function Build(UI, page)
 		width = 820,
 		text = "Each piece is one Blizzard tooltip border cell (14 texels drawn at the border size), shown 4 times "
 			.. "larger. Tees and crosses are overlays: they go on top of a continuous line and turn it into a "
-			.. "junction. The bottom rows add the inner shadow tier.",
+			.. "junction. The bottom row adds the inner shadow tier.",
 	})
 	intro:SetPoint("TOPLEFT", heading:GetFrame(), "BOTTOMLEFT", 0, -6)
 

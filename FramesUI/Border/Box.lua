@@ -19,9 +19,10 @@ tooltip border's line and halo, on whole pixels.
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
 
-Corner styles: "chamfer" (Blizzard's), "sharp", "join" (bottom corners
-only: the wall turns outwards into a rail, as a tab's walls do into the
-header rail), or false for nothing.
+Corner styles: "chamfer" (Blizzard's), "sharp", "join" and "joinChamfer"
+(bottom corners only: the wall turns outwards into a rail, as a tab's walls
+do into the header rail, sharply or with the chamfer's cut), or false for
+nothing. joinShine draws a join's rail side like a shiny rail.
 
 shine: cards and buttons; halo "outer": boxes with a bright fill (buttons,
 checkboxes), where the line's inner halo would darken the fill's edge.
@@ -117,10 +118,10 @@ function Box:ApplyCorner(corner, size, texel)
 	elseif style == "sharp" then
 		Pieces.SetRail(texture, "corner." .. corner .. variant)
 		shadowName = "corner." .. corner
-	elseif style == "join" then
+	elseif style == "join" or style == "joinChamfer" then
 		if not spec.join then error("FramesUI: only bottom corners can join a rail, not " .. corner, 3) end
-		Pieces.SetRail(texture, spec.join)
-		shadowName = spec.join
+		shadowName = spec.join .. (style == "joinChamfer" and ".chamfer" or "")
+		Pieces.SetRail(texture, shadowName .. (self.opts.joinShine and ".shine" or ""))
 	elseif style ~= false then
 		error("FramesUI: unknown corner style " .. tostring(style), 3)
 	end
@@ -147,15 +148,14 @@ function Box:ApplyEdge(edge, size, texel)
 	texture:SetPoint("BOTTOMRIGHT", self.host, toPoint, toX, toY)
 	Pieces.SetStrip(texture, edge, self:Variant(edge == "top"))
 	texture:SetShown(not open)
-	self:ApplyShadow("edge." .. edge, texture, not open and Pieces.StripShadow(edge),
-		texel, Pieces.IsHorizontal(edge) and "h" or "v")
+	self:ApplyShadow("edge." .. edge, texture, not open and Pieces.StripShadow(edge), texel)
 end
 
 -- The shadow of one piece; name false hides it.
-function Box:ApplyShadow(key, target, name, texel, across)
+function Box:ApplyShadow(key, target, name, texel)
 	local tier = self.opts.shadow
 	local shadow = self.shadows[key]
-	self.outline[key] = name and { target = target, name = name, texel = texel, across = across } or nil
+	self.outline[key] = name and { target = target, name = name, texel = texel } or nil
 	self.shadowShown[key] = tier and name and true or false
 	if not self.shadowShown[key] then
 		if shadow then shadow:Hide() end
@@ -163,7 +163,7 @@ function Box:ApplyShadow(key, target, name, texel, across)
 	end
 	shadow = shadow or Owned(self, self.shadows, key, "shadow")
 	Pieces.SetShadow(shadow, tier, name)
-	Pieces.PlaceShadow(shadow, target, texel, across)
+	Pieces.PlaceShadow(shadow, target, texel)
 	shadow:SetVertexColor(0, 0, 0, 1)
 	shadow:SetShown(self.shown ~= false)
 end
@@ -212,7 +212,7 @@ function Box:ApplyGlow()
 	for key, part in pairs(self.outline) do
 		local glow = Owned(self, self.glows, key, "glow")
 		Pieces.SetShadow(glow, "glow", part.name)
-		Pieces.PlaceShadow(glow, part.target, part.texel, part.across)
+		Pieces.PlaceShadow(glow, part.target, part.texel)
 		glow:SetBlendMode("ADD")
 		glow:SetShown(self.shown ~= false)
 	end
