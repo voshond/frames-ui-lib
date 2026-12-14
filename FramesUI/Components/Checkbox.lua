@@ -18,6 +18,9 @@ local State = FUI.State
 local Checkbox = FUI.Widget:Extend("Checkbox")
 
 local LABEL_GAP = 8
+-- checkmark-minimal's tick sits right of and above its cell's centre, by a
+-- tenth of the cell each way (measured from the client's art).
+local TICK_OFFSET_X, TICK_OFFSET_Y = -0.1, -0.1
 
 function Checkbox:OnCreate(parent, opts)
 	local frame = CreateFrame("Button", nil, parent)
@@ -32,7 +35,6 @@ function Checkbox:OnCreate(parent, opts)
 	self.wash = FUI.Highlight.Wash(self.box)
 	self.check = self.boxFrame:CreateTexture(nil, "OVERLAY")
 	self.check:SetAtlas("checkmark-minimal")
-	self.check:SetPoint("CENTER")
 	if opts.label then
 		self.label = self.context:Text(frame, { text = opts.label, style = "label" })
 	end
@@ -52,6 +54,8 @@ function Checkbox:OnApply(theme)
 	-- Inside the line, with a little room to the walls.
 	local tick = size - 2 * (self.box:GetInset() + 1)
 	self.check:SetSize(tick, tick)
+	self.check:ClearAllPoints()
+	self.check:SetPoint("CENTER", self.boxFrame, "CENTER", TICK_OFFSET_X * tick, TICK_OFFSET_Y * tick)
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	local width = size
 	if self.label then

@@ -36,7 +36,6 @@ box never covers the line or shows a shadow over it.
 Pieces.LAYERS = {
 	shadow = { "BACKGROUND", -8 },
 	fill = { "BACKGROUND", -7 },
-	grain = { "BACKGROUND", -6 },
 	wash = { "BACKGROUND", -5 },
 	inset = { "BORDER", -3, top = true },
 	railShadow = { "BORDER", -2, top = true },
@@ -81,17 +80,6 @@ function Pieces.SetFill(texture)
 	local middle = fill.width / 2
 	texture:SetTexture(FUI:Media(fill.file))
 	texture:SetTexCoord((middle - 1) / fill.width, (middle + 1) / fill.width, 0, 1)
-end
-
---[[
-The grain over a bevelled fill (Art/Grain.tga), tiled one grain texel to one
-border texel: width and height are the texture's size, texel the border's.
-]]
-function Pieces.SetGrain(texture, width, height, texel)
-	local grain = FUI.Atlas.grain
-	texture:SetTexture(FUI:Media(grain.file), "REPEAT", "REPEAT")
-	local span = grain.size * texel
-	texture:SetTexCoord(0, math.max(width, 1) / span, 0, math.max(height, 1) / span)
 end
 
 -- One physical pixel in the region's units.

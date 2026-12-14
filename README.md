@@ -15,7 +15,7 @@ FramesUI/            the library; the only folder an addon embeds
   files.txt          the same order, for addons that build from file lists
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
-  Art/               generated art (Rails.tga, Shadows.tga, Fill.tga, Grain.tga, Icons.tga, Atlas.lua)
+  Art/               generated art (Rails.tga, Shadows.tga, Fill.tga, Icons.tga, Atlas.lua)
   Fonts/             Roboto Condensed Regular, Medium and Bold (OFL)
   Border/            boxes, rails and loose pieces
   Components/        widgets
@@ -81,10 +81,9 @@ doesn't use them.
   above their host, as unit-frames lifts its borders. A bar or icon inside a
   box never covers the border. The fill, wash and outer shadow stay under the
   host's content.
-- `inset = true` adds a soft inner shadow under the line, and `bevel = true`
-  a fill like the stock buttons: a bright band on top, darker towards the
-  bottom, and a mottled grain tiled over it. Buttons have both;
-  checkboxes and fields have the inner shadow.
+- `inset = true` adds a soft inner shadow under the line; buttons,
+  checkboxes and fields have it. `bevel = true` shades the fill lighter at the
+  top (off by default).
 - Tees and crosses are overlays. They go on top of a continuous line and turn
   it into a junction, so a rail that meets a box wall never cuts the wall.
 

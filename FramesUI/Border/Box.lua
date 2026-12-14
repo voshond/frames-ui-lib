@@ -16,7 +16,7 @@ tooltip border's line and halo, on whole pixels.
 		shine = true,                 -- the tooltip border's brighter top edge
 		halo = "outer",               -- "both" (default) or "outer": no dark ring over the fill
 		inset = true,                 -- a soft inner shadow under the line (buttons, fields)
-		bevel = true,                 -- a fill lighter at the top with a grain, like the stock buttons
+		bevel = true,                 -- a fill lighter at the top
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
@@ -59,10 +59,6 @@ function Box:New(context, host, opts)
 	}, self)
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
-	if box.opts.bevel then
-		-- The grain tiles by size; the host's size is only known later.
-		host:HookScript("OnSizeChanged", function() box:RefreshGrain() end)
-	end
 	context:Register(box)
 	box:Apply()
 	return box
@@ -190,25 +186,12 @@ function Box:ApplyFill(size)
 	fill:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -Inset("right"), Inset("bottom"))
 	if self.opts.bevel then
 		Pieces.SetFill(fill)
-		local grain = Texture(self, "grain", "grain")
-		grain:ClearAllPoints()
-		grain:SetAllPoints(fill)
-		self:RefreshGrain()
 	else
 		fill:SetColorTexture(1, 1, 1, 1)
 	end
 	fill:SetShown(self.fillToken ~= false and self.shown ~= false)
 end
 
--- Tiles the grain over the fill's current size; owners call it after sizing.
-function Box:RefreshGrain()
-	if not self.grain or self.released then return end
-	local _, texel = self:GetMetrics()
-	local inset = 2 * self:GetInset()
-	local width, height = (self.host:GetWidth() or 0) - inset, (self.host:GetHeight() or 0) - inset
-	Pieces.SetGrain(self.grain, width, height, texel)
-	self.grain:SetShown(self.fillToken ~= false and self.shown ~= false)
-end
 
 function Box:Apply()
 	if self.released then return end
@@ -283,8 +266,6 @@ function Box:ApplyColors()
 	end
 	local function WriteFill(r, g, b, a)
 		if self.fill then self.fill:SetVertexColor(r, g, b, a) end
-		-- The grain is as opaque as the fill: none on a ghost button's.
-		if self.grain then self.grain:SetVertexColor(1, 1, 1, a) end
 	end
 	local border = context:Color(self.borderToken)
 	local fill = self.fillToken and context:Color(self.fillToken)
@@ -317,7 +298,6 @@ function Box:SetShown(shown)
 		texture:SetShown(shown and self.opts.inset and self.outline[key] ~= nil or false)
 	end
 	if self.fill then self.fill:SetShown(shown and self.fillToken ~= false) end
-	if self.grain then self.grain:SetShown(shown and self.fillToken ~= false) end
 end
 
 function Box:Release()

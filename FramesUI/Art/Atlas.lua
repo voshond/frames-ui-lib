@@ -231,7 +231,6 @@ FUI.Atlas = {
 		},
 	} },
 	fill = { file = "Fill", width = 8, height = 64 },
-	grain = { file = "Grain", size = 64 },
 	icons = { file = "Icons", width = 128, height = 32, cell = 32, glyphs = {
 		check = 0,
 		chevron = 1,

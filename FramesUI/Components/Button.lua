@@ -16,9 +16,9 @@ A push button in the tooltip border.
 	})
 
 States: hover, pressed, selected (SetSelected: a toggle or the current
-page), disabled (SetEnabled). The fill is bevelled and the border casts a
-soft inner shadow, like the stock buttons; bevel = false and inset = false
-make it flat. Colours come from theme.buttons[variant][state].
+page), disabled (SetEnabled). The border casts a soft inner shadow
+(inset = false turns it off); bevel = true shades the fill lighter at the
+top. Colours come from theme.buttons[variant][state].
 Hover adds unit-frames' mouseover wash; a state's glow token in the theme
 adds a glow around the border (selected default and primary buttons).
 ]]
@@ -37,7 +37,7 @@ function Button:OnCreate(parent, opts)
 	self.box = self.context:Box(frame, {
 		corners = opts.corners, fill = "surface", shadow = false,
 		shine = opts.shine ~= false, halo = opts.halo or "outer",
-		inset = opts.inset ~= false, bevel = opts.bevel ~= false,
+		inset = opts.inset ~= false, bevel = opts.bevel,
 	})
 	self.wash = FUI.Highlight.Wash(self.box)
 	if opts.glyph then
@@ -86,7 +86,6 @@ function Button:OnApply(theme)
 	end
 	local width = self.opts.width or math.max(MIN_WIDTH, Pixel.Snap(frame, content + 2 * PADDING))
 	frame:SetSize(width, height)
-	self.box:RefreshGrain()
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	self:LayoutContent(0)
 end
@@ -169,7 +168,6 @@ function IconButton:OnApply(theme)
 	local height = self:ControlHeight()
 	self.text:SetFont(self.context:Font("label"))
 	self.frame:SetSize(height, height)
-	self.box:RefreshGrain()
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	if self.icon then
 		-- A glyph fills about 60% of its cell, so it gets the whole inside.
