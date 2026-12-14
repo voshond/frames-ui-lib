@@ -1,0 +1,127 @@
+local Helpers = require("helpers")
+
+local ART = { "Rails.tga", "Shadows.tga", "Atlas.lua" }
+
+-- An uncompressed 32-bit TGA: width, height and a pixel reader (grey, alpha).
+local function ReadTga(bytes)
+	local width = bytes:byte(13) + bytes:byte(14) * 256
+	local height = bytes:byte(15) + bytes:byte(16) * 256
+	return width, height, function(x, y)
+		local offset = 18 + (y * width + x) * 4
+		return bytes:byte(offset + 1), bytes:byte(offset + 4)
+	end
+end
+
+local function LoadAtlas()
+	local chunk = assert(loadfile("FramesUI/Art/Atlas.lua"))
+	local FUI = { __building = true }
+	setfenv(chunk, setmetatable({ LibStub = function() return FUI end }, { __index = _G }))
+	chunk()
+	return FUI.Atlas
+end
+
+-- Reads one cell of Rails.tga: pixel(x, y) inside the 16x16 cell.
+local function RailCell(name)
+	local atlas = LoadAtlas()
+	local cell = assert(atlas.rails.pieces[name], name)
+	local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Rails.tga"))
+	return function(x, y) return pixel(cell[1] * 16 + x, cell[2] * 16 + y) end
+end
+
+describe("Generated border art #art", function()
+	it("matches the generator byte for byte", function()
+		local pipe = io.popen("mktemp -d")
+		local dir = pipe:read("*l")
+		pipe:close()
+		local chunk = assert(loadfile("scripts/generate-art.lua"))
+		setfenv(chunk, setmetatable({ arg = { dir }, print = function() end }, { __index = _G }))
+		chunk()
+		for _, file in ipairs(ART) do
+			assert.equals(Helpers.ReadFile(dir .. "/" .. file), Helpers.ReadFile("FramesUI/Art/" .. file),
+				file .. " differs; regenerate with luajit scripts/generate-art.lua")
+			os.remove(dir .. "/" .. file)
+		end
+		os.remove(dir)
+	end)
+
+	it("draws power-of-two 32-bit top-left TGAs", function()
+		for _, file in ipairs({ "Rails.tga", "Shadows.tga" }) do
+			local bytes = Helpers.ReadFile("FramesUI/Art/" .. file)
+			local width, height = ReadTga(bytes)
+			assert.equals(2, bytes:byte(3))
+			assert.equals(32, bytes:byte(17))
+			assert.equals(0x28, bytes:byte(18))
+			assert.equals(0, width % 16)
+			assert.is_true(width == 2 ^ math.floor(math.log(width) / math.log(2) + 0.5), file)
+			assert.is_true(height == 2 ^ math.floor(math.log(height) / math.log(2) + 0.5), file)
+		end
+	end)
+
+	it("gives every line the tooltip border's profile across it: 0, 51, 136, line, 136, 51, 0", function()
+		local pixel = RailCell("end.e")
+		local alphas = {}
+		for y = 0, 6 do alphas[#alphas + 1] = select(2, pixel(10, y)) end
+		assert.same({ 0, 51, 136, 255, 136, 51, 0 }, alphas)
+		pixel = RailCell("end.s")
+		alphas = {}
+		for x = 0, 6 do alphas[#alphas + 1] = select(2, pixel(x, 10)) end
+		assert.same({ 0, 51, 136, 255, 136, 51, 0 }, alphas)
+	end)
+
+	it("turns a straight line into a T junction when a tee is drawn over it", function()
+		local pixel = RailCell("tee.h3.s")
+		-- The base line under it: the profile across row 3.
+		local function Base(y) return ({ [1] = 51, [2] = 136, [3] = 255, [4] = 136, [5] = 51 })[y] or 0 end
+		local function Over(x, y)
+			local _, over = pixel(x, y)
+			local under = Base(y)
+			return math.floor(over + under * (255 - over) / 255 + 0.5)
+		end
+		-- The base line is untouched along its length, the stem is a full line.
+		for x = 0, 15 do assert.equals(Base(3), Over(x, 3)) end
+		for y = 4, 15 do assert.equals(255, Over(3, y), "stem row " .. y) end
+		-- Beside the stem: the stem's halo where it is darker than the base's.
+		assert.equals(136, Over(2, 8))
+		assert.equals(51, Over(1, 8))
+		assert.equals(136, Over(2, 4))
+		assert.equals(Base(1), Over(10, 1))
+	end)
+
+	it("lists every piece the border code names", function()
+		local atlas = LoadAtlas()
+		for _, name in ipairs({
+			"corner.tl", "corner.tr", "corner.bl", "corner.br", "join.left", "join.right",
+			"end.e", "end.w", "end.s", "end.n", "fade.e", "fade.w", "fade.s", "fade.n",
+			"tee.h3.s", "tee.h3.n", "tee.h12.n", "tee.v3.e", "tee.v3.w", "tee.v12.w", "cross.h3", "cross.v3",
+		}) do
+			assert.is_not_nil(atlas.rails.pieces[name], name)
+			for _, tier in ipairs({ "inner", "outer" }) do assert.is_not_nil(atlas.shadows.tiers[tier][name], tier .. " " .. name) end
+		end
+		for _, name in ipairs({ "chamfer.tl", "chamfer.br", "strip.h3", "strip.h12", "strip.v3", "strip.v12" }) do
+			assert.is_not_nil(atlas.shadows.tiers.outer[name], name)
+		end
+	end)
+
+	-- Needs the proof art (scripts/proof.sh fetches it) and ImageMagick.
+	it("draws lines exactly like Blizzard's left edge cell", function()
+		local pipe = io.popen("find .proof-art -iname 'ui-tooltip-border.png' 2>/dev/null | head -n 1")
+		local reference = pipe:read("*l")
+		pipe:close()
+		local magick = os.execute("command -v magick >/dev/null 2>&1")
+		if not reference or reference == "" or (magick ~= 0 and magick ~= true) then
+			io.stderr:write("skipped: no .proof-art reference or ImageMagick; run scripts/proof.sh first\n")
+			return
+		end
+		pipe = io.popen("magick '" .. reference .. "' -depth 8 rgba:-")
+		local raw = pipe:read("*a")
+		pipe:close()
+		local ours = RailCell("end.s")
+		for y = 0, 15 do
+			for x = 0, 6 do
+				local offset = (y * 128 + x) * 4
+				local _, alpha = ours(x, 10)
+				assert.equals(raw:byte(offset + 4), alpha, string.format("texel %d,%d", x, y))
+			end
+		end
+	end)
+end)

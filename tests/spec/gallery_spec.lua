@@ -1,0 +1,26 @@
+local Helpers = require("helpers")
+
+describe("Gallery addon #gallery", function()
+	it("opens with /fui and builds every page", function()
+		local ns = Helpers.LoadGallery()
+		assert.equals("/fui", SLASH_FRAMESUIGALLERY1)
+		SlashCmdList.FRAMESUIGALLERY("")
+		local gallery = ns.Gallery
+		assert.is_true(gallery.window:IsShown())
+		assert.equals("pieces", gallery.current)
+		for _, key in ipairs(gallery.order) do
+			assert.has_no_error(function() SlashCmdList.FRAMESUIGALLERY(key) end, key)
+			assert.equals(key, gallery.current)
+			assert.is_true(gallery.tabs[key]:IsSelected())
+		end
+		SlashCmdList.FRAMESUIGALLERY("sketch")
+		assert.is_false(gallery.window:IsShown())
+	end)
+
+	it("switches every page between the grey and gold themes", function()
+		local ns = Helpers.LoadGallery()
+		for _, key in ipairs(ns.Gallery.order) do ns.Gallery:Show(key) end
+		assert.has_no_error(function() ns.UI:SetTheme({ preset = "gold" }) end)
+		assert.has_no_error(function() ns.UI:SetTheme({ preset = "grey" }) end)
+	end)
+end)
