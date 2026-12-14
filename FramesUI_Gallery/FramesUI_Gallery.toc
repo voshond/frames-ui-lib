@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: FramesUI Gallery
+## Notes: Every FramesUI border piece and component. /fui
+## Author: voshond
+## Version: 0.1.0
+
+Libs\FramesUI\lib.xml
+
+Gallery.lua
+Pages\Pieces.lua
+Pages\Compare.lua
+Pages\Components.lua
+Pages\Sketch.lua
