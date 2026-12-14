@@ -75,9 +75,21 @@ function Widget:IsSelected()
 	return self.state.selected == true
 end
 
+-- A soft halo around the widget (unit-frames' glow), in a colour token
+-- (the theme's accent by default). Selected buttons show it themselves.
+function Widget:SetGlow(shown, token)
+	if not self.glow then
+		if not shown then return end
+		self.glow = FUI.Highlight.Glow(self.frame)
+	end
+	self.glowToken = token
+	FUI.Highlight.SetGlow(self.context, self.glow, shown, token)
+end
+
 function Widget:Release()
 	if self.released then return end
 	self.released = true
+	if self.glow then FUI.Highlight.HideGlow(self.glow) end
 	self:OnRelease()
 	self.context:Unregister(self)
 	local frame = self.frame

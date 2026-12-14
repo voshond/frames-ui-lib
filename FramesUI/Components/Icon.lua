@@ -9,6 +9,8 @@ An icon in a border: items, spells, currencies.
 
 corners: "sharp" (default) or "chamfer"; border = false draws the icon
 alone. The border's lines go over the icon's edge, as on item buttons.
+highlight = true lightens it under the mouse; icon:SetGlow(true, token)
+marks it (a proc, a new item).
 ]]
 local Icon = FUI.Widget:Extend("Icon")
 
@@ -28,6 +30,12 @@ function Icon:OnCreate(parent, opts)
 			border = opts.borderColor or "border",
 		})
 	end
+	if opts.highlight and self.box then
+		self.wash = FUI.Highlight.Wash(self.box)
+		self.wash:SetDrawLayer("ARTWORK", 7)
+		frame:EnableMouse(true)
+		FUI.State.Track(self, frame)
+	end
 	self.count = frame:CreateFontString(nil, "OVERLAY")
 	self.count:SetPoint("BOTTOMRIGHT", -4, 4)
 	self.count:SetFont(self.context:Font("label"))
@@ -37,10 +45,11 @@ end
 function Icon:OnApply(theme)
 	local size = self.opts.size or 36
 	self.frame:SetSize(size, size)
-	local inset = self.box and theme.border.inset or 0
+	local inset = self.box and self.box:GetInset() or 0
 	self.texture:ClearAllPoints()
 	self.texture:SetPoint("TOPLEFT", inset, -inset)
 	self.texture:SetPoint("BOTTOMRIGHT", -inset, inset)
+	if self.wash then FUI.Highlight.PlaceWash(self.wash, self.box) end
 	local file, _, flags = self.context:Font("label")
 	self.count:SetFont(file, math.max(10, math.floor(size / 3)), flags == "" and "OUTLINE" or flags)
 	self.count:SetTextColor(self.context:ColorRGBA("heading"))
@@ -49,6 +58,7 @@ end
 function Icon:ApplyState()
 	self.texture:SetDesaturated(self.state.disabled == true)
 	self.texture:SetAlpha(self.state.disabled and 0.5 or 1)
+	if self.wash then FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.disabled) end
 end
 
 function Icon:SetTexture(texture)

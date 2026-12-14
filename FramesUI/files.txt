@@ -12,6 +12,7 @@ Art/Atlas.lua
 Border/Pieces.lua
 Border/Box.lua
 Border/Rail.lua
+Border/Highlight.lua
 Components/Widget.lua
 Components/Text.lua
 Components/Divider.lua

@@ -28,6 +28,7 @@ function Checkbox:OnCreate(parent, opts)
 	self.state.checked = opts.checked == true
 	self.boxFrame = CreateFrame("Frame", nil, frame)
 	self.box = self.context:Box(self.boxFrame, { corners = opts.corners, fill = "surface", shadow = false })
+	self.wash = FUI.Highlight.Wash(self.box)
 	self.check = self.boxFrame:CreateTexture(nil, "OVERLAY")
 	self.check:SetTexture(CHECK)
 	-- Blizzard's check is yellow; grey, it takes the accent colour exactly.
@@ -45,11 +46,12 @@ function Checkbox:OnCreate(parent, opts)
 end
 
 function Checkbox:OnApply(theme)
-	local size = theme.controls.sm
+	local size = math.max(theme.controls.sm, 2 * self.box:GetMetrics())
 	self.boxFrame:SetSize(size, size)
 	self.boxFrame:ClearAllPoints()
 	self.boxFrame:SetPoint("LEFT", self.frame, "LEFT")
 	self.check:SetSize(size + 2, size + 2)
+	FUI.Highlight.PlaceWash(self.wash, self.box)
 	local width = size
 	if self.label then
 		self.label:ClearAllPoints()
@@ -63,6 +65,7 @@ function Checkbox:ApplyState()
 	local styles = self.context.theme.checkbox
 	local style = styles[self:GetStateName(styles)] or styles.normal
 	self.box:SetColors(style.fill, style.border)
+	FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.pressed and not self.state.disabled)
 	self.check:SetShown(self.state.checked == true)
 	Motion.Color(self.context, self.check, "check", self.context:Color(style.check), function(r, g, b, a)
 		self.check:SetVertexColor(r, g, b, a)

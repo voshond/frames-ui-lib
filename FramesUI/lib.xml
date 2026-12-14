@@ -12,6 +12,7 @@
 	<Script file="Border\Pieces.lua"/>
 	<Script file="Border\Box.lua"/>
 	<Script file="Border\Rail.lua"/>
+	<Script file="Border\Highlight.lua"/>
 	<Script file="Components\Widget.lua"/>
 	<Script file="Components\Text.lua"/>
 	<Script file="Components\Divider.lua"/>

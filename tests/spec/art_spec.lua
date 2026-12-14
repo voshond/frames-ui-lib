@@ -44,6 +44,31 @@ describe("Generated border art #art", function()
 		os.remove(dir)
 	end)
 
+	it("draws every opaque line texel in one grey, so pieces never step or stripe", function()
+		local width, height, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Rails.tga"))
+		local opaque = 0
+		for y = 0, height - 1 do
+			for x = 0, width - 1 do
+				local grey, alpha = pixel(x, y)
+				if alpha == 255 then
+					opaque = opaque + 1
+					assert.equals(165, grey, string.format("texel %d,%d", x, y))
+				end
+			end
+		end
+		assert.is_true(opaque > 300)
+	end)
+
+	it("keeps the unit-frames glow art", function()
+		local output = os.tmpname()
+		local chunk = assert(loadfile("scripts/generate-glow.lua"))
+		setfenv(chunk, setmetatable({ arg = { output }, print = function() end }, { __index = _G }))
+		chunk()
+		assert.equals(Helpers.ReadFile(output), Helpers.ReadFile("FramesUI/Art/Glow.tga"),
+			"regenerate with luajit scripts/generate-glow.lua")
+		os.remove(output)
+	end)
+
 	it("draws power-of-two 32-bit top-left TGAs", function()
 		for _, file in ipairs({ "Rails.tga", "Shadows.tga" }) do
 			local bytes = Helpers.ReadFile("FramesUI/Art/" .. file)
