@@ -140,8 +140,44 @@ local function Dividers(UI, page, x, y)
 	vertical:SetHeight(60)
 end
 
+local QUALITIES = {
+	{ value = "common", label = "Common" }, { value = "uncommon", label = "Uncommon" },
+	{ value = "rare", label = "Rare" }, { value = "epic", label = "Epic" },
+}
+local SLOTS = {
+	{ value = "head", label = "Head", icon = "Interface\\Icons\\INV_Helmet_03" },
+	{ value = "chest", label = "Chest", icon = "Interface\\Icons\\INV_Chest_Chain" },
+	{ value = "weapon", label = "Weapon", icon = "Interface\\Icons\\INV_Sword_04" },
+	{ value = "trinket", label = "Trinket", icon = "Interface\\Icons\\INV_Misc_Gem_01", disabled = true },
+}
+
+-- Fields in the left column: a search box, inputs, and both kinds of Select.
+local function Fields(UI, page, y)
+	Section(UI, page, "Fields", 0, y)
+	local width = 220
+	local search = UI:SearchBox(page, { width = width })
+	search:SetPoint("TOPLEFT", 0, -(y + 24))
+	local filled = UI:SearchBox(page, { width = width, text = "Arcanite" })
+	filled:SetPoint("TOPLEFT", 0, -(y + 58))
+	local input = UI:Input(page, { width = width, placeholder = "Character name" })
+	input:SetPoint("TOPLEFT", 0, -(y + 92))
+	local focused = UI:Input(page, { width = 106, text = "Focused" })
+	focused:SetPoint("TOPLEFT", 0, -(y + 126))
+	focused:SetState("focused", true)
+	local disabled = UI:Input(page, { width = 106, text = "Disabled", disabled = true })
+	disabled:SetPoint("TOPLEFT", 114, -(y + 126))
+	local single = UI:Select(page, { width = 106, options = QUALITIES, value = "rare" })
+	single:SetPoint("TOPLEFT", 0, -(y + 160))
+	local multiple = UI:Select(page, {
+		width = 106, options = SLOTS, multiple = true, values = { head = true }, placeholder = "Slots",
+	})
+	multiple:SetPoint("TOPLEFT", 114, -(y + 160))
+	return single, multiple
+end
+
 local function Build(UI, page)
 	Typography(UI, page)
+	ns.Gallery.selects = { Fields(UI, page, 270) }
 	local x = 250
 	local y = Buttons(UI, page, x)
 	y = Checkboxes(UI, page, x, y + 6)

@@ -15,7 +15,7 @@ FramesUI/            the library; the only folder an addon embeds
   files.txt          the same order, for addons that build from file lists
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
-  Art/               generated border art (Rails.tga, Shadows.tga, Atlas.lua)
+  Art/               generated art (Rails.tga, Shadows.tga, Icons.tga, Atlas.lua)
   Fonts/             Roboto Condensed Regular, Medium and Bold (OFL)
   Border/            boxes, rails and loose pieces
   Components/        widgets
@@ -64,12 +64,19 @@ edges, which show as steps and stripes once pieces meet, so the library
 doesn't use them.
 
 - Like the tooltip border, a box can have a shiny top (`shine = true`): its top
-  edge and top corners in 247 grey. Panels and buttons have it by default.
+  edge and top corners in 247 grey. Panels and buttons have it by default. A
+  horizontal rail takes `shine = true` too (a panel's header rail has it).
+- A tab's bottom corners are `"join"` (sharp) or `"joinChamfer"` (the chamfer's
+  cut): the wall turns outwards into the header rail.
 - `halo = "outer"` keeps the line's black halo outside the box only. Buttons
   and checkboxes use it, so the halo never darkens a bright fill's edge.
-- Each texel is drawn as a whole number of physical pixels: one at 1080p and
-  UI scale 1, two at 1440p. Theme `border.size` (default 14) is the nominal
-  size, and the border redraws when the UI scale or resolution changes.
+- Each texel is drawn as a whole number of physical pixels. Theme `border.size`
+  (default 12, the edge size of the addons' tooltip borders) is the nominal
+  size: it gives one pixel per texel up to about 1.75 pixels per UI unit, and
+  two on a 4K screen. The border redraws when the UI scale or resolution
+  changes.
+- A shadow or glow stops at its piece's edge where the line runs on, and the
+  art itself continues past that edge, so pieces meet without a seam.
 - Tees and crosses are overlays. They go on top of a continuous line and turn
   it into a junction, so a rail that meets a box wall never cuts the wall.
 
@@ -95,6 +102,8 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })` |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
+| Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
+| Select | `UI:Select(parent, { options, value, onChange })`, or `multiple = true` with `values` |
 
 Text uses Roboto Condensed, as unit-frames does: Bold for titles and headings,
 Medium for labels and buttons, Regular for body text. Theme `fonts.faces` takes
@@ -112,8 +121,12 @@ follows chamfers and sharp corners. A selected button glows in the accent colour
 `widget:SetGlow(true, token)` or `box:SetGlow(true, token)` puts it on any
 bordered widget.
 
-Planned next: inputs, search, pills, tabs, segmented controls, windows,
-sidebars, scroll lists, icon grids, menus, sliders, tooltips and dialogs.
+A Select's list has no scrolling yet, so keep its options few. The check,
+chevron, close and search glyphs come from `Art/Icons.tga`
+(`FUI.Pieces.SetIcon(texture, name)`).
+
+Planned next: pills, tabs, segmented controls, windows, sidebars, scroll
+lists, icon grids, sliders, tooltips and dialogs.
 
 ## Development
 

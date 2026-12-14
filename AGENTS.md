@@ -26,4 +26,7 @@
   ours). Build art from plain textures with texture coordinates.
 - Don't edit `FramesUI/Libs/` (vendored) or `.wut/` (fetched).
 - Visual changes: run `scripts/proof.sh` and look at the PNGs in `.proof/`.
-  Proof renders don't wrap text; the client does.
+  Proof renders don't wrap text and don't draw an EditBox's text; the client
+  does.
+- Measure text with `Widget.TextWidth`; `GetStringWidth` can be stale right
+  after `SetFont`.

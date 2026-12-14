@@ -20,5 +20,7 @@
 	<Script file="Components\Button.lua"/>
 	<Script file="Components\Checkbox.lua"/>
 	<Script file="Components\Icon.lua"/>
+	<Script file="Components\Input.lua"/>
+	<Script file="Components\Select.lua"/>
 	<Script file="Core\Finish.lua"/>
 </Ui>

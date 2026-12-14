@@ -15,7 +15,21 @@ local function Page(key, preset)
 	end
 end
 
+-- The Components page with the multiple-choice Select open.
+local function SelectOpen()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("components")
+	local select = ns.Gallery.selects[2]
+	select:Open()
+	-- The list belongs to UIParent; a snapshot only draws its region's own
+	-- frames, so it moves under the window for the picture.
+	local window = ns.Gallery.window:GetFrame()
+	select.catcher:SetParent(window)
+	return window
+end
+
 return {
+	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components", build = Page("components"), options = { pad = 24, scale = SCALE } },
