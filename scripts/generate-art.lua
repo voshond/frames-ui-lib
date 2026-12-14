@@ -34,6 +34,9 @@ local CELL, PAD = 16, 12
 local SHADOW_CELL = CELL + 2 * PAD
 -- The line's grey: about the middle of Blizzard's side edges (156 to 173).
 local GREY = 165
+-- The shiny top of the tooltip border: its top edge and top corners are
+-- drawn in 247 (and the chamfer's inner step in 170) where the rest is 165.
+local SHINE = 247
 -- Alpha by distance from the line's centre, in texels.
 local HALO = { [0] = 255, 136, 51, 0 }
 local TIERS = {
@@ -117,6 +120,30 @@ local PIECES = {
 }
 
 
+--[[
+Variants of the box pieces, line art only (their shadows are the base
+piece's): ".shine" for the top corners and top edge, ".solid" for every
+corner and edge, and ".shine.solid" for both.
+]]
+local SHINY = { ["chamfer.tl"] = true, ["chamfer.tr"] = true, ["corner.tl"] = true, ["corner.tr"] = true,
+	["strip.h3"] = true }
+local function Variant(piece, suffix, changes)
+	local variant = { name = piece.name .. suffix, variant = true }
+	for key, value in pairs(piece) do
+		if key ~= "name" then variant[key] = value end
+	end
+	for key, value in pairs(changes) do variant[key] = value end
+	return variant
+end
+local bases = {}
+for _, piece in ipairs(PIECES) do bases[#bases + 1] = piece end
+for _, piece in ipairs(bases) do
+	local box = piece.name:match("^chamfer%.") or piece.name:match("^corner%.") or piece.name:match("^strip%.")
+	if SHINY[piece.name] then PIECES[#PIECES + 1] = Variant(piece, ".shine", { shine = true }) end
+	if box then PIECES[#PIECES + 1] = Variant(piece, ".solid", { solid = true }) end
+	if SHINY[piece.name] then PIECES[#PIECES + 1] = Variant(piece, ".shine.solid", { shine = true, solid = true }) end
+end
+
 local function Clamp(value) return math.max(0, math.min(1, value)) end
 
 local function Halo(distance)
@@ -157,6 +184,26 @@ local function Fade(direction, x, y)
 	return t * t * (3 - 2 * t)
 end
 
+--[[
+Whether a texel centre lies outside the box a piece belongs to: beyond one
+of its lines (N = 3: above the line at texel 3; S = 12: below texel 12),
+or beyond a chamfer's cut. cut gives the corner's inward directions. The
+line's own texels count as outside, so the glow starts at the line.
+]]
+local function Outside(outside, x, y)
+	if outside.N and y < outside.N + 1 then return true end
+	if outside.S and y > outside.S then return true end
+	if outside.W and x < outside.W + 1 then return true end
+	if outside.E and x > outside.E then return true end
+	local cut = outside.cut
+	if cut then
+		local cx = cut[1] > 0 and x or CELL - x
+		local cy = cut[2] > 0 and y or CELL - y
+		return cx + cy < 9.5
+	end
+	return false
+end
+
 -- One texel of line art: alpha and premultiplied grey from the nearest
 -- segment. segments: { ax, ay, bx, by, tone }. A texel is line only when the
 -- segment crosses it; beside a diagonal it is halo, not a grey smear.
@@ -165,9 +212,10 @@ local function LineTexel(segments, x, y)
 	for _, s in ipairs(segments) do
 		local distance = Distance(x, y, s[1], s[2], s[3], s[4])
 		local a = Halo(distance)
-		if a > alpha then
-			alpha = a
-			color = distance < 0.5 and s[5] / 255 or 0
+		local c = distance < 0.5 and s[5] / 255 or 0
+		-- Where two lines meet, the brighter one wins (a shiny top's corner).
+		if a > alpha or (a == alpha and c > color) then
+			alpha, color = a, c
 		end
 	end
 	return alpha, color
@@ -185,10 +233,17 @@ end
 
 local function DrawLine(piece)
 	local segments = piece.polyline and Polyline(piece.polyline) or {}
-	if piece.inner then Polyline(piece.inner, CHAMFER_INNER_GREY, segments) end
+	if piece.shine then
+		-- Every line but the vertical walls is shiny: the top edge and the
+		-- chamfer's diagonal.
+		for _, s in ipairs(segments) do
+			if s[1] ~= s[3] then s[5] = SHINE end
+		end
+	end
+	if piece.inner then Polyline(piece.inner, piece.shine and SHINE * 170 / 247 or CHAMFER_INNER_GREY, segments) end
 	for direction in pairs(piece.arms or {}) do
 		local arm = Arm(piece.node, direction)
-		arm[5] = GREY
+		arm[5] = (piece.shine and (direction == "E" or direction == "W")) and SHINE or GREY
 		segments[#segments + 1] = arm
 	end
 	table.sort(segments, function(a, b) return a[3] + a[4] * 1000 < b[3] + b[4] * 1000 end)
@@ -217,6 +272,11 @@ local function DrawLine(piece)
 				else
 					alpha = (alpha - under) / (1 - under)
 				end
+			end
+			if piece.solid and color == 0 and not Outside(piece.outside, cx, cy) then
+				-- Solid pieces keep their halo outside only: over a bright
+				-- fill (a button) the inner halo reads as a dark, muddy ring.
+				alpha = 0
 			end
 			texels[y * CELL + x + 1] = { alpha, color }
 		end
@@ -248,26 +308,6 @@ local function Side(base, x, y)
 end
 
 -- Shadow of a piece in one tier, SHADOW_CELL x SHADOW_CELL alphas.
---[[
-Whether a texel centre lies outside the box a piece belongs to: beyond one
-of its lines (N = 3: above the line at texel 3; S = 12: below texel 12),
-or beyond a chamfer's cut. cut gives the corner's inward directions. The
-line's own texels count as outside, so the glow starts at the line.
-]]
-local function Outside(outside, x, y)
-	if outside.N and y < outside.N + 1 then return true end
-	if outside.S and y > outside.S then return true end
-	if outside.W and x < outside.W + 1 then return true end
-	if outside.E and x > outside.E then return true end
-	local cut = outside.cut
-	if cut then
-		local cx = cut[1] > 0 and x or CELL - x
-		local cy = cut[2] > 0 and y or CELL - y
-		return cx + cy < 9.5
-	end
-	return false
-end
-
 local function DrawShadow(shape, tier)
 	local segments, clip = {}, shape.clip or {}
 	if shape.polyline then
@@ -363,7 +403,10 @@ WriteTga(OUT .. "/Rails.tga", railWidth, railHeight, function(x, y)
 end)
 
 -- Shadows.tga: every piece, once per tier.
-local shapes = PIECES
+local shapes = {}
+for _, piece in ipairs(PIECES) do
+	if not piece.variant then shapes[#shapes + 1] = piece end
+end
 local shadowAt, shadows = {}, {}
 local index = 0
 for _, tier in ipairs(TIERS) do

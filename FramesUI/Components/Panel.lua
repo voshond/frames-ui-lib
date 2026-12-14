@@ -27,6 +27,7 @@ function Panel:OnCreate(parent, opts)
 		corners = opts.corners,
 		fill = opts.fill == nil and "panel" or opts.fill,
 		shadow = opts.shadow == nil and "outer" or opts.shadow,
+		shine = opts.shine ~= false,
 		border = opts.border,
 	})
 	self.headerHeight = opts.header or (opts.title and DEFAULT_HEADER) or nil

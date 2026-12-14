@@ -9,7 +9,10 @@ local TILE, GAP, COLUMNS = 76, 14, 9
 
 local function SortedPieces()
 	local names = {}
-	for name in pairs(FUI.Atlas.rails.pieces) do names[#names + 1] = name end
+	for name in pairs(FUI.Atlas.rails.pieces) do
+		-- Shiny and solid variants look like their base piece at this size.
+		if not name:match("%.shine") and not name:match("%.solid") then names[#names + 1] = name end
+	end
 	table.sort(names)
 	return names
 end

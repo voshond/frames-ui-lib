@@ -27,7 +27,9 @@ function Checkbox:OnCreate(parent, opts)
 	frame:RegisterForClicks("LeftButtonUp")
 	self.state.checked = opts.checked == true
 	self.boxFrame = CreateFrame("Frame", nil, frame)
-	self.box = self.context:Box(self.boxFrame, { corners = opts.corners, fill = "surface", shadow = false })
+	self.box = self.context:Box(self.boxFrame, {
+		corners = opts.corners, fill = "surface", shadow = false, shine = opts.shine, halo = opts.halo or "outer",
+	})
 	self.wash = FUI.Highlight.Wash(self.box)
 	self.check = self.boxFrame:CreateTexture(nil, "OVERLAY")
 	self.check:SetTexture(CHECK)

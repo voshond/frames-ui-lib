@@ -83,8 +83,9 @@ end
 
 -- A straight line of `kind` ("top", "bottom", "left", "right", "h", "v").
 -- Its cell is the same along its whole length, so it stretches.
-function Pieces.SetStrip(texture, kind)
-	Pieces.SetRail(texture, STRIPS[kind].name)
+-- suffix picks a variant (".shine", ".solid", ".shine.solid").
+function Pieces.SetStrip(texture, kind, suffix)
+	Pieces.SetRail(texture, STRIPS[kind].name .. (suffix or ""))
 end
 
 -- The shadow of a piece or strip in a tier ("inner", "outer").

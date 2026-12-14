@@ -69,6 +69,28 @@ describe("Border boxes #border", function()
 		Near((cell[2] * 16 + 15) / rails.height, coords[4], "bottom")
 	end)
 
+	it("picks shiny and solid art by option, keeping the base shadows", function()
+		local FUI, UI, frame = Setup()
+		local box = UI:Box(frame, { shine = true, halo = "outer", shadow = "outer" })
+		local rails = FUI.Atlas.rails
+		local function Name(texture)
+			local coords = State(texture).texCoords
+			for name, cell in pairs(rails.pieces) do
+				if math.abs(coords[1] - (cell[1] * 16 + 1) / rails.width) < 1e-9
+					and math.abs(coords[3] - (cell[2] * 16 + 1) / rails.height) < 1e-9 then
+					return name
+				end
+			end
+		end
+		assert.equals("chamfer.tl.shine.solid", Name(box.corners.tl))
+		assert.equals("chamfer.bl.solid", Name(box.corners.bl))
+		assert.equals("strip.h3.shine.solid", Name(box.edges.top))
+		assert.equals("strip.v3.solid", Name(box.edges.left))
+		assert.equals("chamfer.tl", box.outline["corner.tl"].name)
+		local plain = UI:Box(frame, {})
+		assert.equals("chamfer.tl", Name(plain.corners.tl))
+	end)
+
 	it("puts the fill under the border at the inset, and to the rail under an open edge", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { open = { bottom = true } })

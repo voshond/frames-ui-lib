@@ -31,7 +31,10 @@ function Button:OnCreate(parent, opts)
 	local frame = CreateFrame("Button", nil, parent)
 	self.frame = frame
 	frame:RegisterForClicks("LeftButtonUp")
-	self.box = self.context:Box(frame, { corners = opts.corners, fill = "surface", shadow = false })
+	self.box = self.context:Box(frame, {
+		corners = opts.corners, fill = "surface", shadow = false,
+		shine = opts.shine ~= false, halo = opts.halo or "outer",
+	})
 	self.wash = FUI.Highlight.Wash(self.box)
 	if opts.icon then
 		self.icon = frame:CreateTexture(nil, "ARTWORK")

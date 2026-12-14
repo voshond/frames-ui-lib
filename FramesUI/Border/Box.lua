@@ -13,6 +13,8 @@ tooltip border's line and halo, on whole pixels.
 		fill = "panel",               -- colour token, or false
 		border = "border",            -- line colour token
 		shadow = "outer",             -- "inner", "outer" or false
+		shine = true,                 -- the tooltip border's brighter top edge
+		halo = "outer",               -- "both" (default) or "outer": no dark ring over the fill
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
@@ -20,6 +22,9 @@ tooltip border's line and halo, on whole pixels.
 Corner styles: "chamfer" (Blizzard's), "sharp", "join" (bottom corners
 only: the wall turns outwards into a rail, as a tab's walls do into the
 header rail), or false for nothing.
+
+shine: cards and buttons; halo "outer": boxes with a bright fill (buttons,
+checkboxes), where the line's inner halo would darken the fill's edge.
 ]]
 local Pieces = FUI.Pieces
 local Motion = FUI.Motion
@@ -92,16 +97,25 @@ function Box:GetInset()
 	return (self.opts.inset or self.context.theme.border.inset) * texel
 end
 
+-- The art variant of a piece: shiny on the top, solid with an outer halo.
+function Box:Variant(top)
+	local suffix = ""
+	if top and self.opts.shine then suffix = ".shine" end
+	if self.opts.halo == "outer" then suffix = suffix .. ".solid" end
+	return suffix
+end
+
 function Box:ApplyCorner(corner, size, texel)
 	local style = CornerStyle(self.opts, corner)
 	local spec = CORNERS[corner]
 	local texture = Owned(self, self.corners, corner, "line")
+	local variant = self:Variant(corner == "tl" or corner == "tr")
 	local shadowName
 	if style == "chamfer" then
-		Pieces.SetRail(texture, "chamfer." .. corner)
+		Pieces.SetRail(texture, "chamfer." .. corner .. variant)
 		shadowName = "chamfer." .. corner
 	elseif style == "sharp" then
-		Pieces.SetRail(texture, "corner." .. corner)
+		Pieces.SetRail(texture, "corner." .. corner .. variant)
 		shadowName = "corner." .. corner
 	elseif style == "join" then
 		if not spec.join then error("FramesUI: only bottom corners can join a rail, not " .. corner, 3) end
@@ -131,7 +145,7 @@ function Box:ApplyEdge(edge, size, texel)
 	texture:ClearAllPoints()
 	texture:SetPoint("TOPLEFT", self.host, fromPoint, fromX, fromY)
 	texture:SetPoint("BOTTOMRIGHT", self.host, toPoint, toX, toY)
-	Pieces.SetStrip(texture, edge)
+	Pieces.SetStrip(texture, edge, self:Variant(edge == "top"))
 	texture:SetShown(not open)
 	self:ApplyShadow("edge." .. edge, texture, not open and Pieces.StripShadow(edge),
 		texel, Pieces.IsHorizontal(edge) and "h" or "v")

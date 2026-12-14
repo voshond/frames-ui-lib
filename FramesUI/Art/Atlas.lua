@@ -4,7 +4,7 @@ if not FUI.__building then return end
 
 FUI.Atlas = {
 	cell = 16, crop = 1, pad = 12,
-	rails = { file = "Rails", width = 128, height = 64, pieces = {
+	rails = { file = "Rails", width = 128, height = 128, pieces = {
 		["chamfer.tl"] = { 0, 0 },
 		["chamfer.tr"] = { 1, 0 },
 		["chamfer.bl"] = { 2, 0 },
@@ -35,6 +35,28 @@ FUI.Atlas = {
 		["strip.h12"] = { 3, 3 },
 		["strip.v3"] = { 4, 3 },
 		["strip.v12"] = { 5, 3 },
+		["chamfer.tl.shine"] = { 6, 3 },
+		["chamfer.tl.solid"] = { 7, 3 },
+		["chamfer.tl.shine.solid"] = { 0, 4 },
+		["chamfer.tr.shine"] = { 1, 4 },
+		["chamfer.tr.solid"] = { 2, 4 },
+		["chamfer.tr.shine.solid"] = { 3, 4 },
+		["chamfer.bl.solid"] = { 4, 4 },
+		["chamfer.br.solid"] = { 5, 4 },
+		["corner.tl.shine"] = { 6, 4 },
+		["corner.tl.solid"] = { 7, 4 },
+		["corner.tl.shine.solid"] = { 0, 5 },
+		["corner.tr.shine"] = { 1, 5 },
+		["corner.tr.solid"] = { 2, 5 },
+		["corner.tr.shine.solid"] = { 3, 5 },
+		["corner.bl.solid"] = { 4, 5 },
+		["corner.br.solid"] = { 5, 5 },
+		["strip.h3.shine"] = { 6, 5 },
+		["strip.h3.solid"] = { 7, 5 },
+		["strip.h3.shine.solid"] = { 0, 6 },
+		["strip.h12.solid"] = { 1, 6 },
+		["strip.v3.solid"] = { 2, 6 },
+		["strip.v12.solid"] = { 3, 6 },
 	} },
 	shadows = { file = "Shadows", width = 512, height = 512, tiers = {
 		inner = {

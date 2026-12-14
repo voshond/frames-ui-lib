@@ -45,28 +45,50 @@ describe("Generated border art #art", function()
 	end)
 
 	it("draws every opaque line texel in one grey, so pieces never step or stripe", function()
-		local width, height, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Rails.tga"))
-		-- Chamfers add Blizzard's darker inner step (165 * 170 / 247).
-		local chamfers = {}
+		local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Rails.tga"))
+		-- Chamfers add Blizzard's darker inner step (114 here, 170 under a
+		-- shiny top); shiny pieces draw their top line in 247.
 		for name, cell in pairs(LoadAtlas().rails.pieces) do
-			if name:match("^chamfer%.") then chamfers[cell[2] * 8 + cell[1]] = true end
-		end
-		local opaque, steps = 0, 0
-		for y = 0, height - 1 do
-			for x = 0, width - 1 do
-				local grey, alpha = pixel(x, y)
-				if alpha == 255 then
-					opaque = opaque + 1
-					if grey == 114 and chamfers[math.floor(y / 16) * 8 + math.floor(x / 16)] then
-						steps = steps + 1
-					else
-						assert.equals(165, grey, string.format("texel %d,%d", x, y))
+			local allowed = { [165] = true }
+			local chamfer = name:match("^chamfer%.") ~= nil
+			if name:match("%.shine") then
+				allowed[247] = true
+				if chamfer then allowed[170] = true end
+			elseif chamfer then
+				allowed[114] = true
+			end
+			for y = 0, 15 do
+				for x = 0, 15 do
+					local grey, alpha = pixel(cell[1] * 16 + x, cell[2] * 16 + y)
+					if alpha == 255 then
+						assert.is_true(allowed[grey] == true, string.format("%s texel %d,%d: grey %d", name, x, y, grey))
 					end
 				end
 			end
 		end
-		assert.is_true(opaque > 300)
-		assert.equals(8, steps)
+	end)
+
+	it("gives cards and buttons a shiny top like the tooltip border", function()
+		local strip, shine = RailCell("strip.h3"), RailCell("strip.h3.shine")
+		assert.equals(165, (strip(8, 3)))
+		assert.equals(247, (shine(8, 3)))
+		local corner = RailCell("chamfer.tl.shine")
+		assert.equals(247, (corner(8, 3)))
+		assert.equals(247, (corner(4, 4)))
+		assert.equals(170, (corner(5, 4)))
+		-- The wall below the chamfer keeps the side grey.
+		assert.equals(165, (corner(3, 10)))
+	end)
+
+	it("keeps a solid piece's halo outside the box only", function()
+		local plain, solid = RailCell("strip.h3"), RailCell("strip.h3.solid")
+		for y = 0, 3 do assert.equals(select(2, plain(8, y)), select(2, solid(8, y)), "row " .. y) end
+		assert.equals(136, select(2, plain(8, 4)))
+		assert.equals(0, select(2, solid(8, 4)))
+		assert.equals(0, select(2, solid(8, 5)))
+		local corner = RailCell("chamfer.tl.solid")
+		assert.equals(255, select(2, corner(5, 4)), "the chamfer's inner step is line, not halo")
+		assert.equals(0, select(2, corner(6, 6)))
 	end)
 
 	it("has a glow tier that reaches further than the shadows", function()

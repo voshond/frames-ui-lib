@@ -63,6 +63,10 @@ outer). Blizzard's own cells bake brighter corners and grey bands into the
 edges, which show as steps and stripes once pieces meet, so the library
 doesn't use them.
 
+- Like the tooltip border, a box can have a shiny top (`shine = true`): its top
+  edge and top corners in 247 grey. Panels and buttons have it by default.
+- `halo = "outer"` keeps the line's black halo outside the box only. Buttons
+  and checkboxes use it, so the halo never darkens a bright fill's edge.
 - Each texel is drawn as a whole number of physical pixels: one at 1080p and
   UI scale 1, two at 1440p. Theme `border.size` (default 14) is the nominal
   size, and the border redraws when the UI scale or resolution changes.
