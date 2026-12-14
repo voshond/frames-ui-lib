@@ -16,7 +16,9 @@ A push button in the tooltip border.
 	})
 
 States: hover, pressed, selected (SetSelected: a toggle or the current
-page), disabled (SetEnabled). Colours come from theme.buttons[variant][state].
+page), disabled (SetEnabled). The fill is bevelled and the border casts a
+soft inner shadow, like the stock buttons; bevel = false and inset = false
+make it flat. Colours come from theme.buttons[variant][state].
 Hover adds unit-frames' mouseover wash; a state's glow token in the theme
 adds a glow around the border (selected default and primary buttons).
 ]]
@@ -35,6 +37,7 @@ function Button:OnCreate(parent, opts)
 	self.box = self.context:Box(frame, {
 		corners = opts.corners, fill = "surface", shadow = false,
 		shine = opts.shine ~= false, halo = opts.halo or "outer",
+		inset = opts.inset ~= false, bevel = opts.bevel ~= false,
 	})
 	self.wash = FUI.Highlight.Wash(self.box)
 	if opts.glyph then
@@ -196,4 +199,89 @@ function CloseButton:OnCreate(parent, opts)
 		opts.onClick = function() target:Hide() end
 	end
 	IconButton.OnCreate(self, parent, opts)
+end
+
+--[[
+A close button cut into a card's top-right corner, as on Blizzard's toasts:
+a rail down from the card's top edge turns into a rail across to its right
+wall, and the square they fence off is the button, with the cross in it.
+The card's own top edge and wall are the square's other two sides.
+
+	UI:CornerClose(card, { target = card })
+
+host is the card's frame, which has a Box (a Panel's frame does). The
+square is the theme's xs control size. Panels make one with closable = true
+when they have no header.
+]]
+local CornerClose = FUI.Widget:Extend("CornerClose")
+
+function CornerClose:OnCreate(host, opts)
+	self.host = host
+	local frame = CreateFrame("Button", nil, host)
+	self.frame = frame
+	frame:RegisterForClicks("LeftButtonUp")
+	local function Anchor() return { host, "TOPRIGHT", 0, 0 } end
+	self.down = self.context:Rail(host, {
+		axis = "v", from = Anchor(), to = Anchor(), ends = { "tee", "none" }, bases = { 3, 3 }, shadow = "inner",
+	})
+	self.across = self.context:Rail(host, {
+		axis = "h", from = Anchor(), to = Anchor(), ends = { "none", "tee" }, bases = { 3, 12 }, shadow = "inner",
+	})
+	self.turn = self.context:Piece(host, { name = "turn.ne.chamfer", at = Anchor(), shadow = "inner" })
+	self.wash = frame:CreateTexture(nil, "BACKGROUND")
+	self.wash:SetAllPoints()
+	self.wash:SetColorTexture(1, 1, 1, 1)
+	self.wash:SetVertexColor(1, 1, 1, 0)
+	self.glyph = frame:CreateTexture(nil, "ARTWORK")
+	FUI.Pieces.SetIcon(self.glyph, "close")
+	self.glyph:SetPoint("CENTER")
+	if not opts.onClick then
+		local target = opts.target or host
+		opts.onClick = function() target:Hide() end
+	end
+	State.Track(self, frame)
+	frame:SetScript("OnClick", function(_, mouseButton)
+		if not self.state.disabled and self.opts.onClick then self.opts.onClick(self, mouseButton) end
+	end)
+	FUI.Widget.AttachTooltip(frame, opts.tooltip, opts.tooltipText)
+end
+
+--[[
+The square's inside is side x side. Its rails' lines sit 2.5 texels inside
+their strips, so the rail down starts side + 5 texels left of the card's
+right edge, and the rail across starts side below its top.
+]]
+function CornerClose:OnApply(theme)
+	local host = self.host
+	local size, texel = FUI.Pieces.Metrics(host, theme.border.size)
+	local side = self.opts.size or theme.controls.xs
+	local width, height = side + 5 * texel, side
+	self.down.opts.from = { host, "TOPRIGHT", -width, 0 }
+	self.down.opts.to = { host, "TOPRIGHT", -width, -height }
+	self.across.opts.from = { host, "TOPRIGHT", -width + size, -height }
+	self.across.opts.to = { host, "TOPRIGHT", 0, -height }
+	self.turn.opts.at = { host, "TOPRIGHT", -width, -height }
+	self.down:Apply()
+	self.across:Apply()
+	self.turn:Apply()
+	self.frame:ClearAllPoints()
+	self.frame:SetPoint("TOPLEFT", host, "TOPRIGHT", -width + 3 * texel, -3 * texel)
+	self.frame:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -3 * texel, -height - 2 * texel)
+	self.glyph:SetSize(side, side)
+end
+
+function CornerClose:ApplyState()
+	local styles = self.context.theme.buttons.close
+	local style = styles[self:GetStateName(styles)] or styles.normal
+	Motion.Color(self.context, self.glyph, "glyph", self.context:Color(style.text), function(r, g, b, a)
+		self.glyph:SetVertexColor(r, g, b, a)
+	end)
+	FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.disabled)
+end
+
+function CornerClose:OnRelease()
+	self.down:Release()
+	self.across:Release()
+	self.turn:Release()
+	self.opts.onClick = nil
 end

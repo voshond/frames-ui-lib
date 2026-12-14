@@ -28,6 +28,7 @@ function Checkbox:OnCreate(parent, opts)
 	self.boxFrame = CreateFrame("Frame", nil, frame)
 	self.box = self.context:Box(self.boxFrame, {
 		corners = opts.corners, fill = "surface", shadow = false, shine = opts.shine, halo = opts.halo or "outer",
+		inset = true,
 	})
 	self.wash = FUI.Highlight.Wash(self.box)
 	self.check = self.boxFrame:CreateTexture(nil, "OVERLAY")

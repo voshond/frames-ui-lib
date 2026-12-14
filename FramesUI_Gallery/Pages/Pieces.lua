@@ -5,7 +5,7 @@ local _, ns = ...
 local FUI = LibStub("FramesUI-1.0")
 
 local ZOOM = 4
-local TILE, GAP, COLUMNS = 76, 14, 9
+local TILE, GAP, COLUMNS = 64, 10, 11
 
 local function SortedPieces()
 	local names = {}
@@ -83,8 +83,7 @@ local function Build(UI, page)
 	local grid = CreateFrame("Frame", nil, page)
 	grid:SetPoint("TOPLEFT", 0, -64)
 	grid:SetPoint("BOTTOMRIGHT")
-	local tiles = { "chamfer.tl", "chamfer.tr", "chamfer.bl", "chamfer.br" }
-	for _, name in ipairs(SortedPieces()) do tiles[#tiles + 1] = name end
+	local tiles = SortedPieces()
 	local step = TILE + GAP
 	for index, name in ipairs(tiles) do
 		local column, row = (index - 1) % COLUMNS, math.floor((index - 1) / COLUMNS)

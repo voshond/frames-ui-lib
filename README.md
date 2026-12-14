@@ -15,7 +15,7 @@ FramesUI/            the library; the only folder an addon embeds
   files.txt          the same order, for addons that build from file lists
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
-  Art/               generated art (Rails.tga, Shadows.tga, Icons.tga, Atlas.lua)
+  Art/               generated art (Rails.tga, Shadows.tga, Fill.tga, Icons.tga, Atlas.lua)
   Fonts/             Roboto Condensed Regular, Medium and Bold (OFL)
   Border/            boxes, rails and loose pieces
   Components/        widgets
@@ -77,6 +77,13 @@ doesn't use them.
   changes.
 - A shadow or glow stops at its piece's edge where the line runs on, and the
   art itself continues past that edge, so pieces meet without a seam.
+- Lines, rails, glows and inner shadows draw on an overlay frame 10 levels
+  above their host, as unit-frames lifts its borders. A bar or icon inside a
+  box never covers the border. The fill, wash and outer shadow stay under the
+  host's content.
+- `inset = true` adds a soft inner shadow under the line, and `bevel = true`
+  a fill lighter at the top, like the stock buttons. Buttons have both;
+  checkboxes and fields have the inner shadow.
 - Tees and crosses are overlays. They go on top of a continuous line and turn
   it into a junction, so a rail that meets a box wall never cuts the wall.
 
@@ -100,7 +107,7 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Divider | `UI:Divider(parent, { ends = "fade", orientation })` |
 | Panel | `UI:Panel(parent, { width, height, title })`, then `:GetContent()`, `:GetHeader()` |
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
-| CloseButton | `UI:CloseButton(parent, { target })`, or `closable = true` on a Panel |
+| CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })` |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |

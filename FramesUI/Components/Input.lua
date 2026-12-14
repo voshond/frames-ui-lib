@@ -28,7 +28,9 @@ function Input:OnCreate(parent, opts)
 	local frame = CreateFrame("Frame", nil, parent)
 	self.frame = frame
 	frame:EnableMouse(true)
-	self.box = self.context:Box(frame, { corners = opts.corners, fill = "background", shadow = false })
+	self.box = self.context:Box(frame, {
+		corners = opts.corners, fill = "background", shadow = false, halo = "outer", inset = true,
+	})
 	local edit = CreateFrame("EditBox", nil, frame)
 	self.edit = edit
 	edit:SetAutoFocus(false)

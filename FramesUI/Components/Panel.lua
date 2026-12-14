@@ -14,8 +14,9 @@ frame inside the padding.
 opts: title, header (header height; 32 with a title), fill (token,
 "panel"), shadow ("outer"), corners ("chamfer"), padding (spacing token
 or number, "lg"), shine (the shiny top on the box and its header rail;
-false turns it off), closable (a close button: in the header, or on the
-top-right corner without one; onClose replaces hiding the panel).
+false turns it off), closable (a close button: in the header, or cut into
+the top-right corner without one (CornerClose); onClose replaces hiding the
+panel).
 ]]
 local Panel = FUI.Widget:Extend("Panel")
 
@@ -50,7 +51,12 @@ function Panel:OnCreate(parent, opts)
 	end
 	self.content = CreateFrame("Frame", nil, frame)
 	if opts.closable then
-		self.close = self.context:CloseButton(self.header or frame, { target = frame, onClick = opts.onClose })
+		local close = { target = frame, onClick = opts.onClose }
+		if self.header then
+			self.close = self.context:CloseButton(self.header, close)
+		else
+			self.close = self.context:CornerClose(frame, close)
+		end
 	end
 end
 
@@ -70,14 +76,11 @@ function Panel:OnApply(theme)
 		top = self.headerHeight + size
 	end
 	if self.close then
-		local inset = self.box:GetInset() + 2
-		self.close:ClearAllPoints()
 		if self.header then
+			self.close:ClearAllPoints()
 			-- As far from the right wall as from the header's top and rail.
 			local margin = (self.headerHeight - self.close:GetHeight()) / 2
 			self.close:SetPoint("RIGHT", self.header, "RIGHT", size - margin, 0)
-		else
-			self.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -inset)
 		end
 	end
 	self.content:ClearAllPoints()

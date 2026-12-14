@@ -28,5 +28,7 @@
 - Visual changes: run `scripts/proof.sh` and look at the PNGs in `.proof/`.
   Proof renders don't wrap text and don't draw an EditBox's text; the client
   does.
+- Make border textures with `Pieces.Texture(host, layer)`: layers marked
+  `top` go on the host's overlay frame, above its content.
 - Measure text with `Widget.TextWidth`; `GetStringWidth` can be stale right
   after `SetFont`.

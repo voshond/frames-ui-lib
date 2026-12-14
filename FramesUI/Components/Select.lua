@@ -36,7 +36,9 @@ function Select:OnCreate(parent, opts)
 	local frame = CreateFrame("Button", nil, parent)
 	self.frame = frame
 	frame:RegisterForClicks("LeftButtonUp")
-	self.box = self.context:Box(frame, { corners = opts.corners, fill = "background", shadow = false })
+	self.box = self.context:Box(frame, {
+		corners = opts.corners, fill = "background", shadow = false, halo = "outer", inset = true, shine = true,
+	})
 	self.wash = FUI.Highlight.Wash(self.box)
 	self.text = frame:CreateFontString(nil, "OVERLAY")
 	self.text:SetFont(self.context:Font("body"))
