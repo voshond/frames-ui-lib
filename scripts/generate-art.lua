@@ -491,15 +491,49 @@ WriteTga(OUT .. "/Icons.tga", iconWidth, ICON, function(x, y)
 end)
 
 --[[
-Fill.tga: a button's background, white and tinted with the fill colour:
-full at the top, darker towards the bottom, like the stock buttons' bevel.
-Uniform across, so it stretches to any width.
+Fill.tga: a button's background, white and tinted with the fill colour, like
+the stock buttons: a bright band along the top, then darker towards the
+bottom. Uniform across, so it stretches to any width.
 ]]
 local FILL_WIDTH, FILL_HEIGHT = 8, 64
 WriteTga(OUT .. "/Fill.tga", FILL_WIDTH, FILL_HEIGHT, function(_, y)
 	local t = (y + 0.5) / FILL_HEIGHT
-	local grey = 1 - 0.3 * t ^ 1.4
+	local grey = 0.86 - 0.26 * t ^ 1.3
+	if y < 3 then grey = 1 - y * 0.05 end
 	return Byte(grey), 255
+end)
+
+--[[
+Grain.tga: the mottle over a bevelled fill, as in the stock buttons' art.
+Black, its alpha tileable value noise in two octaves, tiled over the fill
+one texel to one border texel.
+]]
+local GRAIN = 64
+-- A 32-bit xorshift of the lattice point: deterministic, no float rounding.
+local function Hash(x, y, seed)
+	local h = bit.bxor(x * 1619 + y * 31337, seed * 6971 + 1013)
+	for _ = 1, 3 do
+		h = bit.bxor(h, bit.lshift(h, 13))
+		h = bit.bxor(h, bit.rshift(h, 17))
+		h = bit.bxor(h, bit.lshift(h, 5))
+	end
+	return bit.band(h, 0xffff) / 0xffff
+end
+local function Smooth(t) return t * t * (3 - 2 * t) end
+-- Value noise on a lattice of `cells` per side, wrapping at the texture's edge.
+local function Noise(x, y, cells, seed)
+	local step = GRAIN / cells
+	local gx, gy = x / step, y / step
+	local x0, y0 = math.floor(gx), math.floor(gy)
+	local fx, fy = Smooth(gx - x0), Smooth(gy - y0)
+	local function Corner(cx, cy) return Hash(cx % cells, cy % cells, seed) end
+	local top = Corner(x0, y0) * (1 - fx) + Corner(x0 + 1, y0) * fx
+	local bottom = Corner(x0, y0 + 1) * (1 - fx) + Corner(x0 + 1, y0 + 1) * fx
+	return top * (1 - fy) + bottom * fy
+end
+WriteTga(OUT .. "/Grain.tga", GRAIN, GRAIN, function(x, y)
+	local n = 0.65 * Noise(x + 0.5, y + 0.5, 8, 1) + 0.35 * Noise(x + 0.5, y + 0.5, 16, 2)
+	return 0, Byte(0.02 + 0.32 * n * n)
 end)
 
 -- Atlas.lua: where every piece is.
@@ -528,6 +562,7 @@ for _, tier in ipairs(TIERS) do
 end
 lines[#lines + 1] = "\t} },"
 lines[#lines + 1] = string.format("\tfill = { file = \"Fill\", width = %d, height = %d },", FILL_WIDTH, FILL_HEIGHT)
+lines[#lines + 1] = string.format("\tgrain = { file = \"Grain\", size = %d },", GRAIN)
 lines[#lines + 1] = string.format("\ticons = { file = \"Icons\", width = %d, height = %d, cell = %d, glyphs = {", iconWidth, ICON, ICON)
 for index, glyph in ipairs(GLYPHS) do
 	lines[#lines + 1] = string.format("\t\t%s = %d,", glyph.name, index - 1)

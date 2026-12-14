@@ -36,7 +36,8 @@ box never covers the line or shows a shadow over it.
 Pieces.LAYERS = {
 	shadow = { "BACKGROUND", -8 },
 	fill = { "BACKGROUND", -7 },
-	wash = { "BACKGROUND", -6 },
+	grain = { "BACKGROUND", -6 },
+	wash = { "BACKGROUND", -5 },
 	inset = { "BORDER", -3, top = true },
 	railShadow = { "BORDER", -2, top = true },
 	line = { "BORDER", 0, top = true },
@@ -82,6 +83,17 @@ function Pieces.SetFill(texture)
 	texture:SetTexCoord((middle - 1) / fill.width, (middle + 1) / fill.width, 0, 1)
 end
 
+--[[
+The grain over a bevelled fill (Art/Grain.tga), tiled one grain texel to one
+border texel: width and height are the texture's size, texel the border's.
+]]
+function Pieces.SetGrain(texture, width, height, texel)
+	local grain = FUI.Atlas.grain
+	texture:SetTexture(FUI:Media(grain.file), "REPEAT", "REPEAT")
+	local span = grain.size * texel
+	texture:SetTexCoord(0, math.max(width, 1) / span, 0, math.max(height, 1) / span)
+end
+
 -- One physical pixel in the region's units.
 local function PixelUnit(region)
 	return FUI.Pixel.Unit(region)
@@ -108,12 +120,17 @@ local function AtlasCoords(file, cell, crop, span)
 	return left, right, top, bottom
 end
 
--- A line piece ("chamfer.tl", "corner.tl", "tee.h3.s", ...).
+--[[
+A line piece ("chamfer.tl", "corner.tl", "tee.h3.s", ...). Sampled nearest:
+each texel is whole pixels, so filtering only blurs. With linear filtering a
+tee's stem blended into the hole it leaves over its base line, and the base
+line's dark halo showed through at the junction.
+]]
 function Pieces.SetRail(texture, name)
 	local rails = FUI.Atlas.rails
 	local cell = rails.pieces[name]
 	if not cell then error("FramesUI: no border piece " .. tostring(name), 2) end
-	texture:SetTexture(FUI:Media(rails.file))
+	texture:SetTexture(FUI:Media(rails.file), "CLAMP", "CLAMP", "NEAREST")
 	texture:SetTexCoord(AtlasCoords(rails, cell, FUI.Atlas.crop, FUI.Atlas.cell))
 end
 
