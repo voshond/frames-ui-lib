@@ -1,1 +1,119 @@
 # frames-ui-lib
+
+FramesUI-1.0 is a UI component library for World of Warcraft Forever addons
+(Interface 16001). Its look is the tooltip border the addons already use,
+extended into a border system with sharp corners, T junctions, inverted
+corners, rail ends and shadows. Components (text, buttons, checkboxes,
+panels, dividers, icons) are drawn with it. Animation goes through
+[Polymorph](https://github.com/noelcserepy/polymorph).
+
+## Repository
+
+```
+FramesUI/            the library; the only folder an addon embeds
+  lib.xml            load order for TOC-based addons
+  files.txt          the same order, for addons that build from file lists
+  Libs/              LibStub and Polymorph-1.0 (v0.1.0)
+  Core/              library setup, theme, contexts, state, motion
+  Art/               generated art (Rails.tga, Shadows.tga, Atlas.lua, Glow.tga)
+  Border/            boxes, rails and loose pieces
+  Components/        widgets
+FramesUI_Gallery/    demo addon: /fui shows every piece and component
+scripts/             generate-art.lua, install.sh, proof.sh, run-tests.sh
+tests/               specs and proof scenarios (wow-ui-testing)
+```
+
+## Embedding
+
+Copy `FramesUI/` into the addon, for example to `Libs/FramesUI/`, and load it
+before the addon's own files:
+
+```
+## Interface: 16001
+Libs\FramesUI\lib.xml
+MyAddon.lua
+```
+
+Each addon makes its own context. The context holds the addon's theme, so
+addons that embed the library never share colours:
+
+```lua
+local UI = LibStub("FramesUI-1.0"):New("MyAddon", { preset = "gold" })
+
+local panel = UI:Panel(UIParent, { width = 360, height = 240, title = "Auctions" })
+panel:SetPoint("CENTER")
+local post = UI:Button(panel:GetContent(), { text = "Post", variant = "primary", onClick = Post })
+post:SetPoint("BOTTOMRIGHT")
+UI:SetTheme({ preset = "grey" })   -- restyles every widget of this context
+```
+
+LibStub keeps the newest copy when several addons embed the library. A
+breaking API change needs a new major version (`FramesUI-2.0`).
+
+## Border system
+
+The border uses the cell format and line profile of Blizzard's
+`Interface\Tooltips\UI-Tooltip-Border`: 14-texel cells, a one-texel line 2.5
+texels inside the cell, and a black halo of alpha 136 then 51 on each side.
+`scripts/generate-art.lua` draws every piece in that format with one flat
+grey: chamfered and sharp corners, straight lines, inverted corners for tabs,
+rail ends (cap and fade), tees and crosses, and two shadow tiers (inner and
+outer). Blizzard's own cells bake brighter corners and grey bands into the
+edges, which show as steps and stripes once pieces meet, so the library
+doesn't use them.
+
+- Each texel is drawn as a whole number of physical pixels: one at 1080p and
+  UI scale 1, two at 1440p. Theme `border.size` (default 14) is the nominal
+  size, and the border redraws when the UI scale or resolution changes.
+- Tees and crosses are overlays. They go on top of a continuous line and turn
+  it into a junction, so a rail that meets a box wall never cuts the wall.
+
+```lua
+UI:Box(frame, { corners = { tl = "chamfer", tr = "chamfer", bl = "join", br = "join" },
+	open = { bottom = true }, fill = "panel", shadow = "inner" })        -- a tab
+UI:Rail(frame, { axis = "h", from = { frame, "TOPLEFT", 0, -32 },
+	to = { frame, "TOPRIGHT", 0, -32 }, ends = "tee", shadow = "inner" }) -- a header rail
+UI:Piece(frame, { name = "cross.h3", at = { frame, "TOPLEFT", 80, -32 } })
+```
+
+The gallery's Sketch page builds a window with a tab, a segmented control and
+a divider from these parts. See `FramesUI/Border/Box.lua` and
+`FramesUI/Border/Rail.lua` for every option.
+
+## Components
+
+| Component | Constructor |
+| --- | --- |
+| Text, Heading, Paragraph | `UI:Text(parent, { text, style })`, `UI:Heading(parent, { text, level })`, `UI:Paragraph(parent, { text, width })` |
+| Divider | `UI:Divider(parent, { ends = "fade", orientation })` |
+| Panel | `UI:Panel(parent, { width, height, title })`, then `:GetContent()`, `:GetHeader()` |
+| Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
+| Checkbox | `UI:Checkbox(parent, { label, checked, onChange })` |
+| Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
+
+Widgets have hover, pressed, selected and disabled states. Colours come from
+theme tokens (`FramesUI/Core/Theme.lua`), and the presets are `grey` and
+`gold`.
+
+The highlights come from unit-frames. The mouseover wash lightens a hovered
+button, checkbox or icon (`highlight = true`) inside the border's inset. The
+glow (`scripts/generate-glow.lua`) surrounds a selected button in its border
+colour; `widget:SetGlow(true, token)` puts it on any widget.
+
+Planned next: inputs, search, pills, tabs, segmented controls, windows,
+sidebars, scroll lists, icon grids, menus, sliders, tooltips and dialogs.
+
+## Development
+
+```sh
+luajit scripts/generate-art.lua    # rebuild the border art after changing the generator
+luajit scripts/generate-glow.lua   # rebuild FramesUI/Art/Glow.tga
+scripts/run-tests.sh               # specs (fetches wow-ui-testing into .wut/)
+scripts/proof.sh                   # renders the gallery pages to .proof/index.html
+scripts/install.sh --host arch     # installs FramesUI_Gallery into the Forever client on arch
+```
+
+The specs need LuaJIT. The proofs also need `rsvg-convert` and ImageMagick,
+and download Blizzard art into `.proof-art/`. They render at 1080p pixels, so
+one border texel is one proof pixel. In game, `/fui` opens the
+gallery, and `/fui compare` opens a page directly.

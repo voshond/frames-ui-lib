@@ -1,0 +1,30 @@
+# Working on frames-ui-lib
+
+- Target: WoW Forever 1.60.1, Interface 16001, Lua 5.1. API reference:
+  Gethe/wow-ui-source, branch `forever`. Never invent API signatures or
+  texture paths.
+- Style: tabs, PascalCase modules and methods. Every library file starts with
+  `local FUI = LibStub("FramesUI-1.0")` and `if not FUI.__building then return end`.
+- New library files go into both `FramesUI/lib.xml` and `FramesUI/files.txt`,
+  in the same order, before `Core/Finish.lua`. A spec checks this.
+- The library adds no global except LibStub. The gallery may add its slash
+  command and window name.
+- Widgets follow the lifecycle in `FramesUI/Components/Widget.lua`: `OnCreate`
+  builds once, `OnApply` and `ApplyState` must be safe to run again (theme
+  changes call them), `Release` hides and unregisters.
+- Components name theme tokens, never raw colours.
+- Only `Core/Motion.lua` calls Polymorph. Every widget must look right with
+  `FUI.motion = false`.
+- Never commit Blizzard art. All border art comes from `scripts/generate-art.lua`
+  and the glow from `scripts/generate-glow.lua` (from unit-frames). After
+  changing a generator, run it and commit the new `FramesUI/Art/` files; the
+  art spec compares them byte for byte.
+- Border sizes are nominal: draw with `Pieces.Metrics` / `Box:GetMetrics()`,
+  which round each texel to whole physical pixels. Never use
+  `theme.border.size` as a drawn size.
+- wowproof ignores texture `SetScale` and draws nine-slice margins unscaled,
+  and it caches texture conversions by file name (scripts/proof.sh clears
+  ours). Build art from plain textures with texture coordinates.
+- Don't edit `FramesUI/Libs/` (vendored) or `.wut/` (fetched).
+- Visual changes: run `scripts/proof.sh` and look at the PNGs in `.proof/`.
+  Proof renders don't wrap text; the client does.

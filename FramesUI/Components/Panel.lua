@@ -1,0 +1,81 @@
+local FUI = LibStub("FramesUI-1.0")
+if not FUI.__building then return end
+
+--[[
+A bordered surface: a box with a fill and an outer shadow, an optional
+header above a rail that meets the walls in T junctions, and a content
+frame inside the padding.
+
+	local panel = UI:Panel(UIParent, { width = 400, height = 300, title = "Auctions" })
+	panel:SetPoint("CENTER")
+	UI:Button(panel:GetHeader(), { text = "Close" }):SetPoint("RIGHT", -8, 0)
+	local content = panel:GetContent()
+
+opts: title, header (header height; 32 with a title), fill (token,
+"panel"), shadow ("outer"), corners ("chamfer"), padding (spacing token
+or number, "lg").
+]]
+local Panel = FUI.Widget:Extend("Panel")
+
+local DEFAULT_HEADER = 32
+
+function Panel:OnCreate(parent, opts)
+	local frame = CreateFrame("Frame", opts.name, parent)
+	self.frame = frame
+	if opts.width and opts.height then frame:SetSize(opts.width, opts.height) end
+	self.box = self.context:Box(frame, {
+		corners = opts.corners,
+		fill = opts.fill == nil and "panel" or opts.fill,
+		shadow = opts.shadow == nil and "outer" or opts.shadow,
+		border = opts.border,
+	})
+	self.headerHeight = opts.header or (opts.title and DEFAULT_HEADER) or nil
+	if self.headerHeight then
+		self.header = CreateFrame("Frame", nil, frame)
+		self.rail = self.context:Rail(frame, {
+			axis = "h",
+			from = { frame, "TOPLEFT", 0, -self.headerHeight },
+			to = { frame, "TOPRIGHT", 0, -self.headerHeight },
+			ends = "tee",
+			shadow = "inner",
+			border = opts.border,
+		})
+		if opts.title then
+			self.title = self.context:Heading(self.header, { text = opts.title, level = 2 })
+		end
+	end
+	self.content = CreateFrame("Frame", nil, frame)
+end
+
+function Panel:OnApply(theme)
+	local padding = self.context:Spacing(self.opts.padding or "lg")
+	local frame = self.frame
+	local size = self.box:GetMetrics()
+	local top = 0
+	if self.header then
+		self.header:ClearAllPoints()
+		self.header:SetPoint("TOPLEFT", frame, "TOPLEFT", size, 0)
+		self.header:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -size, -self.headerHeight)
+		if self.title then
+			self.title:ClearAllPoints()
+			self.title:SetPoint("LEFT", self.header, "LEFT", padding - size, 0)
+		end
+		top = self.headerHeight + size
+	end
+	self.content:ClearAllPoints()
+	self.content:SetPoint("TOPLEFT", frame, "TOPLEFT", padding, -(top + (top > 0 and 0 or padding)))
+	self.content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, padding)
+end
+
+function Panel:GetContent() return self.content end
+function Panel:GetHeader() return self.header end
+
+function Panel:SetTitle(text)
+	if self.title then self.title:SetText(text) end
+end
+
+function Panel:OnRelease()
+	self.box:Release()
+	if self.rail then self.rail:Release() end
+	if self.title then self.title:Release() end
+end
