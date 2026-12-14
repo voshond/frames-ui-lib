@@ -43,6 +43,9 @@ Theme.defaults = {
 		-- The line around an accent fill. The art's grey darkens a line
 		-- (0.65 of its colour, 0.97 on a shiny top), so it starts light.
 		accentBorder = { 0.8, 0.9, 1, 1 },
+		-- The square of a close button, as on Blizzard's toasts.
+		closeFill = { 0.24, 0.25, 0.28, 1 },
+		closeFillHover = { 0.32, 0.33, 0.37, 1 },
 		danger = { 1, 0.35, 0.3, 1 },
 		-- The mouseover wash over a fill (unit-frames' default is 0.12).
 		hover = { 1, 1, 1, 0.08 },
@@ -93,8 +96,8 @@ Theme.defaults = {
 		},
 		-- The small close button on a card's corner, as on Blizzard's toasts.
 		close = {
-			normal = { fill = "surface", border = "border", text = "accentHover" },
-			hover = { fill = "surface", border = "borderHover", text = "heading" },
+			normal = { fill = "closeFill", border = "border", text = "accentHover" },
+			hover = { fill = "closeFillHover", border = "borderHover", text = "heading" },
 			pressed = { fill = "surfacePressed", border = "borderHover", text = "accent" },
 			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
 		},
@@ -106,12 +109,13 @@ Theme.defaults = {
 			disabled = { fill = "transparent", border = "transparent", text = "textDisabled" },
 		},
 	},
+	-- The tick is Blizzard's own (checkmark-minimal, as in the addon list).
 	checkbox = {
-		normal = { fill = "surface", border = "border", check = "accent" },
-		hover = { fill = "surfaceHover", border = "borderHover", check = "accentHover" },
-		pressed = { fill = "surfacePressed", border = "borderHover", check = "accentPressed" },
-		checked = { fill = "accentMuted", border = "accent", check = "accent" },
-		disabled = { fill = "surface", border = "borderDisabled", check = "textDisabled" },
+		normal = { fill = "surface", border = "border" },
+		hover = { fill = "surfaceHover", border = "borderHover" },
+		pressed = { fill = "surfacePressed", border = "borderHover" },
+		checked = { fill = "surface", border = "borderHover" },
+		disabled = { fill = "surface", border = "borderDisabled" },
 	},
 	-- Text fields: Input, SearchBox and the Select button.
 	input = {
@@ -155,6 +159,9 @@ Theme.presets = {
 			accentPressed = { 0.85, 0.65, 0.24, 1 },
 			accentMuted = { 1, 0.79, 0.32, 0.28 },
 			onAccent = { 0.1, 0.07, 0.02, 1 },
+			accentBorder = { 1, 0.95, 0.8, 1 },
+			closeFill = { 0.26, 0.22, 0.15, 1 },
+			closeFillHover = { 0.35, 0.3, 0.2, 1 },
 		},
 	},
 }

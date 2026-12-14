@@ -15,6 +15,13 @@ ns.Gallery = Gallery
 local WIDTH, HEIGHT = 900, 620
 local PRESETS = { "grey", "gold" }
 
+-- Runs apply now and again on every theme change, for page art that is
+-- coloured by hand rather than through a widget.
+function Gallery.Themed(apply)
+	apply()
+	UI:Register({ Apply = apply })
+end
+
 -- build(UI, frame) fills `frame`, the page area.
 function Gallery:AddPage(key, title, build)
 	self.pages[key] = { key = key, title = title, build = build }

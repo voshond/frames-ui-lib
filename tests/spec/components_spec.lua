@@ -106,7 +106,11 @@ describe("Checkboxes #components", function()
 		checkbox:GetFrame():RunScript("OnClick", "LeftButton")
 		assert.is_true(checkbox:GetChecked())
 		assert.is_true(State(checkbox.check).shown)
-		assert.same(UI.theme.colors.accentMuted, State(checkbox.box.fill).vertexColor)
+		-- Blizzard's own tick, as in the addon list, untinted.
+		assert.equals("checkmark-minimal", State(checkbox.check).atlas)
+		assert.is_nil(State(checkbox.check).vertexColor)
+		checkbox:SetEnabled(false)
+		assert.equals("checkmark-minimal-disabled", State(checkbox.check).atlas)
 		checkbox:SetChecked(false, true)
 		assert.same({ true }, changes)
 	end)
@@ -298,8 +302,10 @@ describe("Close buttons #components", function()
 		local side = UI.theme.controls.xs
 		assert.same({ card:GetFrame(), "TOPRIGHT", -(side + 5 * texel), 0 }, card.close.down.opts.from)
 		assert.same({ card:GetFrame(), "TOPRIGHT", 0, -side }, card.close.across.opts.to)
+		-- The square has its own grey, lighter under the mouse.
+		assert.same(UI.theme.colors.closeFill, State(card.close.fill).vertexColor)
 		card.close:GetFrame():RunScript("OnEnter")
-		assert.same(UI.theme.colors.hover, State(card.close.wash).vertexColor)
+		assert.same(UI.theme.colors.closeFillHover, State(card.close.fill).vertexColor)
 		card.close:GetFrame():RunScript("OnClick", "LeftButton")
 		assert.is_false(State(card:GetFrame()).shown)
 		local window = UI:Panel(UIParent, { width = 200, height = 80, title = "Window", closable = true })
@@ -340,5 +346,34 @@ describe("Layers, bevels and inner shadows #components", function()
 		local flat = UI:Button(UIParent, { text = "Go", bevel = false, inset = false })
 		assert.is_nil(State(flat.box.fill).texture)
 		assert.is_nil(next(flat.box.insets))
+	end)
+end)
+
+describe("Theme and texture details #components", function()
+	it("gives the gold theme its own colours for every token the components use", function()
+		local FUI = Setup()
+		local gold = FUI.Theme.presets.gold.colors
+		for _, token in ipairs({ "accentBorder", "closeFill", "closeFillHover", "accent", "border", "surface" }) do
+			assert.is_not_nil(gold[token], token)
+		end
+	end)
+
+	it("draws line art sampled nearest, so tees never smear into their base", function()
+		local FUI = Setup()
+		local args
+		local texture = { SetTexture = function(_, ...) args = { ... } end, SetTexCoord = function() end }
+		FUI.Pieces.SetRail(texture, "tee.h3.s")
+		assert.same({ FUI:Media("Rails"), "CLAMP", "CLAMP", "NEAREST" }, args)
+	end)
+
+	it("tiles a grain over a bevelled fill by the fill's size", function()
+		local FUI, UI = Setup()
+		local button = UI:Button(UIParent, { text = "Go", width = 140 })
+		local grain = button.box.grain
+		assert.equals(FUI:Media("Grain"), State(grain).texture)
+		local coords = State(grain).texCoords
+		local _, texel = button.box:GetMetrics()
+		local width = 140 - 2 * button.box:GetInset()
+		assert.is_true(math.abs(coords[2] - width / (64 * texel)) < 1e-6)
 	end)
 end)

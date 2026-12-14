@@ -11,6 +11,8 @@ local Proof = require("wowproof")
 local MockState = require("wowproof.adapters.mock_state")
 local Raster = require("wowproof.raster")
 local BlizzardArt = require("wowproof.sources.wow_ui_textures")
+local ClientFiles = require("wowproof.sources.wago_casc")
+local AtlasTable = require("wowproof.sources.atlas_table")
 
 local Mock = Helpers.Mock
 
@@ -41,9 +43,14 @@ local function GithubToken()
 	return output ~= "" and output or nil
 end
 
+-- Atlases the library uses (regenerate with .wut/scripts/atlas_catalog.py --scan).
+local ATLASES = dofile("tests/proof/atlases.lua")
+
 local blizzardArt = BlizzardArt({
 	ref = ART_REF, dir = ART_DIR, fetch = ART_FETCH, token = ART_FETCH and GithubToken() or nil,
 })
+
+Setup.clientFiles = ClientFiles({ build = ATLASES.build, dir = ART_DIR, fetch = ART_FETCH })
 
 function Setup.Texture(path)
 	if type(path) == "string" and path:lower():sub(1, #ADDON_PREFIX) == ADDON_PREFIX then
@@ -54,7 +61,7 @@ function Setup.Texture(path)
 		end
 		return nil
 	end
-	return blizzardArt(path)
+	return blizzardArt(path) or Setup.clientFiles(path)
 end
 
 -- The library's fonts by weight; game fonts fall back to the default family.
@@ -101,6 +108,7 @@ function Setup.Proof()
 		settle = Setup.Settle,
 		assets = {
 			textures = Setup.Texture,
+			atlases = AtlasTable(ATLASES.atlases),
 			fonts = { dirs = { FONT_DIR }, family = Setup.Font, default = FONT_FAMILY, defaultWeight = 400 },
 		},
 	})

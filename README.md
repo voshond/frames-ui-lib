@@ -15,7 +15,7 @@ FramesUI/            the library; the only folder an addon embeds
   files.txt          the same order, for addons that build from file lists
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
-  Art/               generated art (Rails.tga, Shadows.tga, Fill.tga, Icons.tga, Atlas.lua)
+  Art/               generated art (Rails.tga, Shadows.tga, Fill.tga, Grain.tga, Icons.tga, Atlas.lua)
   Fonts/             Roboto Condensed Regular, Medium and Bold (OFL)
   Border/            boxes, rails and loose pieces
   Components/        widgets
@@ -82,7 +82,8 @@ doesn't use them.
   box never covers the border. The fill, wash and outer shadow stay under the
   host's content.
 - `inset = true` adds a soft inner shadow under the line, and `bevel = true`
-  a fill lighter at the top, like the stock buttons. Buttons have both;
+  a fill like the stock buttons: a bright band on top, darker towards the
+  bottom, and a mottled grain tiled over it. Buttons have both;
   checkboxes and fields have the inner shadow.
 - Tees and crosses are overlays. They go on top of a continuous line and turn
   it into a junction, so a rail that meets a box wall never cuts the wall.
@@ -108,7 +109,7 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Panel | `UI:Panel(parent, { width, height, title })`, then `:GetContent()`, `:GetHeader()` |
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
-| Checkbox | `UI:Checkbox(parent, { label, checked, onChange })` |
+| Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
 | Select | `UI:Select(parent, { options, value, onChange })`, or `multiple = true` with `values` |

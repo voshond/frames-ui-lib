@@ -10,10 +10,9 @@ A checkbox with a label; the whole row is clickable.
 		onChange = function(checkbox, checked) end,
 	})
 
-The box lights up on hover, darkens while pressed and fills with the
-accent when checked (theme.checkbox).
+The box lights up on hover and darkens while pressed (theme.checkbox). The
+tick is Blizzard's own, the addon list's checkmark-minimal.
 ]]
-local Motion = FUI.Motion
 local State = FUI.State
 
 local Checkbox = FUI.Widget:Extend("Checkbox")
@@ -32,7 +31,7 @@ function Checkbox:OnCreate(parent, opts)
 	})
 	self.wash = FUI.Highlight.Wash(self.box)
 	self.check = self.boxFrame:CreateTexture(nil, "OVERLAY")
-	FUI.Pieces.SetIcon(self.check, "check")
+	self.check:SetAtlas("checkmark-minimal")
 	self.check:SetPoint("CENTER")
 	if opts.label then
 		self.label = self.context:Text(frame, { text = opts.label, style = "label" })
@@ -50,9 +49,9 @@ function Checkbox:OnApply(theme)
 	self.boxFrame:SetSize(size, size)
 	self.boxFrame:ClearAllPoints()
 	self.boxFrame:SetPoint("LEFT", self.frame, "LEFT")
-	-- The glyph fills 60% of its cell, so this leaves a margin inside the box.
-	local glyph = size - 2 * self.box:GetInset()
-	self.check:SetSize(glyph, glyph)
+	-- Inside the line, with a little room to the walls.
+	local tick = size - 2 * (self.box:GetInset() + 1)
+	self.check:SetSize(tick, tick)
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	local width = size
 	if self.label then
@@ -69,9 +68,7 @@ function Checkbox:ApplyState()
 	self.box:SetColors(style.fill, style.border)
 	FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.pressed and not self.state.disabled)
 	self.check:SetShown(self.state.checked == true)
-	Motion.Color(self.context, self.check, "check", self.context:Color(style.check), function(r, g, b, a)
-		self.check:SetVertexColor(r, g, b, a)
-	end)
+	self.check:SetAtlas(self.state.disabled and "checkmark-minimal-disabled" or "checkmark-minimal")
 	if self.label then self.label:SetState("disabled", self.state.disabled) end
 end
 

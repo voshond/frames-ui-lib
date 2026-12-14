@@ -86,6 +86,7 @@ function Button:OnApply(theme)
 	end
 	local width = self.opts.width or math.max(MIN_WIDTH, Pixel.Snap(frame, content + 2 * PADDING))
 	frame:SetSize(width, height)
+	self.box:RefreshGrain()
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	self:LayoutContent(0)
 end
@@ -168,6 +169,7 @@ function IconButton:OnApply(theme)
 	local height = self:ControlHeight()
 	self.text:SetFont(self.context:Font("label"))
 	self.frame:SetSize(height, height)
+	self.box:RefreshGrain()
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	if self.icon then
 		-- A glyph fills about 60% of its cell, so it gets the whole inside.
@@ -228,10 +230,10 @@ function CornerClose:OnCreate(host, opts)
 		axis = "h", from = Anchor(), to = Anchor(), ends = { "none", "tee" }, bases = { 3, 12 }, shadow = "inner",
 	})
 	self.turn = self.context:Piece(host, { name = "turn.ne.chamfer", at = Anchor(), shadow = "inner" })
-	self.wash = frame:CreateTexture(nil, "BACKGROUND")
-	self.wash:SetAllPoints()
-	self.wash:SetColorTexture(1, 1, 1, 1)
-	self.wash:SetVertexColor(1, 1, 1, 0)
+	-- The square's own grey, under the rails' lines (they draw above, on the
+	-- card's overlay).
+	self.fill = frame:CreateTexture(nil, "BACKGROUND")
+	self.fill:SetColorTexture(1, 1, 1, 1)
 	self.glyph = frame:CreateTexture(nil, "ARTWORK")
 	FUI.Pieces.SetIcon(self.glyph, "close")
 	self.glyph:SetPoint("CENTER")
@@ -267,6 +269,10 @@ function CornerClose:OnApply(theme)
 	self.frame:ClearAllPoints()
 	self.frame:SetPoint("TOPLEFT", host, "TOPRIGHT", -width + 3 * texel, -3 * texel)
 	self.frame:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -3 * texel, -height - 2 * texel)
+	-- The fill reaches the lines' centres; the lines and their halo cover its edge.
+	self.fill:ClearAllPoints()
+	self.fill:SetPoint("TOPLEFT", host, "TOPRIGHT", -width + 2.5 * texel, -2.5 * texel)
+	self.fill:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -2.5 * texel, -height - 2.5 * texel)
 	self.glyph:SetSize(side, side)
 end
 
@@ -276,7 +282,9 @@ function CornerClose:ApplyState()
 	Motion.Color(self.context, self.glyph, "glyph", self.context:Color(style.text), function(r, g, b, a)
 		self.glyph:SetVertexColor(r, g, b, a)
 	end)
-	FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.disabled)
+	Motion.Color(self.context, self.fill, "fill", self.context:Color(style.fill), function(r, g, b, a)
+		self.fill:SetVertexColor(r, g, b, a)
+	end)
 end
 
 function CornerClose:OnRelease()

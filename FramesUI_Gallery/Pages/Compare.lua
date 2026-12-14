@@ -18,8 +18,10 @@ local function Backdrop(UI, parent, size)
 		tile = true, tileSize = 16, edgeSize = size,
 		insets = { left = 3, right = 3, top = 3, bottom = 3 },
 	})
-	frame:SetBackdropColor(UI:ColorRGBA("panel"))
-	frame:SetBackdropBorderColor(UI:ColorRGBA("border"))
+	ns.Gallery.Themed(function()
+		frame:SetBackdropColor(UI:ColorRGBA("panel"))
+		frame:SetBackdropBorderColor(UI:ColorRGBA("border"))
+	end)
 	return frame
 end
 

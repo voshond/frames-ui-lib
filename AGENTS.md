@@ -30,5 +30,10 @@
   does.
 - Make border textures with `Pieces.Texture(host, layer)`: layers marked
   `top` go on the host's overlay frame, above its content.
+- Line art is sampled `NEAREST` (`Pieces.SetRail`): texels are whole pixels,
+  and linear filtering let a tee's base line show through at the junction.
+- Blizzard atlases the library uses go in `tests/proof/atlases.lua`
+  (`python3 -B .wut/scripts/atlas_catalog.py --fetch --scan 'FramesUI/**/*.lua'
+  'FramesUI_Gallery/**/*.lua' --output tests/proof/atlases.lua`).
 - Measure text with `Widget.TextWidth`; `GetStringWidth` can be stale right
   after `SetFont`.
