@@ -12,10 +12,11 @@ FUI.Theme = Theme
 
 Theme.defaults = {
 	border = {
-		-- Nominal size in UI units. A border cell is 14 texels, and each
-		-- texel is drawn as the nearest whole number of physical pixels
-		-- (one on a 1080p screen at UI scale 1, two at 1440p).
-		size = 14,
+		-- Nominal size in UI units, like a backdrop's edgeSize (the addons'
+		-- tooltip borders use 12). A border cell is 14 texels, and each texel
+		-- is drawn as the nearest whole number of physical pixels: one up to
+		-- about 1.75 pixels per UI unit, two on a 4K screen.
+		size = 12,
 		-- Fill inset under the border, in texels (the tooltip backdrop's 3).
 		inset = 3,
 	},
@@ -39,45 +40,65 @@ Theme.defaults = {
 		accentPressed = { 0.24, 0.52, 0.86, 1 },
 		accentMuted = { 0.31, 0.64, 1, 0.3 },
 		onAccent = { 0.03, 0.05, 0.08, 1 },
+		-- The line around an accent fill. The art's grey darkens a line
+		-- (0.65 of its colour, 0.97 on a shiny top), so it starts light.
+		accentBorder = { 0.8, 0.9, 1, 1 },
+		-- The square of a close button, as on Blizzard's toasts.
+		closeFill = { 0.24, 0.25, 0.28, 1 },
+		closeFillHover = { 0.32, 0.33, 0.37, 1 },
 		danger = { 1, 0.35, 0.3, 1 },
 		-- The mouseover wash over a fill (unit-frames' default is 0.12).
 		hover = { 1, 1, 1, 0.08 },
 		transparent = { 0, 0, 0, 0 },
 	},
 	fonts = {
-		file = "Fonts\\FRIZQT__.TTF",
+		-- Roboto Condensed (Fonts/, as in unit-frames). A face is a file in
+		-- the library's Fonts folder or a game font path ("Fonts\\FRIZQT__.TTF").
+		faces = {
+			regular = "RobotoCondensed-Regular.ttf",
+			medium = "RobotoCondensed-Medium.ttf",
+			bold = "RobotoCondensed-Bold.ttf",
+		},
 		-- Forever wants "" rather than "NONE" for no outline.
 		flags = "",
-		title = 18, h1 = 16, h2 = 14, h3 = 12, body = 12, label = 11, small = 10,
+		title = 20, h1 = 17, h2 = 15, h3 = 13, body = 13, label = 12, small = 11,
 	},
-	-- Each text style's font size and colour.
+	-- Each text style's size, face and colour.
 	text = {
-		title = { font = "title", color = "heading" },
-		h1 = { font = "h1", color = "heading" },
-		h2 = { font = "h2", color = "heading" },
-		h3 = { font = "h3", color = "heading" },
-		body = { font = "body", color = "text" },
-		muted = { font = "body", color = "textMuted" },
-		label = { font = "label", color = "text" },
-		small = { font = "small", color = "textMuted" },
+		title = { font = "title", face = "bold", color = "heading" },
+		h1 = { font = "h1", face = "bold", color = "heading" },
+		h2 = { font = "h2", face = "bold", color = "heading" },
+		h3 = { font = "h3", face = "medium", color = "heading" },
+		body = { font = "body", face = "regular", color = "text" },
+		muted = { font = "body", face = "regular", color = "textMuted" },
+		label = { font = "label", face = "medium", color = "text" },
+		small = { font = "small", face = "regular", color = "textMuted" },
 	},
 	spacing = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16, xxl = 24 },
 	-- Control heights; a control is at least two border sizes tall.
-	controls = { sm = 24, md = 28, lg = 32 },
-	-- Button colours: variant, then state, then fill/border/text tokens.
+	controls = { xs = 18, sm = 24, md = 28, lg = 32, check = 20 },
+	-- Button colours: variant, then state, then fill/border/text tokens, and
+	-- glow: the colour of the glow around it in that state.
 	buttons = {
 		default = {
 			normal = { fill = "surface", border = "border", text = "text" },
 			hover = { fill = "surface", border = "borderHover", text = "heading" },
 			pressed = { fill = "surfacePressed", border = "borderHover", text = "text" },
-			selected = { fill = "selected", border = "accent", text = "heading" },
+			selected = { fill = "selected", border = "accent", text = "heading", glow = "accent" },
 			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
 		},
 		primary = {
-			normal = { fill = "accent", border = "accent", text = "onAccent" },
-			hover = { fill = "accentHover", border = "accentHover", text = "onAccent" },
-			pressed = { fill = "accentPressed", border = "accentPressed", text = "onAccent" },
-			selected = { fill = "accentHover", border = "borderStrong", text = "onAccent" },
+			normal = { fill = "accent", border = "accentBorder", text = "onAccent" },
+			hover = { fill = "accentHover", border = "borderStrong", text = "onAccent" },
+			pressed = { fill = "accentPressed", border = "accentBorder", text = "onAccent" },
+			selected = { fill = "accentHover", border = "borderStrong", text = "onAccent", glow = "accent" },
+			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
+		},
+		-- The small close button on a card's corner, as on Blizzard's toasts.
+		close = {
+			normal = { fill = "closeFill", border = "border", text = "accentHover" },
+			hover = { fill = "closeFillHover", border = "borderHover", text = "heading" },
+			pressed = { fill = "surfacePressed", border = "borderHover", text = "accent" },
 			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
 		},
 		ghost = {
@@ -88,15 +109,29 @@ Theme.defaults = {
 			disabled = { fill = "transparent", border = "transparent", text = "textDisabled" },
 		},
 	},
+	-- The tick is Blizzard's own (checkmark-minimal, as in the addon list).
 	checkbox = {
-		normal = { fill = "surface", border = "border", check = "accent" },
-		hover = { fill = "surfaceHover", border = "borderHover", check = "accentHover" },
-		pressed = { fill = "surfacePressed", border = "borderHover", check = "accentPressed" },
-		checked = { fill = "accentMuted", border = "accent", check = "accent" },
-		disabled = { fill = "surface", border = "borderDisabled", check = "textDisabled" },
+		normal = { fill = "surface", border = "border" },
+		hover = { fill = "surfaceHover", border = "borderHover" },
+		pressed = { fill = "surfacePressed", border = "borderHover" },
+		checked = { fill = "surface", border = "borderHover" },
+		disabled = { fill = "surface", border = "borderDisabled" },
 	},
-	-- The halo outside selected and focused controls: reach and opacity.
-	glow = { size = 10, opacity = 0.8 },
+	-- Text fields: Input, SearchBox and the Select button.
+	input = {
+		normal = { fill = "background", border = "border", text = "text" },
+		hover = { fill = "background", border = "borderHover", text = "text" },
+		focused = { fill = "background", border = "accent", text = "heading", glow = "accent" },
+		disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
+	},
+	-- Rows of a Select's list.
+	option = {
+		normal = { fill = "transparent", text = "text" },
+		hover = { fill = "hover", text = "heading" },
+		selected = { fill = "selected", text = "heading" },
+	},
+	-- The glow around selected and focused controls (its reach is in the art).
+	glow = { opacity = 0.55 },
 	motion = { duration = 0.12 },
 }
 
@@ -124,6 +159,9 @@ Theme.presets = {
 			accentPressed = { 0.85, 0.65, 0.24, 1 },
 			accentMuted = { 1, 0.79, 0.32, 0.28 },
 			onAccent = { 0.1, 0.07, 0.02, 1 },
+			accentBorder = { 1, 0.95, 0.8, 1 },
+			closeFill = { 0.26, 0.22, 0.15, 1 },
+			closeFillHover = { 0.35, 0.3, 0.2, 1 },
 		},
 	},
 }

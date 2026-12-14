@@ -15,10 +15,9 @@
 - Components name theme tokens, never raw colours.
 - Only `Core/Motion.lua` calls Polymorph. Every widget must look right with
   `FUI.motion = false`.
-- Never commit Blizzard art. All border art comes from `scripts/generate-art.lua`
-  and the glow from `scripts/generate-glow.lua` (from unit-frames). After
-  changing a generator, run it and commit the new `FramesUI/Art/` files; the
-  art spec compares them byte for byte.
+- Never commit Blizzard art. All border art, shadows and the glow come from
+  `scripts/generate-art.lua`. After changing it, run it and commit the new
+  `FramesUI/Art/` files; the art spec compares them byte for byte.
 - Border sizes are nominal: draw with `Pieces.Metrics` / `Box:GetMetrics()`,
   which round each texel to whole physical pixels. Never use
   `theme.border.size` as a drawn size.
@@ -27,4 +26,14 @@
   ours). Build art from plain textures with texture coordinates.
 - Don't edit `FramesUI/Libs/` (vendored) or `.wut/` (fetched).
 - Visual changes: run `scripts/proof.sh` and look at the PNGs in `.proof/`.
-  Proof renders don't wrap text; the client does.
+  Proof renders don't wrap text and don't draw an EditBox's text; the client
+  does.
+- Make border textures with `Pieces.Texture(host, layer)`: layers marked
+  `top` go on the host's overlay frame, above its content.
+- Line art is sampled `NEAREST` (`Pieces.SetRail`): texels are whole pixels,
+  and linear filtering let a tee's base line show through at the junction.
+- Blizzard atlases the library uses go in `tests/proof/atlases.lua`
+  (`python3 -B .wut/scripts/atlas_catalog.py --fetch --scan 'FramesUI/**/*.lua'
+  'FramesUI_Gallery/**/*.lua' --output tests/proof/atlases.lua`).
+- Measure text with `Widget.TextWidth`; `GetStringWidth` can be stale right
+  after `SetFont`.

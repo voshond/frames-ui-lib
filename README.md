@@ -15,7 +15,8 @@ FramesUI/            the library; the only folder an addon embeds
   files.txt          the same order, for addons that build from file lists
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
-  Art/               generated art (Rails.tga, Shadows.tga, Atlas.lua, Glow.tga)
+  Art/               generated art (Rails.tga, Shadows.tga, Fill.tga, Icons.tga, Atlas.lua)
+  Fonts/             Roboto Condensed Regular, Medium and Bold (OFL)
   Border/            boxes, rails and loose pieces
   Components/        widgets
 FramesUI_Gallery/    demo addon: /fui shows every piece and component
@@ -62,9 +63,27 @@ outer). Blizzard's own cells bake brighter corners and grey bands into the
 edges, which show as steps and stripes once pieces meet, so the library
 doesn't use them.
 
-- Each texel is drawn as a whole number of physical pixels: one at 1080p and
-  UI scale 1, two at 1440p. Theme `border.size` (default 14) is the nominal
-  size, and the border redraws when the UI scale or resolution changes.
+- Like the tooltip border, a box can have a shiny top (`shine = true`): its top
+  edge and top corners in 247 grey. Panels and buttons have it by default. A
+  horizontal rail takes `shine = true` too (a panel's header rail has it).
+- A tab's bottom corners are `"join"` (sharp) or `"joinChamfer"` (the chamfer's
+  cut): the wall turns outwards into the header rail.
+- `halo = "outer"` keeps the line's black halo outside the box only. Buttons
+  and checkboxes use it, so the halo never darkens a bright fill's edge.
+- Each texel is drawn as a whole number of physical pixels. Theme `border.size`
+  (default 12, the edge size of the addons' tooltip borders) is the nominal
+  size: it gives one pixel per texel up to about 1.75 pixels per UI unit, and
+  two on a 4K screen. The border redraws when the UI scale or resolution
+  changes.
+- A shadow or glow stops at its piece's edge where the line runs on, and the
+  art itself continues past that edge, so pieces meet without a seam.
+- Lines, rails, glows and inner shadows draw on an overlay frame 10 levels
+  above their host, as unit-frames lifts its borders. A bar or icon inside a
+  box never covers the border. The fill, wash and outer shadow stay under the
+  host's content.
+- `inset = true` adds a soft inner shadow under the line; buttons,
+  checkboxes and fields have it. `bevel = true` shades the fill lighter at the
+  top (off by default).
 - Tees and crosses are overlays. They go on top of a continuous line and turn
   it into a junction, so a rail that meets a box wall never cuts the wall.
 
@@ -88,26 +107,39 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Divider | `UI:Divider(parent, { ends = "fade", orientation })` |
 | Panel | `UI:Panel(parent, { width, height, title })`, then `:GetContent()`, `:GetHeader()` |
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
-| Checkbox | `UI:Checkbox(parent, { label, checked, onChange })` |
+| CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
+| Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
+| Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
+| Select | `UI:Select(parent, { options, value, onChange })`, or `multiple = true` with `values` |
+
+Text uses Roboto Condensed, as unit-frames does: Bold for titles and headings,
+Medium for labels and buttons, Regular for body text. Theme `fonts.faces` takes
+another file in `FramesUI/Fonts/` or a game font path.
 
 Widgets have hover, pressed, selected and disabled states. Colours come from
 theme tokens (`FramesUI/Core/Theme.lua`), and the presets are `grey` and
 `gold`.
 
-The highlights come from unit-frames. The mouseover wash lightens a hovered
+The highlights follow unit-frames. The mouseover wash lightens a hovered
 button, checkbox or icon (`highlight = true`) inside the border's inset. The
-glow (`scripts/generate-glow.lua`) surrounds a selected button in its border
-colour; `widget:SetGlow(true, token)` puts it on any widget.
+glow is in the border's own shape: each piece's halo in an outside-only glow
+tier of the shadow art, added over the line, so it rises out of the line and
+follows chamfers and sharp corners. A selected button glows in the accent colour, and
+`widget:SetGlow(true, token)` or `box:SetGlow(true, token)` puts it on any
+bordered widget.
 
-Planned next: inputs, search, pills, tabs, segmented controls, windows,
-sidebars, scroll lists, icon grids, menus, sliders, tooltips and dialogs.
+A Select's list has no scrolling yet, so keep its options few. The check,
+chevron, close and search glyphs come from `Art/Icons.tga`
+(`FUI.Pieces.SetIcon(texture, name)`).
+
+Planned next: pills, tabs, segmented controls, windows, sidebars, scroll
+lists, icon grids, sliders, tooltips and dialogs.
 
 ## Development
 
 ```sh
 luajit scripts/generate-art.lua    # rebuild the border art after changing the generator
-luajit scripts/generate-glow.lua   # rebuild FramesUI/Art/Glow.tga
 scripts/run-tests.sh               # specs (fetches wow-ui-testing into .wut/)
 scripts/proof.sh                   # renders the gallery pages to .proof/index.html
 scripts/install.sh --host arch     # installs FramesUI_Gallery into the Forever client on arch

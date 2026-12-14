@@ -45,28 +45,95 @@ describe("Generated border art #art", function()
 	end)
 
 	it("draws every opaque line texel in one grey, so pieces never step or stripe", function()
-		local width, height, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Rails.tga"))
-		local opaque = 0
-		for y = 0, height - 1 do
-			for x = 0, width - 1 do
-				local grey, alpha = pixel(x, y)
-				if alpha == 255 then
-					opaque = opaque + 1
-					assert.equals(165, grey, string.format("texel %d,%d", x, y))
+		local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Rails.tga"))
+		-- Chamfers add Blizzard's darker inner step (114 here, 170 under a
+		-- shiny top); shiny pieces draw their top line in 247.
+		for name, cell in pairs(LoadAtlas().rails.pieces) do
+			local allowed = { [165] = true }
+			local chamfer = name:match("chamfer") ~= nil
+			if name:match("%.shine") then
+				allowed[247] = true
+				if chamfer then allowed[170] = true end
+			elseif chamfer then
+				allowed[114] = true
+			end
+			for y = 0, 15 do
+				for x = 0, 15 do
+					local grey, alpha = pixel(cell[1] * 16 + x, cell[2] * 16 + y)
+					if alpha == 255 then
+						assert.is_true(allowed[grey] == true, string.format("%s texel %d,%d: grey %d", name, x, y, grey))
+					end
 				end
 			end
 		end
-		assert.is_true(opaque > 300)
 	end)
 
-	it("keeps the unit-frames glow art", function()
-		local output = os.tmpname()
-		local chunk = assert(loadfile("scripts/generate-glow.lua"))
-		setfenv(chunk, setmetatable({ arg = { output }, print = function() end }, { __index = _G }))
-		chunk()
-		assert.equals(Helpers.ReadFile(output), Helpers.ReadFile("FramesUI/Art/Glow.tga"),
-			"regenerate with luajit scripts/generate-glow.lua")
-		os.remove(output)
+	it("gives cards and buttons a shiny top like the tooltip border", function()
+		local strip, shine = RailCell("strip.h3"), RailCell("strip.h3.shine")
+		assert.equals(165, (strip(8, 3)))
+		assert.equals(247, (shine(8, 3)))
+		local corner = RailCell("chamfer.tl.shine")
+		assert.equals(247, (corner(8, 3)))
+		assert.equals(247, (corner(4, 4)))
+		assert.equals(170, (corner(5, 4)))
+		-- The wall below the chamfer keeps the side grey.
+		assert.equals(165, (corner(3, 10)))
+	end)
+
+	it("keeps a solid piece's halo outside the box only", function()
+		local plain, solid = RailCell("strip.h3"), RailCell("strip.h3.solid")
+		for y = 0, 3 do assert.equals(select(2, plain(8, y)), select(2, solid(8, y)), "row " .. y) end
+		assert.equals(136, select(2, plain(8, 4)))
+		assert.equals(0, select(2, solid(8, 4)))
+		assert.equals(0, select(2, solid(8, 5)))
+		local corner = RailCell("chamfer.tl.solid")
+		assert.equals(255, select(2, corner(5, 4)), "the chamfer's inner step is line, not halo")
+		assert.equals(0, select(2, corner(6, 6)))
+	end)
+
+	it("has an inset tier that only shades the inside of a box", function()
+		local atlas = LoadAtlas()
+		local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Shadows.tga"))
+		local span = atlas.cell + 2 * atlas.pad
+		local cell = atlas.shadows.tiers.inset["strip.v3"]
+		local function Alpha(x) return select(2, pixel(cell[1] * span + x, cell[2] * span + span / 2)) end
+		local line = atlas.pad + 3
+		assert.equals(0, Alpha(line - 1))
+		assert.equals(0, Alpha(line))
+		assert.is_true(Alpha(line + 1) > Alpha(line + 2))
+		assert.is_true(Alpha(line + 2) > 0)
+		-- Pieces that are no box edge have no inset shade.
+		local tee = atlas.shadows.tiers.inset["tee.h3.s"]
+		for y = 0, span - 1 do
+			for x = 0, span - 1 do assert.equals(0, select(2, pixel(tee[1] * span + x, tee[2] * span + y))) end
+		end
+	end)
+
+	it("draws a bevelled fill, full at the top and darker at the bottom", function()
+		local width, height, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Fill.tga"))
+		assert.equals(8, width)
+		assert.is_true(pixel(4, 0) > 250)
+		assert.is_true(pixel(4, height - 1) < pixel(4, height / 2))
+		assert.equals(pixel(0, 10), pixel(7, 10))
+	end)
+
+	it("has a glow tier that only lights the outside of a box", function()
+		local atlas = LoadAtlas()
+		assert.is_not_nil(atlas.shadows.tiers.glow["chamfer.tl"])
+		assert.is_not_nil(atlas.shadows.tiers.glow["strip.h3"])
+		local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Shadows.tga"))
+		local span = atlas.cell + 2 * atlas.pad
+		local function Alpha(tier, x)
+			local cell = atlas.shadows.tiers[tier]["strip.v3"]
+			return select(2, pixel(cell[1] * span + x, cell[2] * span + span / 2))
+		end
+		-- Left of the line (texel 3 + pad) both reach out; right of it, inside
+		-- the box, only the shadow does.
+		local line = atlas.pad + 3
+		assert.is_true(Alpha("outer", line - 4) > 0)
+		assert.is_true(Alpha("glow", line - 4) > 0)
+		assert.is_true(Alpha("outer", line + 4) > 0)
+		assert.equals(0, Alpha("glow", line + 4))
 	end)
 
 	it("draws power-of-two 32-bit top-left TGAs", function()

@@ -11,6 +11,8 @@ local Proof = require("wowproof")
 local MockState = require("wowproof.adapters.mock_state")
 local Raster = require("wowproof.raster")
 local BlizzardArt = require("wowproof.sources.wow_ui_textures")
+local ClientFiles = require("wowproof.sources.wago_casc")
+local AtlasTable = require("wowproof.sources.atlas_table")
 
 local Mock = Helpers.Mock
 
@@ -25,6 +27,10 @@ local ART_REF = (function()
 	return assert(pin:match('"art"%s*:%s*{%s*"ref"%s*:%s*"(%x+)"'), "no art ref in clientdata/forever.json")
 end)()
 
+local FONT_DIR = "FramesUI/Fonts"
+local FONT_FAMILY = "Roboto Condensed"
+local FONT_WEIGHTS = { Regular = 400, Medium = 500, Bold = 700 }
+
 local Setup = { Helpers = Helpers, ArtDir = ART_DIR, ArtRef = ART_REF }
 
 local function GithubToken()
@@ -37,9 +43,14 @@ local function GithubToken()
 	return output ~= "" and output or nil
 end
 
+-- Atlases the library uses (regenerate with .wut/scripts/atlas_catalog.py --scan).
+local ATLASES = dofile("tests/proof/atlases.lua")
+
 local blizzardArt = BlizzardArt({
 	ref = ART_REF, dir = ART_DIR, fetch = ART_FETCH, token = ART_FETCH and GithubToken() or nil,
 })
+
+Setup.clientFiles = ClientFiles({ build = ATLASES.build, dir = ART_DIR, fetch = ART_FETCH })
 
 function Setup.Texture(path)
 	if type(path) == "string" and path:lower():sub(1, #ADDON_PREFIX) == ADDON_PREFIX then
@@ -50,7 +61,14 @@ function Setup.Texture(path)
 		end
 		return nil
 	end
-	return blizzardArt(path)
+	return blizzardArt(path) or Setup.clientFiles(path)
+end
+
+-- The library's fonts by weight; game fonts fall back to the default family.
+function Setup.Font(path)
+	local weight = type(path) == "string" and path:match("RobotoCondensed%-(%a+)%.ttf$")
+	if weight then return FONT_FAMILY, FONT_WEIGHTS[weight] or 400 end
+	return nil
 end
 
 -- The client tiles backdrop edges on OnSizeChanged; the mock never resolves
@@ -88,7 +106,11 @@ function Setup.Proof()
 		outDir = os.getenv("FUI_PROOF_DIR") or ".proof",
 		title = "FramesUI proof",
 		settle = Setup.Settle,
-		assets = { textures = Setup.Texture },
+		assets = {
+			textures = Setup.Texture,
+			atlases = AtlasTable(ATLASES.atlases),
+			fonts = { dirs = { FONT_DIR }, family = Setup.Font, default = FONT_FAMILY, defaultWeight = 400 },
+		},
 	})
 end
 

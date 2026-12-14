@@ -12,6 +12,7 @@ segment separators, a tab's link to its header.
 		to = { frame, "TOPRIGHT", 0, -28 },     -- its right end, top edge
 		ends = "tee",                           -- or { "tee", "fade" }
 		shadow = "inner",
+		shine = true,                           -- a horizontal rail's brighter line, as a box's shiny top
 	})
 
 A horizontal rail spans from the top-left corner of its first end piece to
@@ -35,9 +36,12 @@ local Motion = FUI.Motion
 local Rail = FUI.Class:Extend("Rail")
 FUI.Widgets.Rail = Rail
 
+local END_STYLES = { tee = true, cap = true, fade = true }
+
 -- End piece names: axis, end ("from" or "to"), style, base texel.
 local function EndPiece(axis, side, style, base)
 	if style == "none" then return nil end
+	if not END_STYLES[style] then error("FramesUI: unknown rail end " .. tostring(style), 3) end
 	local horizontal = axis == "h"
 	if style == "tee" then
 		if horizontal then
@@ -47,9 +51,7 @@ local function EndPiece(axis, side, style, base)
 	end
 	local direction
 	if horizontal then direction = side == "from" and "e" or "w" else direction = side == "from" and "s" or "n" end
-	if style == "cap" then return "end." .. direction end
-	if style == "fade" then return "fade." .. direction end
-	error("FramesUI: unknown rail end " .. tostring(style), 3)
+	return (style == "cap" and "end." or "fade.") .. direction
 end
 
 local nextId = 0
@@ -100,9 +102,8 @@ function Rail:ApplyEnd(side, style, base, size, texel)
 		return nil
 	end
 	local texture = self:Texture(key, style == "tee" and "overlay" or "line")
-	local layer = style == "tee" and Pieces.LAYERS.overlay or Pieces.LAYERS.line
-	texture:SetDrawLayer(layer[1], layer[2])
-	Pieces.SetRail(texture, name)
+	Pieces.SetLayer(texture, style == "tee" and "overlay" or "line")
+	Pieces.SetRail(texture, name .. self:Variant())
 	local anchor = side == "from" and self.opts.from or self.opts.to
 	local point = side == "from" and "TOPLEFT" or (self.opts.axis == "h" and "TOPRIGHT" or "BOTTOMLEFT")
 	texture:ClearAllPoints()
@@ -113,7 +114,12 @@ function Rail:ApplyEnd(side, style, base, size, texel)
 	return texture
 end
 
-function Rail:ApplyShadow(key, target, name, texel, across)
+-- Only horizontal rails can be shiny.
+function Rail:Variant()
+	return (self.opts.shine and self.opts.axis == "h") and ".shine" or ""
+end
+
+function Rail:ApplyShadow(key, target, name, texel)
 	local tier = self.opts.shadow
 	local shadow = self.textures[key]
 	if not tier or not name then
@@ -122,7 +128,7 @@ function Rail:ApplyShadow(key, target, name, texel, across)
 	end
 	shadow = shadow or self:Texture(key, "railShadow")
 	Pieces.SetShadow(shadow, tier, name)
-	Pieces.PlaceShadow(shadow, target, texel, across)
+	Pieces.PlaceShadow(shadow, target, texel)
 	shadow:SetVertexColor(0, 0, 0, 1)
 	shadow:Show()
 end
@@ -153,9 +159,9 @@ function Rail:Apply()
 		if horizontal then y = y - size else x = x + size end
 		strip:SetPoint("BOTTOMRIGHT", to[1], to[2], x, y)
 	end
-	Pieces.SetStrip(strip, opts.axis)
+	Pieces.SetStrip(strip, opts.axis, self:Variant())
 	strip:Show()
-	self:ApplyShadow("stripShadow", strip, Pieces.StripShadow(opts.axis), texel, opts.axis)
+	self:ApplyShadow("stripShadow", strip, Pieces.StripShadow(opts.axis), texel)
 	self:ApplyColors()
 	if self.hidden then
 		for _, texture in pairs(self.textures) do texture:Hide() end
@@ -221,12 +227,13 @@ function Piece:Apply()
 	local size, texel = Pieces.Metrics(self.host, opts.size or self.context.theme.border.size)
 	local at = opts.at
 	Pieces.SetRail(self.texture, opts.name)
+	local base = opts.name:gsub("%.shine$", ""):gsub("%.solid$", "")
 	self.texture:ClearAllPoints()
 	self.texture:SetPoint("TOPLEFT", at[1], at[2], at[3] or 0, at[4] or 0)
 	self.texture:SetSize(size, size)
 	self.texture:SetVertexColor(self.context:ColorRGBA(opts.border or "border"))
 	if self.shadow then
-		Pieces.SetShadow(self.shadow, opts.shadow, opts.name)
+		Pieces.SetShadow(self.shadow, opts.shadow, base)
 		Pieces.PlaceShadow(self.shadow, self.texture, texel)
 		self.shadow:SetVertexColor(0, 0, 0, 1)
 	end

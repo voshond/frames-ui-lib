@@ -10,16 +10,17 @@ A checkbox with a label; the whole row is clickable.
 		onChange = function(checkbox, checked) end,
 	})
 
-The box lights up on hover, darkens while pressed and fills with the
-accent when checked (theme.checkbox).
+The box lights up on hover and darkens while pressed (theme.checkbox). The
+tick is Blizzard's own, the addon list's checkmark-minimal.
 ]]
-local Motion = FUI.Motion
 local State = FUI.State
 
 local Checkbox = FUI.Widget:Extend("Checkbox")
 
-local CHECK = "Interface\\Buttons\\UI-CheckBox-Check"
 local LABEL_GAP = 8
+-- checkmark-minimal's tick sits right of and above its cell's centre, by a
+-- tenth of the cell each way (measured from the client's art).
+local TICK_OFFSET_X, TICK_OFFSET_Y = -0.1, -0.1
 
 function Checkbox:OnCreate(parent, opts)
 	local frame = CreateFrame("Button", nil, parent)
@@ -27,13 +28,13 @@ function Checkbox:OnCreate(parent, opts)
 	frame:RegisterForClicks("LeftButtonUp")
 	self.state.checked = opts.checked == true
 	self.boxFrame = CreateFrame("Frame", nil, frame)
-	self.box = self.context:Box(self.boxFrame, { corners = opts.corners, fill = "surface", shadow = false })
+	self.box = self.context:Box(self.boxFrame, {
+		corners = opts.corners, fill = "surface", shadow = false, shine = opts.shine, halo = opts.halo or "outer",
+		inset = true,
+	})
 	self.wash = FUI.Highlight.Wash(self.box)
 	self.check = self.boxFrame:CreateTexture(nil, "OVERLAY")
-	self.check:SetTexture(CHECK)
-	-- Blizzard's check is yellow; grey, it takes the accent colour exactly.
-	self.check:SetDesaturated(true)
-	self.check:SetPoint("CENTER")
+	self.check:SetAtlas("checkmark-minimal")
 	if opts.label then
 		self.label = self.context:Text(frame, { text = opts.label, style = "label" })
 	end
@@ -46,11 +47,15 @@ function Checkbox:OnCreate(parent, opts)
 end
 
 function Checkbox:OnApply(theme)
-	local size = math.max(theme.controls.sm, 2 * self.box:GetMetrics())
+	local size = math.max(theme.controls.check, 2 * self.box:GetMetrics())
 	self.boxFrame:SetSize(size, size)
 	self.boxFrame:ClearAllPoints()
 	self.boxFrame:SetPoint("LEFT", self.frame, "LEFT")
-	self.check:SetSize(size + 2, size + 2)
+	-- Inside the line, with a little room to the walls.
+	local tick = size - 2 * (self.box:GetInset() + 1)
+	self.check:SetSize(tick, tick)
+	self.check:ClearAllPoints()
+	self.check:SetPoint("CENTER", self.boxFrame, "CENTER", TICK_OFFSET_X * tick, TICK_OFFSET_Y * tick)
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	local width = size
 	if self.label then
@@ -67,9 +72,7 @@ function Checkbox:ApplyState()
 	self.box:SetColors(style.fill, style.border)
 	FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.pressed and not self.state.disabled)
 	self.check:SetShown(self.state.checked == true)
-	Motion.Color(self.context, self.check, "check", self.context:Color(style.check), function(r, g, b, a)
-		self.check:SetVertexColor(r, g, b, a)
-	end)
+	self.check:SetAtlas(self.state.disabled and "checkmark-minimal-disabled" or "checkmark-minimal")
 	if self.label then self.label:SetState("disabled", self.state.disabled) end
 end
 

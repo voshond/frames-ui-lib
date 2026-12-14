@@ -15,6 +15,13 @@ ns.Gallery = Gallery
 local WIDTH, HEIGHT = 900, 620
 local PRESETS = { "grey", "gold" }
 
+-- Runs apply now and again on every theme change, for page art that is
+-- coloured by hand rather than through a widget.
+function Gallery.Themed(apply)
+	apply()
+	UI:Register({ Apply = apply })
+end
+
 -- build(UI, frame) fills `frame`, the page area.
 function Gallery:AddPage(key, title, build)
 	self.pages[key] = { key = key, title = title, build = build }
@@ -25,6 +32,7 @@ function Gallery:Build()
 	if self.window then return end
 	local panel = UI:Panel(UIParent, {
 		name = "FramesUIGalleryWindow", width = WIDTH, height = HEIGHT, title = "FramesUI", header = 40,
+		closable = true,
 	})
 	self.window = panel
 	local frame = panel:GetFrame()
@@ -41,18 +49,14 @@ function Gallery:Build()
 	header:SetScript("OnDragStart", function() frame:StartMoving() end)
 	header:SetScript("OnDragStop", function() frame:StopMovingOrSizing() end)
 
-	local close = UI:IconButton(header, {
-		icon = "Interface\\Buttons\\UI-StopButton", crop = false, variant = "ghost", size = "sm",
-		tooltip = "Close", onClick = function() frame:Hide() end,
-	})
-	close:SetPoint("RIGHT", header, "RIGHT", 0, 0)
+	local close = panel.close
 
 	self.presetIndex = 1
 	local theme = UI:Button(header, {
 		text = "Theme: grey", size = "sm", width = 104,
 		onClick = function(button) Gallery:NextTheme(button) end,
 	})
-	theme:SetPoint("RIGHT", close:GetFrame(), "LEFT", -8, 0)
+	theme:SetPoint("RIGHT", close:GetFrame(), "LEFT", -10, 0)
 
 	self.tabs = {}
 	local previous

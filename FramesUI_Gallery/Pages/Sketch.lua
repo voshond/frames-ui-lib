@@ -42,7 +42,7 @@ local function Window(UI, page)
 	local window = CreateFrame("Frame", nil, page)
 	window:SetSize(470, 300)
 	window:SetPoint("TOPRIGHT", 0, -20)
-	UI:Box(window, { fill = "panel", shadow = "outer" })
+	UI:Box(window, { fill = "panel", shadow = "outer", shine = true })
 
 	-- The active tab: a box with an open bottom whose walls turn into the
 	-- header rail. Its bottom row of pieces is the rail's row.
@@ -50,25 +50,25 @@ local function Window(UI, page)
 	tab:SetPoint("TOPLEFT", window, "TOPLEFT", 16, -16)
 	tab:SetSize(150, RAIL_Y + size - 16)
 	UI:Box(tab, {
-		corners = { tl = "chamfer", tr = "chamfer", bl = "join", br = "join" },
-		open = { bottom = true }, fill = "panel", shadow = "inner",
+		corners = { tl = "chamfer", tr = "chamfer", bl = "joinChamfer", br = "joinChamfer" },
+		open = { bottom = true }, fill = "panel", shadow = "inner", shine = true, joinShine = true,
 	})
 	local tabText = UI:Text(tab, { text = "Overview", style = "h3" })
 	tabText:SetPoint("CENTER", tab, "CENTER", 0, size / 2 - 2)
 	UI:Rail(window, {
 		axis = "h", from = { window, "TOPLEFT", 0, -RAIL_Y }, to = { tab, "BOTTOMLEFT", 0, size },
-		ends = { "tee", "none" }, shadow = "inner",
+		ends = { "tee", "none" }, shadow = "inner", shine = true,
 	})
 	UI:Rail(window, {
 		axis = "h", from = { tab, "BOTTOMRIGHT", 0, size }, to = { window, "TOPRIGHT", 0, -RAIL_Y },
-		ends = { "none", "tee" }, shadow = "inner",
+		ends = { "none", "tee" }, shadow = "inner", shine = true,
 	})
 
 	-- A segmented control on the rail: a box split by a rail with tees.
 	local segments = CreateFrame("Frame", nil, window)
 	segments:SetSize(150, 32)
 	segments:SetPoint("BOTTOMLEFT", window, "TOPLEFT", 186, -RAIL_Y)
-	UI:Box(segments, { fill = "surface", shadow = "inner" })
+	UI:Box(segments, { fill = "surface", shadow = "inner", shine = true })
 	UI:Rail(segments, {
 		axis = "v", from = { segments, "TOPLEFT", 44, 0 }, to = { segments, "BOTTOMLEFT", 44, 0 },
 		ends = "tee", bases = { 3, 12 },
@@ -80,7 +80,7 @@ local function Window(UI, page)
 
 	local body = UI:Paragraph(window, {
 		width = 420,
-		text = "The tab's walls run into the header rail through inverted corners, the rail meets the window's "
+		text = "The tab's walls run into the header rail through chamfered inverted corners, the rail meets the window's "
 			.. "walls in T junctions, and the divider below fades out at both ends.",
 	})
 	body:SetPoint("TOPLEFT", window, "TOPLEFT", 22, -(RAIL_Y + size + 16))
@@ -96,7 +96,23 @@ local function Window(UI, page)
 	cancel:SetPoint("RIGHT", confirm:GetFrame(), "LEFT", -10, 0)
 end
 
+-- A toast card with the close button on its corner.
+local function Toast(UI, page)
+	local toast = UI:Panel(page, { width = 300, height = 76, closable = true, padding = "md" })
+	toast:SetPoint("BOTTOMLEFT", 0, 20)
+	local card = toast:GetFrame()
+	local icon = UI:Icon(card, { texture = "Interface\\Icons\\INV_Misc_GroupLooking", size = 40 })
+	icon:SetPoint("LEFT", card, "LEFT", 14, 0)
+	local title = UI:Text(card, { text = "Wintersong Holdings", style = "h3", color = "accentHover" })
+	title:SetPoint("TOPLEFT", icon:GetFrame(), "TOPRIGHT", 12, 2)
+	local name = UI:Text(card, { text = "Marcop White", style = "body", color = "accentHover" })
+	name:SetPoint("TOPLEFT", title:GetFrame(), "BOTTOMLEFT", 0, -3)
+	local status = UI:Text(card, { text = "has come |cff40ff40online|r.", style = "muted" })
+	status:SetPoint("TOPLEFT", name:GetFrame(), "BOTTOMLEFT", 0, -3)
+end
+
 local function Build(UI, page)
+	Toast(UI, page)
 	local heading = UI:Heading(page, { text = "The sketch", level = 1 })
 	heading:SetPoint("TOPLEFT", 0, 0)
 	Junctions(UI, page)

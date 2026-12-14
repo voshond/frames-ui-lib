@@ -103,7 +103,8 @@ function Context:Font(style)
 	local fonts = self.theme.fonts
 	local spec = self.theme.text[style]
 	local size = fonts[spec and spec.font or style] or fonts.body
-	return fonts.file, size, fonts.flags
+	local face = fonts.faces[spec and spec.face or "regular"] or fonts.faces.regular
+	return FUI:FontFile(face), size, fonts.flags
 end
 
 function Context:Spacing(key)

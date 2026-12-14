@@ -5,11 +5,14 @@ local _, ns = ...
 local FUI = LibStub("FramesUI-1.0")
 
 local ZOOM = 4
-local TILE, GAP, COLUMNS = 76, 14, 9
+local TILE, GAP, COLUMNS = 64, 10, 11
 
 local function SortedPieces()
 	local names = {}
-	for name in pairs(FUI.Atlas.rails.pieces) do names[#names + 1] = name end
+	for name in pairs(FUI.Atlas.rails.pieces) do
+		-- Shiny and solid variants look like their base piece at this size.
+		if not name:match("%.shine") and not name:match("%.solid") then names[#names + 1] = name end
+	end
 	table.sort(names)
 	return names
 end
@@ -22,7 +25,8 @@ local function Tile(UI, parent, x, y, caption)
 	tile:SetPoint("TOPLEFT", x, -y)
 	local background = tile:CreateTexture(nil, "BACKGROUND")
 	background:SetAllPoints()
-	background:SetColorTexture(UI:ColorRGBA("surface"))
+	background:SetColorTexture(1, 1, 1, 1)
+	ns.Gallery.Themed(function() background:SetVertexColor(UI:ColorRGBA("surface")) end)
 	local holder = CreateFrame("Frame", nil, tile)
 	holder:SetScale(ZOOM)
 	holder:SetSize(TILE / ZOOM, TILE / ZOOM)
@@ -36,7 +40,7 @@ end
 local BASES = { h3 = "h", h12 = "bottom", v3 = "v", v12 = "right" }
 
 -- The continuous line an overlay goes on, across the whole tile.
-local function BaseLine(UI, holder, base, offset, size)
+local function BaseLine(UI, holder, base, offset, size, shadow)
 	local Pieces = FUI.Pieces
 	local line = Pieces.Texture(holder, "line")
 	local span = TILE / ZOOM
@@ -48,14 +52,21 @@ local function BaseLine(UI, holder, base, offset, size)
 		line:SetPoint("BOTTOMRIGHT", holder, "TOPLEFT", offset + size, -span)
 	end
 	Pieces.SetStrip(line, BASES[base])
-	line:SetVertexColor(UI:ColorRGBA("border"))
+	ns.Gallery.Themed(function() line:SetVertexColor(UI:ColorRGBA("border")) end)
+	if shadow then
+		local _, texel = UI:BorderSize(holder)
+		local under = Pieces.Texture(holder, "railShadow")
+		Pieces.SetShadow(under, shadow, Pieces.StripShadow(BASES[base]))
+		Pieces.PlaceShadow(under, line, texel)
+		under:SetVertexColor(0, 0, 0, 1)
+	end
 end
 
 local function PieceAt(UI, holder, name, shadow)
 	local size = UI:BorderSize(holder)
 	local offset = (TILE / ZOOM - size) / 2
 	local base = name:match("^tee%.(%a%d+)%.") or name:match("^cross%.(%a%d+)$")
-	if base then BaseLine(UI, holder, base, offset, size) end
+	if base then BaseLine(UI, holder, base, offset, size, shadow) end
 	return UI:Piece(holder, { name = name, at = { holder, "TOPLEFT", offset, -offset }, shadow = shadow })
 end
 
@@ -66,15 +77,14 @@ local function Build(UI, page)
 		width = 820,
 		text = "Each piece is one Blizzard tooltip border cell (14 texels drawn at the border size), shown 4 times "
 			.. "larger. Tees and crosses are overlays: they go on top of a continuous line and turn it into a "
-			.. "junction. The bottom rows add the inner shadow tier.",
+			.. "junction. The bottom row adds the inner shadow tier.",
 	})
 	intro:SetPoint("TOPLEFT", heading:GetFrame(), "BOTTOMLEFT", 0, -6)
 
 	local grid = CreateFrame("Frame", nil, page)
 	grid:SetPoint("TOPLEFT", 0, -64)
 	grid:SetPoint("BOTTOMRIGHT")
-	local tiles = { "chamfer.tl", "chamfer.tr", "chamfer.bl", "chamfer.br" }
-	for _, name in ipairs(SortedPieces()) do tiles[#tiles + 1] = name end
+	local tiles = SortedPieces()
 	local step = TILE + GAP
 	for index, name in ipairs(tiles) do
 		local column, row = (index - 1) % COLUMNS, math.floor((index - 1) / COLUMNS)

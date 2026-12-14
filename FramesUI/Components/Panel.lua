@@ -13,7 +13,10 @@ frame inside the padding.
 
 opts: title, header (header height; 32 with a title), fill (token,
 "panel"), shadow ("outer"), corners ("chamfer"), padding (spacing token
-or number, "lg").
+or number, "lg"), shine (the shiny top on the box and its header rail;
+false turns it off), closable (a close button: in the header, or cut into
+the top-right corner without one (CornerClose); onClose replaces hiding the
+panel).
 ]]
 local Panel = FUI.Widget:Extend("Panel")
 
@@ -27,6 +30,7 @@ function Panel:OnCreate(parent, opts)
 		corners = opts.corners,
 		fill = opts.fill == nil and "panel" or opts.fill,
 		shadow = opts.shadow == nil and "outer" or opts.shadow,
+		shine = opts.shine ~= false,
 		border = opts.border,
 	})
 	self.headerHeight = opts.header or (opts.title and DEFAULT_HEADER) or nil
@@ -38,6 +42,7 @@ function Panel:OnCreate(parent, opts)
 			to = { frame, "TOPRIGHT", 0, -self.headerHeight },
 			ends = "tee",
 			shadow = "inner",
+			shine = opts.shine ~= false,
 			border = opts.border,
 		})
 		if opts.title then
@@ -45,6 +50,14 @@ function Panel:OnCreate(parent, opts)
 		end
 	end
 	self.content = CreateFrame("Frame", nil, frame)
+	if opts.closable then
+		local close = { target = frame, onClick = opts.onClose }
+		if self.header then
+			self.close = self.context:CloseButton(self.header, close)
+		else
+			self.close = self.context:CornerClose(frame, close)
+		end
+	end
 end
 
 function Panel:OnApply(theme)
@@ -62,6 +75,14 @@ function Panel:OnApply(theme)
 		end
 		top = self.headerHeight + size
 	end
+	if self.close then
+		if self.header then
+			self.close:ClearAllPoints()
+			-- As far from the right wall as from the header's top and rail.
+			local margin = (self.headerHeight - self.close:GetHeight()) / 2
+			self.close:SetPoint("RIGHT", self.header, "RIGHT", size - margin, 0)
+		end
+	end
 	self.content:ClearAllPoints()
 	self.content:SetPoint("TOPLEFT", frame, "TOPLEFT", padding, -(top + (top > 0 and 0 or padding)))
 	self.content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, padding)
@@ -78,4 +99,5 @@ function Panel:OnRelease()
 	self.box:Release()
 	if self.rail then self.rail:Release() end
 	if self.title then self.title:Release() end
+	if self.close then self.close:Release() end
 end
