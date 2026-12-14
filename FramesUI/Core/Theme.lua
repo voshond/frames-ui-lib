@@ -1,0 +1,154 @@
+local FUI = LibStub("FramesUI-1.0")
+if not FUI.__building then return end
+
+--[[
+Design tokens. A context's theme is the defaults, then a preset, then the
+addon's own overrides, merged key by key (a colour is replaced whole).
+Components name tokens ("surface", "accent"), never raw colours, so a theme
+change restyles all of them.
+]]
+local Theme = {}
+FUI.Theme = Theme
+
+Theme.defaults = {
+	border = {
+		-- Blizzard's edgeSize: 12 matches the addons' tooltip borders, 14
+		-- draws the art one texel to one pixel.
+		size = 12,
+		-- Fill inset under the border, as the tooltip backdrop's insets.
+		inset = 3,
+	},
+	colors = {
+		background = { 0.05, 0.05, 0.06, 0.94 },
+		panel = { 0.08, 0.08, 0.09, 0.96 },
+		surface = { 0.13, 0.13, 0.15, 1 },
+		surfaceHover = { 0.19, 0.19, 0.22, 1 },
+		surfacePressed = { 0.09, 0.09, 0.11, 1 },
+		selected = { 0.31, 0.64, 1, 0.22 },
+		border = { 0.5, 0.5, 0.5, 1 },
+		borderHover = { 0.75, 0.75, 0.75, 1 },
+		borderStrong = { 1, 1, 1, 1 },
+		borderDisabled = { 0.32, 0.32, 0.32, 1 },
+		text = { 0.92, 0.92, 0.92, 1 },
+		textMuted = { 0.6, 0.6, 0.64, 1 },
+		textDisabled = { 0.42, 0.42, 0.45, 1 },
+		heading = { 1, 1, 1, 1 },
+		accent = { 0.31, 0.64, 1, 1 },
+		accentHover = { 0.45, 0.73, 1, 1 },
+		accentPressed = { 0.24, 0.52, 0.86, 1 },
+		accentMuted = { 0.31, 0.64, 1, 0.3 },
+		onAccent = { 0.03, 0.05, 0.08, 1 },
+		danger = { 1, 0.35, 0.3, 1 },
+		transparent = { 0, 0, 0, 0 },
+	},
+	fonts = {
+		file = "Fonts\\FRIZQT__.TTF",
+		-- Forever wants "" rather than "NONE" for no outline.
+		flags = "",
+		title = 18, h1 = 16, h2 = 14, h3 = 12, body = 12, label = 11, small = 10,
+	},
+	-- Each text style's font size and colour.
+	text = {
+		title = { font = "title", color = "heading" },
+		h1 = { font = "h1", color = "heading" },
+		h2 = { font = "h2", color = "heading" },
+		h3 = { font = "h3", color = "heading" },
+		body = { font = "body", color = "text" },
+		muted = { font = "body", color = "textMuted" },
+		label = { font = "label", color = "text" },
+		small = { font = "small", color = "textMuted" },
+	},
+	spacing = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16, xxl = 24 },
+	-- Control heights; the border needs twice its size.
+	controls = { sm = 24, md = 28, lg = 32 },
+	-- Button colours: variant, then state, then fill/border/text tokens.
+	buttons = {
+		default = {
+			normal = { fill = "surface", border = "border", text = "text" },
+			hover = { fill = "surfaceHover", border = "borderHover", text = "heading" },
+			pressed = { fill = "surfacePressed", border = "borderHover", text = "text" },
+			selected = { fill = "selected", border = "accent", text = "heading" },
+			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
+		},
+		primary = {
+			normal = { fill = "accent", border = "accent", text = "onAccent" },
+			hover = { fill = "accentHover", border = "accentHover", text = "onAccent" },
+			pressed = { fill = "accentPressed", border = "accentPressed", text = "onAccent" },
+			selected = { fill = "accentHover", border = "borderStrong", text = "onAccent" },
+			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
+		},
+		ghost = {
+			normal = { fill = "transparent", border = "transparent", text = "textMuted" },
+			hover = { fill = "surfaceHover", border = "transparent", text = "heading" },
+			pressed = { fill = "surfacePressed", border = "transparent", text = "text" },
+			selected = { fill = "selected", border = "transparent", text = "heading" },
+			disabled = { fill = "transparent", border = "transparent", text = "textDisabled" },
+		},
+	},
+	checkbox = {
+		normal = { fill = "surface", border = "border", check = "accent" },
+		hover = { fill = "surfaceHover", border = "borderHover", check = "accentHover" },
+		pressed = { fill = "surfacePressed", border = "borderHover", check = "accentPressed" },
+		checked = { fill = "accentMuted", border = "accent", check = "accent" },
+		disabled = { fill = "surface", border = "borderDisabled", check = "textDisabled" },
+	},
+	motion = { duration = 0.12 },
+}
+
+-- Presets: the grey of the addons' tooltip borders, and Golddigger's bronze.
+Theme.presets = {
+	grey = {},
+	gold = {
+		colors = {
+			background = { 0.055, 0.045, 0.035, 0.96 },
+			panel = { 0.075, 0.062, 0.045, 0.97 },
+			surface = { 0.12, 0.1, 0.07, 1 },
+			surfaceHover = { 0.18, 0.15, 0.1, 1 },
+			surfacePressed = { 0.08, 0.065, 0.045, 1 },
+			selected = { 1, 0.79, 0.32, 0.2 },
+			border = { 0.48, 0.38, 0.19, 1 },
+			borderHover = { 0.72, 0.57, 0.29, 1 },
+			borderStrong = { 1, 0.86, 0.5, 1 },
+			borderDisabled = { 0.3, 0.25, 0.15, 1 },
+			text = { 0.93, 0.89, 0.8, 1 },
+			textMuted = { 0.65, 0.6, 0.5, 1 },
+			textDisabled = { 0.42, 0.38, 0.3, 1 },
+			heading = { 1, 0.95, 0.85, 1 },
+			accent = { 1, 0.79, 0.32, 1 },
+			accentHover = { 1, 0.86, 0.48, 1 },
+			accentPressed = { 0.85, 0.65, 0.24, 1 },
+			accentMuted = { 1, 0.79, 0.32, 0.28 },
+			onAccent = { 0.1, 0.07, 0.02, 1 },
+		},
+	},
+}
+
+local function IsColor(value)
+	return type(value) == "table" and type(value[1]) == "number"
+end
+
+-- A deep copy of `base` with `override` merged in; colours are copied whole.
+function Theme.Merge(base, override)
+	local merged = {}
+	for key, value in pairs(base) do
+		merged[key] = type(value) == "table" and Theme.Merge(value, {}) or value
+	end
+	for key, value in pairs(override or {}) do
+		if type(value) == "table" and not IsColor(value) and type(merged[key]) == "table" then
+			merged[key] = Theme.Merge(merged[key], value)
+		elseif type(value) == "table" then
+			merged[key] = Theme.Merge(value, {})
+		else
+			merged[key] = value
+		end
+	end
+	return merged
+end
+
+-- preset: a name in Theme.presets or a table; overrides go on top.
+function Theme.Build(preset, overrides)
+	if type(preset) == "string" then
+		preset = assert(Theme.presets[preset], "FramesUI: unknown theme preset " .. preset)
+	end
+	return Theme.Merge(Theme.Merge(Theme.defaults, preset), overrides)
+end

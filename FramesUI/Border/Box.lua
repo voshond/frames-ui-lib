@@ -1,0 +1,222 @@
+local FUI = LibStub("FramesUI-1.0")
+if not FUI.__building then return end
+
+--[[
+A box border on a frame: four corners, four edges, a fill and a shadow,
+laid out like BackdropTemplate's nine-slice (corners size x size at the
+frame's corners, edges between them). With chamfered corners and the
+default size it is the tooltip backdrop.
+
+	local box = UI:Box(frame, {
+		corners = "chamfer",          -- or "sharp", or { tl =, tr =, bl =, br = }
+		open = { bottom = true },     -- edges left out
+		fill = "panel",               -- colour token, or false
+		border = "border",            -- line colour token
+		shadow = "outer",             -- "inner", "outer" or false
+	})
+	box:SetColors("surfaceHover", "borderHover")   -- animated
+
+Corner styles: "chamfer" (Blizzard's), "sharp", "join" (bottom corners
+only: the wall turns outwards into a rail, as a tab's walls do into the
+header rail), or false for nothing.
+]]
+local Pieces = FUI.Pieces
+local Motion = FUI.Motion
+
+local Box = FUI.Class:Extend("Box")
+FUI.Widgets.Box = Box
+
+local CORNERS = {
+	tl = { point = "TOPLEFT" },
+	tr = { point = "TOPRIGHT" },
+	bl = { point = "BOTTOMLEFT", join = "join.left" },
+	br = { point = "BOTTOMRIGHT", join = "join.right" },
+}
+local CORNER_ORDER = { "tl", "tr", "bl", "br" }
+local EDGE_ORDER = { "top", "bottom", "left", "right" }
+
+local nextId = 0
+
+function Box:New(context, host, opts)
+	nextId = nextId + 1
+	local box = setmetatable({
+		context = context, host = host, opts = opts or {}, id = nextId,
+		corners = {}, edges = {}, shadows = {}, shadowShown = {},
+	}, self)
+	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
+	box.borderToken = box.opts.border or "border"
+	host:HookScript("OnSizeChanged", function() box:Refresh() end)
+	context:Register(box)
+	box:Apply()
+	return box
+end
+
+local function CornerStyle(opts, corner)
+	local corners = opts.corners
+	if corners == nil then return "chamfer" end
+	if type(corners) == "table" then
+		local style = corners[corner]
+		if style == nil then return "chamfer" end
+		return style
+	end
+	return corners
+end
+
+local function Texture(box, key, layer)
+	local texture = box[key]
+	if not texture then
+		texture = Pieces.Texture(box.host, layer)
+		box[key] = texture
+	end
+	return texture
+end
+
+local function Owned(box, list, key, layer)
+	local texture = list[key]
+	if not texture then
+		texture = Pieces.Texture(box.host, layer)
+		list[key] = texture
+	end
+	return texture
+end
+
+function Box:GetSize()
+	return self.opts.size or self.context:BorderSize()
+end
+
+function Box:ApplyCorner(corner, size)
+	local style = CornerStyle(self.opts, corner)
+	local spec = CORNERS[corner]
+	local texture = Owned(self, self.corners, corner, "line")
+	local shadowName
+	if style == "chamfer" then
+		Pieces.SetChamfer(texture, corner)
+		shadowName = "chamfer." .. corner
+	elseif style == "sharp" then
+		Pieces.SetRail(texture, "corner." .. corner)
+		shadowName = "corner." .. corner
+	elseif style == "join" then
+		if not spec.join then error("FramesUI: only bottom corners can join a rail, not " .. corner, 3) end
+		Pieces.SetRail(texture, spec.join)
+		shadowName = spec.join
+	elseif style ~= false then
+		error("FramesUI: unknown corner style " .. tostring(style), 3)
+	end
+	texture:ClearAllPoints()
+	texture:SetPoint(spec.point, self.host, spec.point)
+	texture:SetSize(size, size)
+	texture:SetShown(style ~= false)
+	self:ApplyShadow("corner." .. corner, texture, shadowName, size)
+end
+
+local EDGE_POINTS = {
+	top = function(size) return "TOPLEFT", size, 0, "TOPRIGHT", -size, -size end,
+	bottom = function(size) return "BOTTOMLEFT", size, size, "BOTTOMRIGHT", -size, 0 end,
+	left = function(size) return "TOPLEFT", 0, -size, "BOTTOMLEFT", size, size end,
+	right = function(size) return "TOPRIGHT", -size, -size, "BOTTOMRIGHT", 0, size end,
+}
+
+function Box:ApplyEdge(edge, size)
+	local open = self.opts.open and self.opts.open[edge]
+	local texture = Owned(self, self.edges, edge, "line")
+	local fromPoint, fromX, fromY, toPoint, toX, toY = EDGE_POINTS[edge](size)
+	texture:ClearAllPoints()
+	texture:SetPoint("TOPLEFT", self.host, fromPoint, fromX, fromY)
+	texture:SetPoint("BOTTOMRIGHT", self.host, toPoint, toX, toY)
+	Pieces.SetStrip(texture, edge, size)
+	texture:SetShown(not open)
+	self:ApplyShadow("edge." .. edge, texture, not open and Pieces.STRIP_SHADOWS[edge],
+		size, Pieces.IsHorizontal(edge) and "h" or "v")
+end
+
+-- The shadow of one piece; name false hides it.
+function Box:ApplyShadow(key, target, name, size, across)
+	local tier = self.opts.shadow
+	local shadow = self.shadows[key]
+	self.shadowShown[key] = tier and name and true or false
+	if not self.shadowShown[key] then
+		if shadow then shadow:Hide() end
+		return
+	end
+	shadow = shadow or Owned(self, self.shadows, key, "shadow")
+	Pieces.SetShadow(shadow, tier, name)
+	Pieces.PlaceShadow(shadow, target, size, across)
+	shadow:SetVertexColor(0, 0, 0, 1)
+	shadow:SetShown(self.shown ~= false)
+end
+
+function Box:ApplyFill(size)
+	local fill = Texture(self, "fill", "fill")
+	local inset = self.opts.inset or self.context.theme.border.inset
+	local open = self.opts.open or {}
+	-- Under an open edge the fill runs to the line of the rail it joins.
+	local function Inset(edge) return open[edge] and size - inset or inset end
+	fill:ClearAllPoints()
+	fill:SetPoint("TOPLEFT", self.host, "TOPLEFT", Inset("left"), -Inset("top"))
+	fill:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -Inset("right"), Inset("bottom"))
+	fill:SetColorTexture(1, 1, 1, 1)
+	fill:SetShown(self.fillToken ~= false and self.shown ~= false)
+end
+
+function Box:Apply()
+	if self.released then return end
+	local size = self:GetSize()
+	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size) end
+	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size) end
+	self:ApplyFill(size)
+	self:ApplyColors()
+	if self.shown == false then self:SetShown(false) end
+end
+
+-- Re-tiles the edges after a size change.
+function Box:Refresh()
+	if self.released then return end
+	for _, texture in pairs(self.edges) do Pieces.Tile(texture) end
+end
+
+function Box:ApplyColors()
+	local context = self.context
+	local lines = { self.corners, self.edges }
+	local function WriteBorder(r, g, b, a)
+		for _, list in ipairs(lines) do
+			for _, texture in pairs(list) do texture:SetVertexColor(r, g, b, a) end
+		end
+	end
+	local function WriteFill(r, g, b, a)
+		if self.fill then self.fill:SetVertexColor(r, g, b, a) end
+	end
+	local border = context:Color(self.borderToken)
+	local fill = self.fillToken and context:Color(self.fillToken)
+	Motion.Color(context, self.host, "border" .. self.id, border, WriteBorder)
+	if fill then Motion.Color(context, self.host, "fill" .. self.id, fill, WriteFill) end
+end
+
+-- New fill and line colours (tokens or colour tables), animated where motion
+-- is on. fill false keeps the current fill token.
+function Box:SetColors(fill, border)
+	if fill then self.fillToken = fill end
+	if border then self.borderToken = border end
+	if self.released then return end
+	self:ApplyColors()
+end
+
+function Box:SetShown(shown)
+	self.shown = shown
+	for _, list in ipairs({ self.corners, self.edges }) do
+		for key, texture in pairs(list) do
+			local visible = shown
+			if list == self.edges then visible = shown and not (self.opts.open and self.opts.open[key]) end
+			if list == self.corners then visible = shown and CornerStyle(self.opts, key) ~= false end
+			texture:SetShown(visible)
+		end
+	end
+	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
+	if self.fill then self.fill:SetShown(shown and self.fillToken ~= false) end
+end
+
+function Box:Release()
+	if self.released then return end
+	self:SetShown(false)
+	self.released = true
+	self.context:Unregister(self)
+end
