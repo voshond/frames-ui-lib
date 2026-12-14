@@ -15,7 +15,7 @@ FramesUI/            the library; the only folder an addon embeds
   files.txt          the same order, for addons that build from file lists
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
-  Art/               generated art (Rails.tga, Shadows.tga, Atlas.lua, Glow.tga)
+  Art/               generated border art (Rails.tga, Shadows.tga, Atlas.lua)
   Fonts/             Roboto Condensed Regular, Medium and Bold (OFL)
   Border/            boxes, rails and loose pieces
   Components/        widgets
@@ -100,10 +100,13 @@ Widgets have hover, pressed, selected and disabled states. Colours come from
 theme tokens (`FramesUI/Core/Theme.lua`), and the presets are `grey` and
 `gold`.
 
-The highlights come from unit-frames. The mouseover wash lightens a hovered
+The highlights follow unit-frames. The mouseover wash lightens a hovered
 button, checkbox or icon (`highlight = true`) inside the border's inset. The
-glow (`scripts/generate-glow.lua`) surrounds a selected button in its border
-colour; `widget:SetGlow(true, token)` puts it on any widget.
+glow is in the border's own shape: each piece's halo in an outside-only glow
+tier of the shadow art, added over the line, so it rises out of the line and
+follows chamfers and sharp corners. A selected button glows in the accent colour, and
+`widget:SetGlow(true, token)` or `box:SetGlow(true, token)` puts it on any
+bordered widget.
 
 Planned next: inputs, search, pills, tabs, segmented controls, windows,
 sidebars, scroll lists, icon grids, menus, sliders, tooltips and dialogs.
@@ -112,7 +115,6 @@ sidebars, scroll lists, icon grids, menus, sliders, tooltips and dialogs.
 
 ```sh
 luajit scripts/generate-art.lua    # rebuild the border art after changing the generator
-luajit scripts/generate-glow.lua   # rebuild FramesUI/Art/Glow.tga
 scripts/run-tests.sh               # specs (fetches wow-ui-testing into .wut/)
 scripts/proof.sh                   # renders the gallery pages to .proof/index.html
 scripts/install.sh --host arch     # installs FramesUI_Gallery into the Forever client on arch

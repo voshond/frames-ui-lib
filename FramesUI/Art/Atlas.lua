@@ -3,7 +3,7 @@ local FUI = LibStub("FramesUI-1.0")
 if not FUI.__building then return end
 
 FUI.Atlas = {
-	cell = 16, crop = 1, pad = 8,
+	cell = 16, crop = 1, pad = 12,
 	rails = { file = "Rails", width = 128, height = 64, pieces = {
 		["chamfer.tl"] = { 0, 0 },
 		["chamfer.tr"] = { 1, 0 },
@@ -36,7 +36,7 @@ FUI.Atlas = {
 		["strip.v3"] = { 4, 3 },
 		["strip.v12"] = { 5, 3 },
 	} },
-	shadows = { file = "Shadows", width = 256, height = 256, tiers = {
+	shadows = { file = "Shadows", width = 512, height = 512, tiers = {
 		inner = {
 			["chamfer.tl"] = { 0, 0 },
 			["chamfer.tr"] = { 1, 0 },
@@ -100,6 +100,38 @@ FUI.Atlas = {
 			["strip.h12"] = { 1, 7 },
 			["strip.v3"] = { 2, 7 },
 			["strip.v12"] = { 3, 7 },
+		},
+		glow = {
+			["chamfer.tl"] = { 4, 7 },
+			["chamfer.tr"] = { 5, 7 },
+			["chamfer.bl"] = { 6, 7 },
+			["chamfer.br"] = { 7, 7 },
+			["corner.tl"] = { 0, 8 },
+			["corner.tr"] = { 1, 8 },
+			["corner.bl"] = { 2, 8 },
+			["corner.br"] = { 3, 8 },
+			["join.left"] = { 4, 8 },
+			["join.right"] = { 5, 8 },
+			["end.e"] = { 6, 8 },
+			["end.w"] = { 7, 8 },
+			["end.s"] = { 0, 9 },
+			["end.n"] = { 1, 9 },
+			["fade.e"] = { 2, 9 },
+			["fade.w"] = { 3, 9 },
+			["fade.s"] = { 4, 9 },
+			["fade.n"] = { 5, 9 },
+			["tee.h3.s"] = { 6, 9 },
+			["tee.h3.n"] = { 7, 9 },
+			["cross.h3"] = { 0, 10 },
+			["tee.h12.n"] = { 1, 10 },
+			["tee.v3.e"] = { 2, 10 },
+			["tee.v3.w"] = { 3, 10 },
+			["cross.v3"] = { 4, 10 },
+			["tee.v12.w"] = { 5, 10 },
+			["strip.h3"] = { 6, 10 },
+			["strip.h12"] = { 7, 10 },
+			["strip.v3"] = { 0, 11 },
+			["strip.v12"] = { 1, 11 },
 		},
 	} },
 }

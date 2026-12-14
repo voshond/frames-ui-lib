@@ -15,6 +15,7 @@ tooltip border's line and halo, on whole pixels.
 		shadow = "outer",             -- "inner", "outer" or false
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
+	box:SetGlow(true, "accent")                     -- a glow that follows the corners
 
 Corner styles: "chamfer" (Blizzard's), "sharp", "join" (bottom corners
 only: the wall turns outwards into a rail, as a tab's walls do into the
@@ -41,7 +42,7 @@ function Box:New(context, host, opts)
 	nextId = nextId + 1
 	local box = setmetatable({
 		context = context, host = host, opts = opts or {}, id = nextId,
-		corners = {}, edges = {}, shadows = {}, shadowShown = {},
+		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {},
 	}, self)
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
@@ -140,6 +141,7 @@ end
 function Box:ApplyShadow(key, target, name, texel, across)
 	local tier = self.opts.shadow
 	local shadow = self.shadows[key]
+	self.outline[key] = name and { target = target, name = name, texel = texel, across = across } or nil
 	self.shadowShown[key] = tier and name and true or false
 	if not self.shadowShown[key] then
 		if shadow then shadow:Hide() end
@@ -173,7 +175,41 @@ function Box:Apply()
 	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
 	self:ApplyFill(size)
 	self:ApplyColors()
+	self:ApplyGlow()
 	if self.shown == false then self:SetShown(false) end
+end
+
+--[[
+A glow around the box: each piece's halo in the glow tier, tinted and added
+over the line, so it rises out of the line and follows chamfers and sharp
+corners. The glow art only covers the outside of the box, so a translucent
+fill never shows a second band inside. token: a colour token, the theme's
+accent by default.
+]]
+function Box:SetGlow(shown, token)
+	self.glowShown = shown == true
+	if token then self.glowToken = token end
+	if self.released then return end
+	self:ApplyGlow()
+end
+
+function Box:ApplyGlow()
+	if not self.glowShown and not next(self.glows) then return end
+	for key, part in pairs(self.outline) do
+		local glow = Owned(self, self.glows, key, "glow")
+		Pieces.SetShadow(glow, "glow", part.name)
+		Pieces.PlaceShadow(glow, part.target, part.texel, part.across)
+		glow:SetBlendMode("ADD")
+		glow:SetShown(self.shown ~= false)
+	end
+	for key, glow in pairs(self.glows) do
+		if not self.outline[key] then glow:Hide() end
+	end
+	local color = self.context:Color(self.glowToken or "accent")
+	local alpha = self.glowShown and (color[4] or 1) * self.context.theme.glow.opacity or 0
+	Motion.Color(self.context, self.host, "glow" .. self.id, { color[1], color[2], color[3], alpha }, function(r, g, b, a)
+		for _, glow in pairs(self.glows) do glow:SetVertexColor(r, g, b, a) end
+	end)
 end
 
 function Box:ApplyColors()
@@ -213,6 +249,7 @@ function Box:SetShown(shown)
 		end
 	end
 	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
+	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
 	if self.fill then self.fill:SetShown(shown and self.fillToken ~= false) end
 end
 

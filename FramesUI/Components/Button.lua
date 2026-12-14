@@ -16,8 +16,8 @@ A push button in the tooltip border.
 
 States: hover, pressed, selected (SetSelected: a toggle or the current
 page), disabled (SetEnabled). Colours come from theme.buttons[variant][state].
-Hover adds unit-frames' mouseover wash; selected adds its glow in the
-button's border colour.
+Hover adds unit-frames' mouseover wash; selected adds a glow around the
+border in the accent colour.
 ]]
 local Motion = FUI.Motion
 local Pixel = FUI.Pixel
@@ -99,7 +99,7 @@ function Button:ApplyState()
 	self.box:SetColors(style.fill, style.border)
 	local state = self.state
 	FUI.Highlight.SetWash(self.context, self.wash, state.hover and not state.pressed and not state.disabled)
-	if state.selected or self.glow then self:SetGlow(state.selected and not state.disabled, style.border) end
+	self:SetGlow(state.selected and not state.disabled)
 	Motion.Color(self.context, self.text, "text", self.context:Color(style.text), function(r, g, b, a)
 		self.text:SetTextColor(r, g, b, a)
 	end)

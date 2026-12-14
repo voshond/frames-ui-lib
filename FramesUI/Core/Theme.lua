@@ -101,8 +101,8 @@ Theme.defaults = {
 		checked = { fill = "accentMuted", border = "accent", check = "accent" },
 		disabled = { fill = "surface", border = "borderDisabled", check = "textDisabled" },
 	},
-	-- The halo outside selected and focused controls: reach and opacity.
-	glow = { size = 10, opacity = 0.8 },
+	-- The glow around selected and marked controls (its reach is in the art).
+	glow = { opacity = 0.8 },
 	motion = { duration = 0.12 },
 }
 

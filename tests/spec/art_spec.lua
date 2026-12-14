@@ -69,14 +69,20 @@ describe("Generated border art #art", function()
 		assert.equals(8, steps)
 	end)
 
-	it("keeps the unit-frames glow art", function()
-		local output = os.tmpname()
-		local chunk = assert(loadfile("scripts/generate-glow.lua"))
-		setfenv(chunk, setmetatable({ arg = { output }, print = function() end }, { __index = _G }))
-		chunk()
-		assert.equals(Helpers.ReadFile(output), Helpers.ReadFile("FramesUI/Art/Glow.tga"),
-			"regenerate with luajit scripts/generate-glow.lua")
-		os.remove(output)
+	it("has a glow tier that reaches further than the shadows", function()
+		local atlas = LoadAtlas()
+		assert.is_not_nil(atlas.shadows.tiers.glow["chamfer.tl"])
+		assert.is_not_nil(atlas.shadows.tiers.glow["strip.h3"])
+		local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Shadows.tga"))
+		local span = atlas.cell + 2 * atlas.pad
+		local function Alpha(tier, x)
+			local cell = atlas.shadows.tiers[tier]["strip.v3"]
+			return select(2, pixel(cell[1] * span + x, cell[2] * span + span / 2))
+		end
+		-- 9 texels left of the line (texel 3 + pad): no shadow, still glow.
+		local x = atlas.pad + 3 - 9
+		assert.equals(0, Alpha("outer", x))
+		assert.is_true(Alpha("glow", x) > 0)
 	end)
 
 	it("draws power-of-two 32-bit top-left TGAs", function()

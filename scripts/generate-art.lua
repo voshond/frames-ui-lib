@@ -19,8 +19,10 @@ merge at corners, junctions and ends without hand drawing.
 
 - Rails.tga: line pieces. RGB is the line's grey, alpha covers line and
   halo; SetVertexColor tints the line, and the halo stays black.
-- Shadows.tga: the soft shadow of each piece, in two tiers. A shadow cell
-  is the line cell grown by PAD texels on every side.
+- Shadows.tga: the soft halo of each piece around its line, in three tiers:
+  inner and outer shadows (tinted black) and a glow (tinted with a colour,
+  added). A shadow cell is the line cell grown by PAD texels on every side.
+  RGB is white, alpha the halo.
 
 Tee and cross pieces are overlays. They go on top of a continuous line
 (a box wall or a rail) and turn it into a junction: drawn over the line, they
@@ -28,7 +30,7 @@ give exactly the junction's pixels, because the halo is black and the line is
 opaque. So a rail that meets a wall never cuts the wall into parts.
 ]]
 
-local CELL, PAD = 16, 8
+local CELL, PAD = 16, 12
 local SHADOW_CELL = CELL + 2 * PAD
 -- The line's grey: about the middle of Blizzard's side edges (156 to 173).
 local GREY = 165
@@ -37,6 +39,9 @@ local HALO = { [0] = 255, 136, 51, 0 }
 local TIERS = {
 	{ name = "inner", peak = 0.45, reach = 5 },
 	{ name = "outer", peak = 0.6, reach = 8 },
+	-- Only outside a box: a glow showing through a translucent fill would
+	-- draw a second band inside the border.
+	{ name = "glow", peak = 0.9, reach = 12, outside = true },
 }
 
 local DIRECTIONS = {
@@ -68,17 +73,19 @@ local CHAMFER_INNER_GREY = GREY * 170 / 247
 
 local PIECES = {
 	-- Box corners: chamfered like the tooltip border, or sharp.
-	{ name = "chamfer.tl", polyline = CHAMFER, inner = CHAMFER_INNER, clip = { E = true, S = true } },
+	-- outside: the sides of the box's line away from the box (see Outside).
+	{ name = "chamfer.tl", polyline = CHAMFER, inner = CHAMFER_INNER, clip = { E = true, S = true },
+		outside = { N = 3, W = 3, cut = { 1, 1 } } },
 	{ name = "chamfer.tr", polyline = Mirror(CHAMFER, true, false), inner = Mirror(CHAMFER_INNER, true, false),
-		clip = { W = true, S = true } },
+		clip = { W = true, S = true }, outside = { N = 3, E = 12, cut = { -1, 1 } } },
 	{ name = "chamfer.bl", polyline = Mirror(CHAMFER, false, true), inner = Mirror(CHAMFER_INNER, false, true),
-		clip = { E = true, N = true } },
+		clip = { E = true, N = true }, outside = { S = 12, W = 3, cut = { 1, -1 } } },
 	{ name = "chamfer.br", polyline = Mirror(CHAMFER, true, true), inner = Mirror(CHAMFER_INNER, true, true),
-		clip = { W = true, N = true } },
-	{ name = "corner.tl", node = { 3, 3 }, arms = { E = true, S = true } },
-	{ name = "corner.tr", node = { 12, 3 }, arms = { W = true, S = true } },
-	{ name = "corner.bl", node = { 3, 12 }, arms = { N = true, E = true } },
-	{ name = "corner.br", node = { 12, 12 }, arms = { N = true, W = true } },
+		clip = { W = true, N = true }, outside = { S = 12, E = 12, cut = { -1, -1 } } },
+	{ name = "corner.tl", node = { 3, 3 }, arms = { E = true, S = true }, outside = { N = 3, W = 3 } },
+	{ name = "corner.tr", node = { 12, 3 }, arms = { W = true, S = true }, outside = { N = 3, E = 12 } },
+	{ name = "corner.bl", node = { 3, 12 }, arms = { N = true, E = true }, outside = { S = 12, W = 3 } },
+	{ name = "corner.br", node = { 12, 12 }, arms = { N = true, W = true }, outside = { S = 12, E = 12 } },
 	-- Inverted corners: a box wall turns into a rail outside it (a tab's
 	-- walls into the header rail).
 	{ name = "join.left", node = { 3, 3 }, arms = { W = true, N = true } },
@@ -103,10 +110,10 @@ local PIECES = {
 	{ name = "tee.v12.w", base = { "v", 12 }, node = { 12, 3 }, arms = { W = true } },
 	-- Straight lines: box edges (texel 3 for top and left, 12 for bottom and
 	-- right) and rails. Uniform along their length, so they stretch.
-	{ name = "strip.h3", strip = true, polyline = { { -PAD - 2, 3.5 }, { CELL + PAD + 2, 3.5 } } },
-	{ name = "strip.h12", strip = true, polyline = { { -PAD - 2, 12.5 }, { CELL + PAD + 2, 12.5 } } },
-	{ name = "strip.v3", strip = true, polyline = { { 3.5, -PAD - 2 }, { 3.5, CELL + PAD + 2 } } },
-	{ name = "strip.v12", strip = true, polyline = { { 12.5, -PAD - 2 }, { 12.5, CELL + PAD + 2 } } },
+	{ name = "strip.h3", strip = true, polyline = { { -PAD - 2, 3.5 }, { CELL + PAD + 2, 3.5 } }, outside = { N = 3 } },
+	{ name = "strip.h12", strip = true, polyline = { { -PAD - 2, 12.5 }, { CELL + PAD + 2, 12.5 } }, outside = { S = 12 } },
+	{ name = "strip.v3", strip = true, polyline = { { 3.5, -PAD - 2 }, { 3.5, CELL + PAD + 2 } }, outside = { W = 3 } },
+	{ name = "strip.v12", strip = true, polyline = { { 12.5, -PAD - 2 }, { 12.5, CELL + PAD + 2 } }, outside = { E = 12 } },
 }
 
 
@@ -241,6 +248,26 @@ local function Side(base, x, y)
 end
 
 -- Shadow of a piece in one tier, SHADOW_CELL x SHADOW_CELL alphas.
+--[[
+Whether a texel centre lies outside the box a piece belongs to: beyond one
+of its lines (N = 3: above the line at texel 3; S = 12: below texel 12),
+or beyond a chamfer's cut. cut gives the corner's inward directions. The
+line's own texels count as outside, so the glow starts at the line.
+]]
+local function Outside(outside, x, y)
+	if outside.N and y < outside.N + 1 then return true end
+	if outside.S and y > outside.S then return true end
+	if outside.W and x < outside.W + 1 then return true end
+	if outside.E and x > outside.E then return true end
+	local cut = outside.cut
+	if cut then
+		local cx = cut[1] > 0 and x or CELL - x
+		local cy = cut[2] > 0 and y or CELL - y
+		return cx + cy < 9.5
+	end
+	return false
+end
+
 local function DrawShadow(shape, tier)
 	local segments, clip = {}, shape.clip or {}
 	if shape.polyline then
@@ -263,7 +290,8 @@ local function DrawShadow(shape, tier)
 		for sx = 0, SHADOW_CELL - 1 do
 			local x, y = sx - PAD + 0.5, sy - PAD + 0.5
 			local alpha = 0
-			if shape.strip or Owned(clip, x - 0.5, y - 0.5) then
+			local inside = tier.outside and shape.outside and not Outside(shape.outside, x, y)
+			if not inside and (shape.strip or Owned(clip, x - 0.5, y - 0.5)) then
 				local side = shape.base and Side(shape.base, x, y)
 				for _, s in ipairs(segments) do
 					if not shape.base or s.direction == side then
@@ -353,7 +381,8 @@ local shadowHeight = PowerOfTwo(math.ceil(index / COLUMNS) * SHADOW_CELL)
 WriteTga(OUT .. "/Shadows.tga", shadowWidth, shadowHeight, function(x, y)
 	local cell = shadowAt[math.floor(y / SHADOW_CELL) * COLUMNS + math.floor(x / SHADOW_CELL)]
 	if not cell then return 0, 0 end
-	return 0, Byte(cell.texels[(y % SHADOW_CELL) * SHADOW_CELL + x % SHADOW_CELL + 1])
+	local alpha = Byte(cell.texels[(y % SHADOW_CELL) * SHADOW_CELL + x % SHADOW_CELL + 1])
+	return alpha > 0 and 255 or 0, alpha
 end)
 
 -- Atlas.lua: where every piece is.

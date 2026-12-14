@@ -15,4 +15,3 @@ No Blizzard art is in this repository or used by the library. The border
 copies the line profile of `Interface\Tooltips\UI-Tooltip-Border` with
 generated art. The proof renderer downloads Blizzard art for the gallery's
 comparison page and icons into the ignored `.proof-art/` folder.
-`scripts/generate-glow.lua` comes from voshond/unit-frames.

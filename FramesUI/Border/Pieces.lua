@@ -31,6 +31,7 @@ Pieces.STRIPS = STRIPS
 -- wash sits on the fill.
 Pieces.LAYERS = {
 	shadow = { "BACKGROUND", -8 },
+	glow = { "BORDER", 1 },
 	fill = { "BACKGROUND", -7 },
 	wash = { "BACKGROUND", -6 },
 	railShadow = { "BORDER", -2 },

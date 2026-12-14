@@ -76,20 +76,23 @@ describe("Highlights #components", function()
 		assert.equals(-inset, State(button.wash).points[2][4])
 	end)
 
-	it("glows around a selected button in its border colour", function()
+	it("glows around a selected button in the border's shape", function()
 		local FUI, UI = Setup()
 		local button = UI:Button(UIParent, { text = "Go" })
-		assert.is_nil(button.glow)
+		assert.is_nil(next(button.box.glows))
 		button:SetSelected(true)
-		local halo = button.glow.corners[1]
-		assert.equals(FUI:Media("Glow"), State(halo).texture)
-		assert.equals(8, #button.glow.textures)
-		-- Outside the button, reaching the theme's glow size.
-		assert.same({ "TOPLEFT", button:GetFrame(), "TOPLEFT", -10, 10 }, State(halo).points[1])
+		local glows = button.box.glows
+		-- One per corner and edge, around the same piece as its line.
+		assert.equals(8, (function() local n = 0 for _ in pairs(glows) do n = n + 1 end return n end)())
+		local corner = glows["corner.tl"]
+		assert.equals(FUI:Media("Shadows"), State(corner).texture)
+		assert.equals("ADD", State(corner).blendMode)
+		assert.equals(button.box.corners.tl, State(corner).points[1][2])
+		assert.equals("BORDER", State(corner).layer)
 		local accent, opacity = UI.theme.colors.accent, UI.theme.glow.opacity
-		assert.same({ accent[1], accent[2], accent[3], opacity }, State(halo).vertexColor)
+		assert.same({ accent[1], accent[2], accent[3], opacity }, State(corner).vertexColor)
 		button:SetSelected(false)
-		assert.equals(0, State(halo).vertexColor[4])
+		assert.equals(0, State(corner).vertexColor[4])
 	end)
 end)
 
