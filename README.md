@@ -15,7 +15,7 @@ FramesUI/            the library; the only folder an addon embeds
   files.txt          the same order, for addons that build from file lists
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
-  Art/               generated border art (Rails.tga, Shadows.tga, Atlas.lua)
+  Art/               generated art (Rails.tga, Shadows.tga, Atlas.lua, Glow.tga)
   Border/            boxes, rails and loose pieces
   Components/        widgets
 FramesUI_Gallery/    demo addon: /fui shows every piece and component
@@ -52,18 +52,19 @@ breaking API change needs a new major version (`FramesUI-2.0`).
 
 ## Border system
 
-The border is made of 14-texel cells drawn at the border size (theme
-`border.size`, default 12, the edge size the addons use today). A line sits
-2.5 texels inside its cell, with a black halo of two texels on each side.
+The border uses the cell format and line profile of Blizzard's
+`Interface\Tooltips\UI-Tooltip-Border`: 14-texel cells, a one-texel line 2.5
+texels inside the cell, and a black halo of alpha 136 then 51 on each side.
+`scripts/generate-art.lua` draws every piece in that format with one flat
+grey: chamfered and sharp corners, straight lines, inverted corners for tabs,
+rail ends (cap and fade), tees and crosses, and two shadow tiers (inner and
+outer). Blizzard's own cells bake brighter corners and grey bands into the
+edges, which show as steps and stripes once pieces meet, so the library
+doesn't use them.
 
-- The chamfered corners and every straight line come from the client's own
-  `Interface\Tooltips\UI-Tooltip-Border`. The library uses Backdrop's texture
-  coordinates and edge tiling, so a FramesUI box is the tooltip backdrop
-  pixel for pixel, and no Blizzard art is in this repository.
-- `scripts/generate-art.lua` draws the pieces Blizzard lacks, in the same cell
-  format and line profile: sharp corners, inverted corners for tabs, rail
-  ends (cap and fade), tees and crosses, and two shadow tiers (inner and
-  outer).
+- Each texel is drawn as a whole number of physical pixels: one at 1080p and
+  UI scale 1, two at 1440p. Theme `border.size` (default 14) is the nominal
+  size, and the border redraws when the UI scale or resolution changes.
 - Tees and crosses are overlays. They go on top of a continuous line and turn
   it into a junction, so a rail that meets a box wall never cuts the wall.
 
@@ -94,18 +95,25 @@ Widgets have hover, pressed, selected and disabled states. Colours come from
 theme tokens (`FramesUI/Core/Theme.lua`), and the presets are `grey` and
 `gold`.
 
+The highlights come from unit-frames. The mouseover wash lightens a hovered
+button, checkbox or icon (`highlight = true`) inside the border's inset. The
+glow (`scripts/generate-glow.lua`) surrounds a selected button in its border
+colour; `widget:SetGlow(true, token)` puts it on any widget.
+
 Planned next: inputs, search, pills, tabs, segmented controls, windows,
 sidebars, scroll lists, icon grids, menus, sliders, tooltips and dialogs.
 
 ## Development
 
 ```sh
-luajit scripts/generate-art.lua    # rebuild FramesUI/Art after changing the generator
+luajit scripts/generate-art.lua    # rebuild the border art after changing the generator
+luajit scripts/generate-glow.lua   # rebuild FramesUI/Art/Glow.tga
 scripts/run-tests.sh               # specs (fetches wow-ui-testing into .wut/)
 scripts/proof.sh                   # renders the gallery pages to .proof/index.html
 scripts/install.sh --host arch     # installs FramesUI_Gallery into the Forever client on arch
 ```
 
 The specs need LuaJIT. The proofs also need `rsvg-convert` and ImageMagick,
-and download Blizzard art into `.proof-art/`. In game, `/fui` opens the
+and download Blizzard art into `.proof-art/`. They render at 1080p pixels, so
+one border texel is one proof pixel. In game, `/fui` opens the
 gallery, and `/fui compare` opens a page directly.

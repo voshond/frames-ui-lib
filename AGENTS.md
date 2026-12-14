@@ -15,9 +15,16 @@
 - Components name theme tokens, never raw colours.
 - Only `Core/Motion.lua` calls Polymorph. Every widget must look right with
   `FUI.motion = false`.
-- Never commit Blizzard art. Line art comes from the client file at runtime or
-  from `scripts/generate-art.lua`. After changing the generator, run it and
-  commit the new `FramesUI/Art/` files; the art spec compares them byte for byte.
+- Never commit Blizzard art. All border art comes from `scripts/generate-art.lua`
+  and the glow from `scripts/generate-glow.lua` (from unit-frames). After
+  changing a generator, run it and commit the new `FramesUI/Art/` files; the
+  art spec compares them byte for byte.
+- Border sizes are nominal: draw with `Pieces.Metrics` / `Box:GetMetrics()`,
+  which round each texel to whole physical pixels. Never use
+  `theme.border.size` as a drawn size.
+- wowproof ignores texture `SetScale` and draws nine-slice margins unscaled,
+  and it caches texture conversions by file name (scripts/proof.sh clears
+  ours). Build art from plain textures with texture coordinates.
 - Don't edit `FramesUI/Libs/` (vendored) or `.wut/` (fetched).
 - Visual changes: run `scripts/proof.sh` and look at the PNGs in `.proof/`.
   Proof renders don't wrap text; the client does.
