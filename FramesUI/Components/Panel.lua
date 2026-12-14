@@ -49,7 +49,8 @@ end
 
 function Panel:OnApply(theme)
 	local padding = self.context:Spacing(self.opts.padding or "lg")
-	local frame, size = self.frame, theme.border.size
+	local frame = self.frame
+	local size = self.box:GetMetrics()
 	local top = 0
 	if self.header then
 		self.header:ClearAllPoints()

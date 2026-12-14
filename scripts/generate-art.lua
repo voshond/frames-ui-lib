@@ -3,15 +3,16 @@ local OUT = arg[1] or "FramesUI/Art"
 if OUT == "--help" then print(usage); return end
 
 --[[
-Draws the border pieces Blizzard's tooltip border lacks, in its own cell
-format, so they line up with it texel for texel.
+Draws every border piece in the cell format of Blizzard's tooltip border
+(Interface\Tooltips\UI-Tooltip-Border), with its line profile, so the
+library looks like the tooltip border without using its art.
 
-Interface\Tooltips\UI-Tooltip-Border holds eight 16x16 cells. Backdrop draws
-texels 1 to 15 of each (a 14 texel crop) at edgeSize. A line is one texel
-wide, at texel 3 of its cell from the outer edge (12 from the other side),
-with a black halo of alpha 136 then 51 on both sides. Every piece here uses
-the same cell, the same crop and the same profile, so a piece drawn at
-edgeSize next to Blizzard's edges continues them.
+Blizzard's file holds eight 16x16 cells, and Backdrop draws texels 1 to 15 of
+each (a 14 texel crop). A line is one texel wide, at texel 3 of its cell from
+the outer edge (12 from the other side), with a black halo of alpha 136 then
+51 on both sides. Unlike Blizzard's cells, every line here has one grey:
+Blizzard's bake brighter corners and bands of 156 and 173 into the edges,
+which show as steps and stripes once pieces meet.
 
 Pixel alpha comes from the distance to the nearest line segment, so halos
 merge at corners, junctions and ends without hand drawing.
@@ -29,9 +30,8 @@ opaque. So a rail that meets a wall never cuts the wall into parts.
 
 local CELL, PAD = 16, 8
 local SHADOW_CELL = CELL + 2 * PAD
--- Line greys of Blizzard's cells: top edge 239 to 247, sides and bottom
--- 156 to 173. Rails inside a box use the side grey.
-local TONES = { top = 247, side = 165, bottom = 160, inner = 165 }
+-- The line's grey: about the middle of Blizzard's side edges (156 to 173).
+local GREY = 165
 -- Alpha by distance from the line's centre, in texels.
 local HALO = { [0] = 255, 136, 51, 0 }
 local TIERS = {
@@ -46,42 +46,11 @@ local DIRECTIONS = {
 --[[
 Line pieces. node: the texel the lines meet at (3 or 12 on each axis, the
 position of a line in a cell). arms: the directions lines leave the node
-in, with their grey. base: for overlays, the continuous line the piece goes
+in. polyline: the line's points instead, for chamfers and straight strips.
+clip: for shadows of polylines, the directions the line continues in. base: for overlays, the continuous line the piece goes
 on ("h" or "v" and its texel). fade: the direction the rail continues in;
 the line fades out towards the other side.
 ]]
-local PIECES = {
-	-- Sharp box corners, the counterpart of Blizzard's chamfered ones.
-	{ name = "corner.tl", node = { 3, 3 }, arms = { E = "top", S = "side" } },
-	{ name = "corner.tr", node = { 12, 3 }, arms = { W = "top", S = "side" } },
-	{ name = "corner.bl", node = { 3, 12 }, arms = { N = "side", E = "bottom" } },
-	{ name = "corner.br", node = { 12, 12 }, arms = { N = "side", W = "bottom" } },
-	-- Inverted corners: a box wall turns into a rail outside it (a tab's
-	-- walls into the header rail).
-	{ name = "join.left", node = { 3, 3 }, arms = { W = "inner", N = "side" } },
-	{ name = "join.right", node = { 12, 3 }, arms = { E = "inner", N = "side" } },
-	-- Rail ends, named by the direction the rail continues in.
-	{ name = "end.e", node = { 3, 3 }, arms = { E = "inner" } },
-	{ name = "end.w", node = { 12, 3 }, arms = { W = "inner" } },
-	{ name = "end.s", node = { 3, 3 }, arms = { S = "inner" } },
-	{ name = "end.n", node = { 3, 12 }, arms = { N = "inner" } },
-	{ name = "fade.e", node = { 3, 3 }, arms = { E = "inner", W = "inner" }, fade = "E" },
-	{ name = "fade.w", node = { 3, 3 }, arms = { E = "inner", W = "inner" }, fade = "W" },
-	{ name = "fade.s", node = { 3, 3 }, arms = { N = "inner", S = "inner" }, fade = "S" },
-	{ name = "fade.n", node = { 3, 3 }, arms = { N = "inner", S = "inner" }, fade = "N" },
-	-- Overlays: tee.<base>.<stem>, cross.<base>.
-	{ name = "tee.h3.s", base = { "h", 3 }, node = { 3, 3 }, arms = { S = "inner" } },
-	{ name = "tee.h3.n", base = { "h", 3 }, node = { 3, 3 }, arms = { N = "inner" } },
-	{ name = "cross.h3", base = { "h", 3 }, node = { 3, 3 }, arms = { N = "inner", S = "inner" } },
-	{ name = "tee.h12.n", base = { "h", 12 }, node = { 3, 12 }, arms = { N = "inner" } },
-	{ name = "tee.v3.e", base = { "v", 3 }, node = { 3, 3 }, arms = { E = "inner" } },
-	{ name = "tee.v3.w", base = { "v", 3 }, node = { 3, 3 }, arms = { W = "inner" } },
-	{ name = "cross.v3", base = { "v", 3 }, node = { 3, 3 }, arms = { E = "inner", W = "inner" } },
-	{ name = "tee.v12.w", base = { "v", 12 }, node = { 12, 3 }, arms = { W = "inner" } },
-}
-
--- Shapes that only cast shadows: Blizzard's chamfered corners (their line
--- art comes from the client) and the straight lines.
 local function Mirror(points, flipX, flipY)
 	local mirrored = {}
 	for index, point in ipairs(points) do
@@ -89,17 +58,50 @@ local function Mirror(points, flipX, flipY)
 	end
 	return mirrored
 end
+-- Blizzard's chamfer: the line steps diagonally across texels (3, 5), (4, 4)
+-- and (5, 3).
 local CHAMFER = { { 3.5, CELL + 2 }, { 3.5, 5.5 }, { 5.5, 3.5 }, { CELL + 2, 3.5 } }
-local SHADOW_SHAPES = {
+
+local PIECES = {
+	-- Box corners: chamfered like the tooltip border, or sharp.
 	{ name = "chamfer.tl", polyline = CHAMFER, clip = { E = true, S = true } },
 	{ name = "chamfer.tr", polyline = Mirror(CHAMFER, true, false), clip = { W = true, S = true } },
 	{ name = "chamfer.bl", polyline = Mirror(CHAMFER, false, true), clip = { E = true, N = true } },
 	{ name = "chamfer.br", polyline = Mirror(CHAMFER, true, true), clip = { W = true, N = true } },
-	{ name = "strip.h3", polyline = { { -PAD - 2, 3.5 }, { CELL + PAD + 2, 3.5 } } },
-	{ name = "strip.h12", polyline = { { -PAD - 2, 12.5 }, { CELL + PAD + 2, 12.5 } } },
-	{ name = "strip.v3", polyline = { { 3.5, -PAD - 2 }, { 3.5, CELL + PAD + 2 } } },
-	{ name = "strip.v12", polyline = { { 12.5, -PAD - 2 }, { 12.5, CELL + PAD + 2 } } },
+	{ name = "corner.tl", node = { 3, 3 }, arms = { E = true, S = true } },
+	{ name = "corner.tr", node = { 12, 3 }, arms = { W = true, S = true } },
+	{ name = "corner.bl", node = { 3, 12 }, arms = { N = true, E = true } },
+	{ name = "corner.br", node = { 12, 12 }, arms = { N = true, W = true } },
+	-- Inverted corners: a box wall turns into a rail outside it (a tab's
+	-- walls into the header rail).
+	{ name = "join.left", node = { 3, 3 }, arms = { W = true, N = true } },
+	{ name = "join.right", node = { 12, 3 }, arms = { E = true, N = true } },
+	-- Rail ends, named by the direction the rail continues in.
+	{ name = "end.e", node = { 3, 3 }, arms = { E = true } },
+	{ name = "end.w", node = { 12, 3 }, arms = { W = true } },
+	{ name = "end.s", node = { 3, 3 }, arms = { S = true } },
+	{ name = "end.n", node = { 3, 12 }, arms = { N = true } },
+	{ name = "fade.e", node = { 3, 3 }, arms = { E = true, W = true }, fade = "E" },
+	{ name = "fade.w", node = { 3, 3 }, arms = { E = true, W = true }, fade = "W" },
+	{ name = "fade.s", node = { 3, 3 }, arms = { N = true, S = true }, fade = "S" },
+	{ name = "fade.n", node = { 3, 3 }, arms = { N = true, S = true }, fade = "N" },
+	-- Overlays: tee.<base>.<stem>, cross.<base>.
+	{ name = "tee.h3.s", base = { "h", 3 }, node = { 3, 3 }, arms = { S = true } },
+	{ name = "tee.h3.n", base = { "h", 3 }, node = { 3, 3 }, arms = { N = true } },
+	{ name = "cross.h3", base = { "h", 3 }, node = { 3, 3 }, arms = { N = true, S = true } },
+	{ name = "tee.h12.n", base = { "h", 12 }, node = { 3, 12 }, arms = { N = true } },
+	{ name = "tee.v3.e", base = { "v", 3 }, node = { 3, 3 }, arms = { E = true } },
+	{ name = "tee.v3.w", base = { "v", 3 }, node = { 3, 3 }, arms = { W = true } },
+	{ name = "cross.v3", base = { "v", 3 }, node = { 3, 3 }, arms = { E = true, W = true } },
+	{ name = "tee.v12.w", base = { "v", 12 }, node = { 12, 3 }, arms = { W = true } },
+	-- Straight lines: box edges (texel 3 for top and left, 12 for bottom and
+	-- right) and rails. Uniform along their length, so they stretch.
+	{ name = "strip.h3", strip = true, polyline = { { -PAD - 2, 3.5 }, { CELL + PAD + 2, 3.5 } } },
+	{ name = "strip.h12", strip = true, polyline = { { -PAD - 2, 12.5 }, { CELL + PAD + 2, 12.5 } } },
+	{ name = "strip.v3", strip = true, polyline = { { 3.5, -PAD - 2 }, { 3.5, CELL + PAD + 2 } } },
+	{ name = "strip.v12", strip = true, polyline = { { 12.5, -PAD - 2 }, { 12.5, CELL + PAD + 2 } } },
 }
+
 
 local function Clamp(value) return math.max(0, math.min(1, value)) end
 
@@ -157,18 +159,27 @@ local function LineTexel(segments, x, y)
 end
 
 -- Line art of a piece, CELL x CELL texels of { alpha, premultiplied grey }.
-local function DrawLine(piece)
+local function Polyline(points)
 	local segments = {}
-	for direction, tone in pairs(piece.arms) do
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
+		segments[#segments + 1] = { a[1], a[2], b[1], b[2], GREY }
+	end
+	return segments
+end
+
+local function DrawLine(piece)
+	local segments = piece.polyline and Polyline(piece.polyline) or {}
+	for direction in pairs(piece.arms or {}) do
 		local arm = Arm(piece.node, direction)
-		arm[5] = TONES[tone]
+		arm[5] = GREY
 		segments[#segments + 1] = arm
 	end
 	table.sort(segments, function(a, b) return a[3] + a[4] * 1000 < b[3] + b[4] * 1000 end)
 	local base
 	if piece.base then
 		base = BaseSegment(piece.base)
-		base[5] = TONES.inner
+		base[5] = GREY
 		table.insert(segments, 1, base)
 	end
 	local texels = {}
@@ -224,10 +235,7 @@ end
 local function DrawShadow(shape, tier)
 	local segments, clip = {}, shape.clip or {}
 	if shape.polyline then
-		for index = 1, #shape.polyline - 1 do
-			local a, b = shape.polyline[index], shape.polyline[index + 1]
-			segments[#segments + 1] = { a[1], a[2], b[1], b[2] }
-		end
+		segments = Polyline(shape.polyline)
 	else
 		clip = {}
 		for direction in pairs(shape.arms) do
@@ -317,13 +325,8 @@ WriteTga(OUT .. "/Rails.tga", railWidth, railHeight, function(x, y)
 	return Byte(texel[2] / texel[1]), alpha
 end)
 
--- Shadows.tga: every line piece and shadow shape, once per tier.
-local shapes = {}
-for _, piece in ipairs(PIECES) do shapes[#shapes + 1] = piece end
-for _, shape in ipairs(SHADOW_SHAPES) do shapes[#shapes + 1] = shape end
-for _, shape in ipairs(shapes) do
-	if shape.name:match("^strip%.") then shape.strip = true end
-end
+-- Shadows.tga: every piece, once per tier.
+local shapes = PIECES
 local shadowAt, shadows = {}, {}
 local index = 0
 for _, tier in ipairs(TIERS) do

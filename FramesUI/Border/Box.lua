@@ -4,8 +4,8 @@ if not FUI.__building then return end
 --[[
 A box border on a frame: four corners, four edges, a fill and a shadow,
 laid out like BackdropTemplate's nine-slice (corners size x size at the
-frame's corners, edges between them). With chamfered corners and the
-default size it is the tooltip backdrop.
+frame's corners, edges between them). With chamfered corners it draws the
+tooltip border's line and halo, on whole pixels.
 
 	local box = UI:Box(frame, {
 		corners = "chamfer",          -- or "sharp", or { tl =, tr =, bl =, br = }
@@ -45,7 +45,6 @@ function Box:New(context, host, opts)
 	}, self)
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
-	host:HookScript("OnSizeChanged", function() box:Refresh() end)
 	context:Register(box)
 	box:Apply()
 	return box
@@ -80,17 +79,25 @@ local function Owned(box, list, key, layer)
 	return texture
 end
 
-function Box:GetSize()
-	return self.opts.size or self.context:BorderSize()
+-- The drawn size and one texel, in the host's units (see Pieces.Metrics).
+-- opts.size is a nominal size like the theme's border.size.
+function Box:GetMetrics()
+	return Pieces.Metrics(self.host, self.opts.size or self.context.theme.border.size)
 end
 
-function Box:ApplyCorner(corner, size)
+-- How far the fill sits inside the frame's edges.
+function Box:GetInset()
+	local _, texel = self:GetMetrics()
+	return (self.opts.inset or self.context.theme.border.inset) * texel
+end
+
+function Box:ApplyCorner(corner, size, texel)
 	local style = CornerStyle(self.opts, corner)
 	local spec = CORNERS[corner]
 	local texture = Owned(self, self.corners, corner, "line")
 	local shadowName
 	if style == "chamfer" then
-		Pieces.SetChamfer(texture, corner)
+		Pieces.SetRail(texture, "chamfer." .. corner)
 		shadowName = "chamfer." .. corner
 	elseif style == "sharp" then
 		Pieces.SetRail(texture, "corner." .. corner)
@@ -106,7 +113,7 @@ function Box:ApplyCorner(corner, size)
 	texture:SetPoint(spec.point, self.host, spec.point)
 	texture:SetSize(size, size)
 	texture:SetShown(style ~= false)
-	self:ApplyShadow("corner." .. corner, texture, shadowName, size)
+	self:ApplyShadow("corner." .. corner, texture, shadowName, texel)
 end
 
 local EDGE_POINTS = {
@@ -116,21 +123,21 @@ local EDGE_POINTS = {
 	right = function(size) return "TOPRIGHT", -size, -size, "BOTTOMRIGHT", 0, size end,
 }
 
-function Box:ApplyEdge(edge, size)
+function Box:ApplyEdge(edge, size, texel)
 	local open = self.opts.open and self.opts.open[edge]
 	local texture = Owned(self, self.edges, edge, "line")
 	local fromPoint, fromX, fromY, toPoint, toX, toY = EDGE_POINTS[edge](size)
 	texture:ClearAllPoints()
 	texture:SetPoint("TOPLEFT", self.host, fromPoint, fromX, fromY)
 	texture:SetPoint("BOTTOMRIGHT", self.host, toPoint, toX, toY)
-	Pieces.SetStrip(texture, edge, size)
+	Pieces.SetStrip(texture, edge)
 	texture:SetShown(not open)
-	self:ApplyShadow("edge." .. edge, texture, not open and Pieces.STRIP_SHADOWS[edge],
-		size, Pieces.IsHorizontal(edge) and "h" or "v")
+	self:ApplyShadow("edge." .. edge, texture, not open and Pieces.StripShadow(edge),
+		texel, Pieces.IsHorizontal(edge) and "h" or "v")
 end
 
 -- The shadow of one piece; name false hides it.
-function Box:ApplyShadow(key, target, name, size, across)
+function Box:ApplyShadow(key, target, name, texel, across)
 	local tier = self.opts.shadow
 	local shadow = self.shadows[key]
 	self.shadowShown[key] = tier and name and true or false
@@ -140,14 +147,14 @@ function Box:ApplyShadow(key, target, name, size, across)
 	end
 	shadow = shadow or Owned(self, self.shadows, key, "shadow")
 	Pieces.SetShadow(shadow, tier, name)
-	Pieces.PlaceShadow(shadow, target, size, across)
+	Pieces.PlaceShadow(shadow, target, texel, across)
 	shadow:SetVertexColor(0, 0, 0, 1)
 	shadow:SetShown(self.shown ~= false)
 end
 
 function Box:ApplyFill(size)
 	local fill = Texture(self, "fill", "fill")
-	local inset = self.opts.inset or self.context.theme.border.inset
+	local inset = self:GetInset()
 	local open = self.opts.open or {}
 	-- Under an open edge the fill runs to the line of the rail it joins.
 	local function Inset(edge) return open[edge] and size - inset or inset end
@@ -160,18 +167,13 @@ end
 
 function Box:Apply()
 	if self.released then return end
-	local size = self:GetSize()
-	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size) end
-	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size) end
+	local size, texel = self:GetMetrics()
+	self.size = size
+	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
+	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
 	self:ApplyFill(size)
 	self:ApplyColors()
 	if self.shown == false then self:SetShown(false) end
-end
-
--- Re-tiles the edges after a size change.
-function Box:Refresh()
-	if self.released then return end
-	for _, texture in pairs(self.edges) do Pieces.Tile(texture) end
 end
 
 function Box:ApplyColors()

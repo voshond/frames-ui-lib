@@ -12,10 +12,11 @@ FUI.Theme = Theme
 
 Theme.defaults = {
 	border = {
-		-- Blizzard's edgeSize: 12 matches the addons' tooltip borders, 14
-		-- draws the art one texel to one pixel.
-		size = 12,
-		-- Fill inset under the border, as the tooltip backdrop's insets.
+		-- Nominal size in UI units. A border cell is 14 texels, and each
+		-- texel is drawn as the nearest whole number of physical pixels
+		-- (one on a 1080p screen at UI scale 1, two at 1440p).
+		size = 14,
+		-- Fill inset under the border, in texels (the tooltip backdrop's 3).
 		inset = 3,
 	},
 	colors = {
@@ -39,6 +40,8 @@ Theme.defaults = {
 		accentMuted = { 0.31, 0.64, 1, 0.3 },
 		onAccent = { 0.03, 0.05, 0.08, 1 },
 		danger = { 1, 0.35, 0.3, 1 },
+		-- The mouseover wash over a fill (unit-frames' default is 0.12).
+		hover = { 1, 1, 1, 0.08 },
 		transparent = { 0, 0, 0, 0 },
 	},
 	fonts = {
@@ -59,13 +62,13 @@ Theme.defaults = {
 		small = { font = "small", color = "textMuted" },
 	},
 	spacing = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16, xxl = 24 },
-	-- Control heights; the border needs twice its size.
+	-- Control heights; a control is at least two border sizes tall.
 	controls = { sm = 24, md = 28, lg = 32 },
 	-- Button colours: variant, then state, then fill/border/text tokens.
 	buttons = {
 		default = {
 			normal = { fill = "surface", border = "border", text = "text" },
-			hover = { fill = "surfaceHover", border = "borderHover", text = "heading" },
+			hover = { fill = "surface", border = "borderHover", text = "heading" },
 			pressed = { fill = "surfacePressed", border = "borderHover", text = "text" },
 			selected = { fill = "selected", border = "accent", text = "heading" },
 			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
@@ -79,7 +82,7 @@ Theme.defaults = {
 		},
 		ghost = {
 			normal = { fill = "transparent", border = "transparent", text = "textMuted" },
-			hover = { fill = "surfaceHover", border = "transparent", text = "heading" },
+			hover = { fill = "transparent", border = "transparent", text = "heading" },
 			pressed = { fill = "surfacePressed", border = "transparent", text = "text" },
 			selected = { fill = "selected", border = "transparent", text = "heading" },
 			disabled = { fill = "transparent", border = "transparent", text = "textDisabled" },
@@ -92,6 +95,8 @@ Theme.defaults = {
 		checked = { fill = "accentMuted", border = "accent", check = "accent" },
 		disabled = { fill = "surface", border = "borderDisabled", check = "textDisabled" },
 	},
+	-- The halo outside selected and focused controls: reach and opacity.
+	glow = { size = 10, opacity = 0.8 },
 	motion = { duration = 0.12 },
 }
 

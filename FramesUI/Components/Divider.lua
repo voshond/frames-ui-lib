@@ -30,7 +30,7 @@ function Divider:OnCreate(parent, opts)
 end
 
 function Divider:OnApply(theme)
-	local size = self.opts.size or theme.border.size
+	local size = self.rail:GetMetrics()
 	if self.opts.orientation == "vertical" then
 		self.frame:SetWidth(size)
 	else

@@ -22,56 +22,63 @@ local function Setup()
 	return FUI, UI, frame
 end
 
+-- One texel on the mock's 1080 pixel tall screen: one physical pixel.
+local TEXEL = 768 / 1080
+
 describe("Border boxes #border", function()
-	it("draws chamfered corners from Blizzard's file with Backdrop's texture coordinates", function()
-		local _, UI, frame = Setup()
-		local box = UI:Box(frame, {})
-		local expected = {
-			tl = { 0.5078125, 0.6171875, 0.0625, 0.9375 }, tr = { 0.6328125, 0.7421875, 0.0625, 0.9375 },
-			bl = { 0.7578125, 0.8671875, 0.0625, 0.9375 }, br = { 0.8828125, 0.9921875, 0.0625, 0.9375 },
-		}
-		for corner, coords in pairs(expected) do
-			local texture = box.corners[corner]
-			assert.equals(BLIZZARD, State(texture).texture, corner)
-			Coords(texture, coords, corner)
-			assert.equals(12, State(texture).width, corner)
-		end
-	end)
-
-	it("tiles edges with Backdrop's coordinates and repeat count", function()
-		local FUI = Setup()
-		local Pieces = FUI.Pieces
-		-- BackdropTemplateMixin:SetupTextureCoordinates for a 200 wide frame, edgeSize 12, scale 1.
-		local repeats = (200 / 12) * 1 - 2 - 0.0625
-		Near(repeats, Pieces.Repeat(200 - 24, 12, 1), "repeat")
-		local top = { Pieces.StripCoords("top", repeats) }
-		local expected = { 0.2578125, repeats, 0.3671875, repeats, 0.2578125, 0.0625, 0.3671875, 0.0625 }
-		for index, value in ipairs(expected) do Near(value, top[index], "top " .. index) end
-		local left = { Pieces.StripCoords("left", 3) }
-		expected = { 0.0078125, 0.0625, 0.0078125, 3, 0.1171875, 0.0625, 0.1171875, 3 }
-		for index, value in ipairs(expected) do Near(value, left[index], "left " .. index) end
-	end)
-
-	it("draws sharp and join corners from the atlas and leaves open edges out", function()
+	it("draws every piece from the generated atlas, none from Blizzard's file", function()
 		local FUI, UI, frame = Setup()
-		local box = UI:Box(frame, {
-			corners = { tl = "sharp", tr = "chamfer", bl = "join", br = "join" }, open = { bottom = true },
-		})
+		local box = UI:Box(frame, { corners = { tl = "chamfer", tr = "sharp", bl = "join", br = false } })
 		local rails = FUI:Media("Rails")
-		assert.equals(rails, State(box.corners.tl).texture)
-		assert.equals(BLIZZARD, State(box.corners.tr).texture)
-		assert.equals(rails, State(box.corners.bl).texture)
-		assert.is_false(State(box.edges.bottom).shown)
-		assert.is_true(State(box.edges.top).shown)
+		for _, list in ipairs({ box.corners, box.edges }) do
+			for key, texture in pairs(list) do
+				if key ~= "br" then
+					assert.equals(rails, State(texture).texture, key)
+					assert.is_false(State(texture).texture == BLIZZARD, key)
+				end
+			end
+		end
+		assert.is_false(State(box.corners.br).shown)
 		assert.has_error(function() UI:Box(frame, { corners = { tl = "join" } }) end)
+	end)
+
+	it("draws whole pixels per texel: one at 1080p, two at 1440p, more for larger sizes", function()
+		local FUI = Setup()
+		local size, texel = FUI.Pieces.Metrics(UIParent, 14)
+		Near(TEXEL, texel, "1080p texel")
+		Near(14 * TEXEL, size, "1080p size")
+		GetPhysicalScreenSize = function() return 2560, 1440 end
+		_, texel = FUI.Pieces.Metrics(UIParent, 14)
+		Near(2 * 768 / 1440, texel, "1440p texel")
+		GetPhysicalScreenSize = function() return 1920, 1080 end
+		_, texel = FUI.Pieces.Metrics(UIParent, 28)
+		Near(3 * TEXEL, texel, "size 28 at 1080p")
+		_, texel = FUI.Pieces.Metrics(UIParent, 1)
+		Near(TEXEL, texel, "never under one pixel")
+	end)
+
+	it("stretches straight edges from their uniform cell", function()
+		local FUI, UI, frame = Setup()
+		local box = UI:Box(frame, {})
+		local rails = FUI.Atlas.rails
+		local cell = rails.pieces["strip.h3"]
+		local coords = State(box.edges.top).texCoords
+		Near((cell[1] * 16 + 1) / rails.width, coords[1], "left")
+		Near((cell[1] * 16 + 15) / rails.width, coords[2], "right")
+		Near((cell[2] * 16 + 1) / rails.height, coords[3], "top")
+		Near((cell[2] * 16 + 15) / rails.height, coords[4], "bottom")
 	end)
 
 	it("puts the fill under the border at the inset, and to the rail under an open edge", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { open = { bottom = true } })
 		local points = State(box.fill).points
-		assert.same({ "TOPLEFT", frame, "TOPLEFT", 3, -3 }, points[1])
-		assert.same({ "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 9 }, points[2])
+		local inset, size = 3 * TEXEL, 14 * TEXEL
+		assert.equals("TOPLEFT", points[1][1])
+		Near(inset, points[1][4], "left")
+		Near(-inset, points[1][5], "top")
+		Near(-inset, points[2][4], "right")
+		Near(size - inset, points[2][5], "bottom")
 		assert.equals("BACKGROUND", State(box.fill).layer)
 		assert.equals("BORDER", State(box.corners.tl).layer)
 	end)
@@ -158,7 +165,8 @@ describe("Border rails #border", function()
 			axis = "h", ends = { "tee", "none" }, to = { other, "BOTTOMLEFT", 0, 12 },
 		})
 		assert.is_nil(last)
-		assert.same({ "BOTTOMRIGHT", other, "BOTTOMLEFT", 0, 0 }, State(strip).points[2])
+		assert.same({ "BOTTOMRIGHT", other, "BOTTOMLEFT", 0 }, { unpack(State(strip).points[2], 1, 4) })
+		Near(12 - 14 * TEXEL, State(strip).points[2][5], "strip bottom")
 		assert.is_not_nil(first)
 		assert.is_not_nil(rail)
 	end)

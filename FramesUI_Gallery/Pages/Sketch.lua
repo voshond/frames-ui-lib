@@ -38,7 +38,7 @@ local function Junctions(UI, page)
 end
 
 local function Window(UI, page)
-	local size = UI:BorderSize()
+	local size = UI:BorderSize(page)
 	local window = CreateFrame("Frame", nil, page)
 	window:SetSize(470, 300)
 	window:SetPoint("TOPRIGHT", 0, -20)

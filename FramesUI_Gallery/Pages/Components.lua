@@ -111,8 +111,12 @@ end
 local function Icons(UI, page, x, y)
 	Section(UI, page, "Icons", x, y)
 	for index, spec in ipairs(ICONS) do
-		local icon = UI:Icon(page, { texture = spec[1], borderColor = spec[2], count = index == 2 and 20 or nil })
+		local icon = UI:Icon(page, {
+			texture = spec[1], borderColor = spec[2], count = index == 2 and 20 or nil, highlight = true,
+		})
 		icon:SetPoint("TOPLEFT", x + (index - 1) * 44, -(y + 24))
+		if index == 3 then icon:SetState("hover", true) end
+		if index == 5 then icon:SetGlow(true, spec[2]) end
 	end
 	local chamfered = UI:Icon(page, { texture = ICONS[4][1], corners = "chamfer", size = 44 })
 	chamfered:SetPoint("TOPLEFT", x + #ICONS * 44 + 16, -(y + 20))

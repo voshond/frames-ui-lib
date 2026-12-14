@@ -3,7 +3,8 @@ local _, ns = ...
 --[[
 FramesUI boxes beside the tooltip backdrop the addons use today
 (BackdropTemplate, UI-Tooltip-Border, insets 3) at edge sizes 12, 14 and
-16. The first two columns must look the same.
+16. The FramesUI box draws the same line and halo with one grey, on whole
+pixels.
 ]]
 local SIZES = { 12, 14, 16 }
 local BOX_WIDTH, BOX_HEIGHT, COLUMN, ROW = 150, 76, 186, 118
@@ -37,7 +38,7 @@ local function Build(UI, page)
 	local intro = UI:Paragraph(page, {
 		width = 820,
 		text = "Column 1 is BackdropTemplate with UI-Tooltip-Border, as the addons draw it today. Column 2 is a "
-			.. "FramesUI box with the same size and colours: same file, texture coordinates and edge tiling. "
+			.. "FramesUI box of the same size: the same line and halo, in one grey and on whole pixels. "
 			.. "Columns 3 and 4 add what the backdrop cannot draw.",
 	})
 	intro:SetPoint("TOPLEFT", heading:GetFrame(), "BOTTOMLEFT", 0, -6)

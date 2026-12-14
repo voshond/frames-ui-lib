@@ -60,21 +60,14 @@ function Rail:New(context, host, opts)
 	assert(opts.axis == "h" or opts.axis == "v", "FramesUI: a rail needs axis \"h\" or \"v\"")
 	assert(opts.from and opts.to, "FramesUI: a rail needs from and to anchors")
 	rail.borderToken = opts.border or "border"
-	local function Refresh() rail:Refresh() end
-	host:HookScript("OnSizeChanged", Refresh)
-	for _, anchor in ipairs({ opts.from, opts.to }) do
-		local region = anchor[1]
-		if region ~= host and region.HasScript and region:HasScript("OnSizeChanged") then
-			region:HookScript("OnSizeChanged", Refresh)
-		end
-	end
 	context:Register(rail)
 	rail:Apply()
 	return rail
 end
 
-function Rail:GetSize()
-	return self.opts.size or self.context:BorderSize()
+-- The drawn size and one texel (see Pieces.Metrics).
+function Rail:GetMetrics()
+	return Pieces.Metrics(self.host, self.opts.size or self.context.theme.border.size)
 end
 
 function Rail:Texture(key, layer)
@@ -98,12 +91,12 @@ local function Bases(opts)
 end
 
 -- Places the end piece of one side; returns its texture or nil.
-function Rail:ApplyEnd(side, style, base, size)
+function Rail:ApplyEnd(side, style, base, size, texel)
 	local name = EndPiece(self.opts.axis, side, style, base)
 	local key = side .. "Piece"
 	if not name then
 		if self.textures[key] then self.textures[key]:Hide() end
-		self:ApplyShadow(side .. "Shadow", nil, nil, size)
+		self:ApplyShadow(side .. "Shadow")
 		return nil
 	end
 	local texture = self:Texture(key, style == "tee" and "overlay" or "line")
@@ -116,11 +109,11 @@ function Rail:ApplyEnd(side, style, base, size)
 	texture:SetPoint(point, anchor[1], anchor[2], anchor[3] or 0, anchor[4] or 0)
 	texture:SetSize(size, size)
 	texture:Show()
-	self:ApplyShadow(side .. "Shadow", texture, name, size)
+	self:ApplyShadow(side .. "Shadow", texture, name, texel)
 	return texture
 end
 
-function Rail:ApplyShadow(key, target, name, size, across)
+function Rail:ApplyShadow(key, target, name, texel, across)
 	local tier = self.opts.shadow
 	local shadow = self.textures[key]
 	if not tier or not name then
@@ -129,19 +122,20 @@ function Rail:ApplyShadow(key, target, name, size, across)
 	end
 	shadow = shadow or self:Texture(key, "railShadow")
 	Pieces.SetShadow(shadow, tier, name)
-	Pieces.PlaceShadow(shadow, target, size, across)
+	Pieces.PlaceShadow(shadow, target, texel, across)
 	shadow:SetVertexColor(0, 0, 0, 1)
 	shadow:Show()
 end
 
 function Rail:Apply()
 	if self.released then return end
-	local opts, size = self.opts, self:GetSize()
+	local opts = self.opts
+	local size, texel = self:GetMetrics()
 	local horizontal = opts.axis == "h"
 	local fromStyle, toStyle = Ends(opts)
 	local fromBase, toBase = Bases(opts)
-	local first = self:ApplyEnd("from", fromStyle, fromBase, size)
-	local last = self:ApplyEnd("to", toStyle, toBase, size)
+	local first = self:ApplyEnd("from", fromStyle, fromBase, size, texel)
+	local last = self:ApplyEnd("to", toStyle, toBase, size, texel)
 
 	local strip = self:Texture("strip", "line")
 	strip:ClearAllPoints()
@@ -159,18 +153,13 @@ function Rail:Apply()
 		if horizontal then y = y - size else x = x + size end
 		strip:SetPoint("BOTTOMRIGHT", to[1], to[2], x, y)
 	end
-	Pieces.SetStrip(strip, opts.axis, size)
+	Pieces.SetStrip(strip, opts.axis)
 	strip:Show()
-	self:ApplyShadow("stripShadow", strip, Pieces.STRIP_SHADOWS[opts.axis], size, opts.axis)
+	self:ApplyShadow("stripShadow", strip, Pieces.StripShadow(opts.axis), texel, opts.axis)
 	self:ApplyColors()
 	if self.hidden then
 		for _, texture in pairs(self.textures) do texture:Hide() end
 	end
-end
-
-function Rail:Refresh()
-	if self.released or not self.textures.strip then return end
-	Pieces.Tile(self.textures.strip)
 end
 
 local LINES = { "fromPiece", "toPiece", "strip" }
@@ -209,8 +198,7 @@ end
 --[[
 One loose piece at an anchor (its top-left corner), for junctions no rail
 end makes: a cross where two rails meet, a corner of a custom outline.
-Names are the atlas pieces and Blizzard's corners "chamfer.tl" to
-"chamfer.br".
+Names are the atlas pieces ("cross.h3", "chamfer.tl", "corner.br", ...).
 
 	UI:Piece(frame, { name = "cross.h3", at = { frame, "TOPLEFT", 80, -40 }, shadow = "inner" })
 ]]
@@ -230,21 +218,16 @@ end
 function Piece:Apply()
 	if self.released then return end
 	local opts = self.opts
-	local size = opts.size or self.context:BorderSize()
+	local size, texel = Pieces.Metrics(self.host, opts.size or self.context.theme.border.size)
 	local at = opts.at
-	local chamfer = opts.name:match("^chamfer%.(%a%a)$")
-	if chamfer then
-		Pieces.SetChamfer(self.texture, chamfer)
-	else
-		Pieces.SetRail(self.texture, opts.name)
-	end
+	Pieces.SetRail(self.texture, opts.name)
 	self.texture:ClearAllPoints()
 	self.texture:SetPoint("TOPLEFT", at[1], at[2], at[3] or 0, at[4] or 0)
 	self.texture:SetSize(size, size)
 	self.texture:SetVertexColor(self.context:ColorRGBA(opts.border or "border"))
 	if self.shadow then
 		Pieces.SetShadow(self.shadow, opts.shadow, opts.name)
-		Pieces.PlaceShadow(self.shadow, self.texture, size)
+		Pieces.PlaceShadow(self.shadow, self.texture, texel)
 		self.shadow:SetVertexColor(0, 0, 0, 1)
 	end
 end

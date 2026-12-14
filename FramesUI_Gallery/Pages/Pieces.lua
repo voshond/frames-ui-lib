@@ -47,12 +47,12 @@ local function BaseLine(UI, holder, base, offset, size)
 		line:SetPoint("TOPLEFT", holder, "TOPLEFT", offset, 0)
 		line:SetPoint("BOTTOMRIGHT", holder, "TOPLEFT", offset + size, -span)
 	end
-	Pieces.SetStrip(line, BASES[base], size)
+	Pieces.SetStrip(line, BASES[base])
 	line:SetVertexColor(UI:ColorRGBA("border"))
 end
 
 local function PieceAt(UI, holder, name, shadow)
-	local size = UI:BorderSize()
+	local size = UI:BorderSize(holder)
 	local offset = (TILE / ZOOM - size) / 2
 	local base = name:match("^tee%.(%a%d+)%.") or name:match("^cross%.(%a%d+)$")
 	if base then BaseLine(UI, holder, base, offset, size) end

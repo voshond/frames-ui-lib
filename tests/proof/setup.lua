@@ -53,8 +53,8 @@ function Setup.Texture(path)
 	return blizzardArt(path)
 end
 
--- The client tiles border strips and backdrop edges on OnSizeChanged; the
--- mock never resolves sizes, so tile them from the laid-out rects.
+-- The client tiles backdrop edges on OnSizeChanged; the mock never resolves
+-- sizes, so the Compare page's backdrops are tiled from the laid-out rects.
 local function BackdropGeometry(frame, width, height)
 	return setmetatable({
 		GetWidth = function() return width end,
@@ -65,15 +65,6 @@ local function BackdropGeometry(frame, width, height)
 end
 
 function Setup.Settle(layout)
-	local Pieces = LibStub("FramesUI-1.0").Pieces
-	for texture in pairs(Pieces.strips) do
-		local rect = layout:Rect(texture)
-		if rect then
-			local scale = layout:Scale(texture)
-			local horizontal = Pieces.IsHorizontal(Pieces.strips[texture].kind)
-			Pieces.Tile(texture, (horizontal and rect.width or rect.height) / scale, 1)
-		end
-	end
 	for _, frame in ipairs(Mock.objects) do
 		local state = frame.__state
 		local rect = state.backdrop and state.backdropSizeScript and layout:Rect(frame)

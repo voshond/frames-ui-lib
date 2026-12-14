@@ -34,12 +34,29 @@ local function BuildTheme(spec)
 	return Theme.Build(spec.preset or "grey", overrides)
 end
 
+-- Every context, across library upgrades, for screen changes.
+FUI.contexts = FUI.contexts or {}
+
 function FUI:New(name, theme)
 	assert(type(name) == "string", "FramesUI: New(name, theme) needs the addon's name")
 	local context = setmetatable({ name = name, members = {}, order = {} }, Context)
 	context.theme = BuildTheme(theme)
+	table.insert(FUI.contexts, context)
 	return context
 end
+
+-- Borders are drawn on whole pixels, so a new UI scale or resolution
+-- redraws them.
+local screen = FUI.screenEvents or CreateFrame("Frame")
+FUI.screenEvents = screen
+screen:RegisterEvent("UI_SCALE_CHANGED")
+screen:RegisterEvent("DISPLAY_SIZE_CHANGED")
+screen:SetScript("OnEvent", function()
+	for _, context in ipairs(FUI.contexts) do
+		setmetatable(context, Context)
+		context:RefreshAll()
+	end
+end)
 
 -- Replaces the theme and restyles every widget and border of this context.
 function Context:SetTheme(theme)
@@ -94,6 +111,8 @@ function Context:Spacing(key)
 	return self.theme.spacing[key] or 0
 end
 
-function Context:BorderSize()
-	return self.theme.border.size
+-- The drawn border size and one texel on a region (UIParent by default):
+-- the theme's size rounded to whole physical pixels per texel.
+function Context:BorderSize(region)
+	return FUI.Pieces.Metrics(region or UIParent, self.theme.border.size)
 end
