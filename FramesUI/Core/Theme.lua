@@ -73,7 +73,7 @@ Theme.defaults = {
 	},
 	spacing = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16, xxl = 24 },
 	-- Control heights; a control is at least two border sizes tall.
-	controls = { sm = 24, md = 28, lg = 32, check = 20 },
+	controls = { xs = 18, sm = 24, md = 28, lg = 32, check = 20 },
 	-- Button colours: variant, then state, then fill/border/text tokens, and
 	-- glow: the colour of the glow around it in that state.
 	buttons = {
@@ -89,6 +89,13 @@ Theme.defaults = {
 			hover = { fill = "accentHover", border = "borderStrong", text = "onAccent" },
 			pressed = { fill = "accentPressed", border = "accentBorder", text = "onAccent" },
 			selected = { fill = "accentHover", border = "borderStrong", text = "onAccent", glow = "accent" },
+			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
+		},
+		-- The small close button on a card's corner, as on Blizzard's toasts.
+		close = {
+			normal = { fill = "surface", border = "border", text = "accentHover" },
+			hover = { fill = "surface", border = "borderHover", text = "heading" },
+			pressed = { fill = "surfacePressed", border = "borderHover", text = "accent" },
 			disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
 		},
 		ghost = {

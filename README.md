@@ -100,6 +100,7 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Divider | `UI:Divider(parent, { ends = "fade", orientation })` |
 | Panel | `UI:Panel(parent, { width, height, title })`, then `:GetContent()`, `:GetHeader()` |
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
+| CloseButton | `UI:CloseButton(parent, { target })`, or `closable = true` on a Panel |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })` |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |

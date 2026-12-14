@@ -9,6 +9,7 @@ A push button in the tooltip border.
 		variant = "primary",     -- "default", "primary" or "ghost"
 		size = "md",             -- "sm", "md", "lg": the theme's control heights
 		icon = 134400,           -- optional, a texture path or file ID, left of the text
+		glyph = "chevron",       -- or a glyph of Art/Icons.tga, in the text's colour
 		width = 120,             -- optional; otherwise it fits the text
 		onClick = function(button, mouseButton) end,
 		tooltip = "Posts the selected auctions", tooltipText = "...",
@@ -36,7 +37,10 @@ function Button:OnCreate(parent, opts)
 		shine = opts.shine ~= false, halo = opts.halo or "outer",
 	})
 	self.wash = FUI.Highlight.Wash(self.box)
-	if opts.icon then
+	if opts.glyph then
+		self.icon = frame:CreateTexture(nil, "ARTWORK")
+		FUI.Pieces.SetIcon(self.icon, opts.glyph)
+	elseif opts.icon then
 		self.icon = frame:CreateTexture(nil, "ARTWORK")
 		self.icon:SetTexture(opts.icon)
 		self.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -110,7 +114,11 @@ function Button:ApplyState()
 	Motion.Color(self.context, self.text, "text", self.context:Color(style.text), function(r, g, b, a)
 		self.text:SetTextColor(r, g, b, a)
 	end)
-	if self.icon then
+	if self.opts.glyph then
+		Motion.Color(self.context, self.icon, "glyph", self.context:Color(style.text), function(r, g, b, a)
+			self.icon:SetVertexColor(r, g, b, a)
+		end)
+	elseif self.icon then
 		self.icon:SetDesaturated(self.state.disabled == true)
 		self.icon:SetAlpha(self.state.disabled and 0.5 or 1)
 	end
@@ -150,7 +158,7 @@ local IconButton = Button:Extend("IconButton")
 function IconButton:OnCreate(parent, opts)
 	opts.text = nil
 	Button.OnCreate(self, parent, opts)
-	if opts.crop == false and self.icon then self.icon:SetTexCoord(0, 1, 0, 1) end
+	if opts.crop == false and self.icon and not opts.glyph then self.icon:SetTexCoord(0, 1, 0, 1) end
 end
 
 function IconButton:OnApply(theme)
@@ -159,8 +167,33 @@ function IconButton:OnApply(theme)
 	self.frame:SetSize(height, height)
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	if self.icon then
-		local size = self.opts.iconSize or (height - 2 * (self.box:GetInset() + 2))
+		-- A glyph fills about 60% of its cell, so it gets the whole inside.
+		local margin = self.opts.glyph and 0 or 2
+		local size = self.opts.iconSize or (height - 2 * (self.box:GetInset() + margin))
 		self.icon:SetSize(size, size)
 	end
 	self:LayoutContent(0)
+end
+
+--[[
+The small close button of a card or window: a chamfered box with a cross,
+as on Blizzard's toasts.
+
+	local close = UI:CloseButton(panel:GetFrame(), { target = panel:GetFrame() })
+	close:SetPoint("TOPRIGHT", -5, -5)
+
+It hides `target`, or calls onClick instead. Panels make one with
+closable = true.
+]]
+local CloseButton = IconButton:Extend("CloseButton")
+
+function CloseButton:OnCreate(parent, opts)
+	opts.glyph = opts.glyph or "close"
+	opts.variant = opts.variant or "close"
+	opts.size = opts.size or "xs"
+	if not opts.onClick then
+		local target = opts.target or parent
+		opts.onClick = function() target:Hide() end
+	end
+	IconButton.OnCreate(self, parent, opts)
 end

@@ -96,7 +96,23 @@ local function Window(UI, page)
 	cancel:SetPoint("RIGHT", confirm:GetFrame(), "LEFT", -10, 0)
 end
 
+-- A toast card with the close button on its corner.
+local function Toast(UI, page)
+	local toast = UI:Panel(page, { width = 300, height = 76, closable = true, padding = "md" })
+	toast:SetPoint("BOTTOMLEFT", 0, 20)
+	local card = toast:GetFrame()
+	local icon = UI:Icon(card, { texture = "Interface\\Icons\\INV_Misc_GroupLooking", size = 40 })
+	icon:SetPoint("LEFT", card, "LEFT", 14, 0)
+	local title = UI:Text(card, { text = "Wintersong Holdings", style = "h3", color = "accentHover" })
+	title:SetPoint("TOPLEFT", icon:GetFrame(), "TOPRIGHT", 12, 2)
+	local name = UI:Text(card, { text = "Marcop White", style = "body", color = "accentHover" })
+	name:SetPoint("TOPLEFT", title:GetFrame(), "BOTTOMLEFT", 0, -3)
+	local status = UI:Text(card, { text = "has come |cff40ff40online|r.", style = "muted" })
+	status:SetPoint("TOPLEFT", name:GetFrame(), "BOTTOMLEFT", 0, -3)
+end
+
 local function Build(UI, page)
+	Toast(UI, page)
 	local heading = UI:Heading(page, { text = "The sketch", level = 1 })
 	heading:SetPoint("TOPLEFT", 0, 0)
 	Junctions(UI, page)
