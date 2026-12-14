@@ -46,17 +46,27 @@ describe("Generated border art #art", function()
 
 	it("draws every opaque line texel in one grey, so pieces never step or stripe", function()
 		local width, height, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Rails.tga"))
-		local opaque = 0
+		-- Chamfers add Blizzard's darker inner step (165 * 170 / 247).
+		local chamfers = {}
+		for name, cell in pairs(LoadAtlas().rails.pieces) do
+			if name:match("^chamfer%.") then chamfers[cell[2] * 8 + cell[1]] = true end
+		end
+		local opaque, steps = 0, 0
 		for y = 0, height - 1 do
 			for x = 0, width - 1 do
 				local grey, alpha = pixel(x, y)
 				if alpha == 255 then
 					opaque = opaque + 1
-					assert.equals(165, grey, string.format("texel %d,%d", x, y))
+					if grey == 114 and chamfers[math.floor(y / 16) * 8 + math.floor(x / 16)] then
+						steps = steps + 1
+					else
+						assert.equals(165, grey, string.format("texel %d,%d", x, y))
+					end
 				end
 			end
 		end
 		assert.is_true(opaque > 300)
+		assert.equals(8, steps)
 	end)
 
 	it("keeps the unit-frames glow art", function()

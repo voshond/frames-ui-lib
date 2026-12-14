@@ -59,15 +59,22 @@ local function Mirror(points, flipX, flipY)
 	return mirrored
 end
 -- Blizzard's chamfer: the line steps diagonally across texels (3, 5), (4, 4)
--- and (5, 3).
+-- and (5, 3). The texels on its inner side, (4, 5) and (5, 4), are line too,
+-- in a darker grey (170 beside 247 in Blizzard's cell), so the diagonal reads
+-- as a solid step; its outer side is halo only.
 local CHAMFER = { { 3.5, CELL + 2 }, { 3.5, 5.5 }, { 5.5, 3.5 }, { CELL + 2, 3.5 } }
+local CHAMFER_INNER = { { 4.5, 5.5 }, { 5.5, 4.5 } }
+local CHAMFER_INNER_GREY = GREY * 170 / 247
 
 local PIECES = {
 	-- Box corners: chamfered like the tooltip border, or sharp.
-	{ name = "chamfer.tl", polyline = CHAMFER, clip = { E = true, S = true } },
-	{ name = "chamfer.tr", polyline = Mirror(CHAMFER, true, false), clip = { W = true, S = true } },
-	{ name = "chamfer.bl", polyline = Mirror(CHAMFER, false, true), clip = { E = true, N = true } },
-	{ name = "chamfer.br", polyline = Mirror(CHAMFER, true, true), clip = { W = true, N = true } },
+	{ name = "chamfer.tl", polyline = CHAMFER, inner = CHAMFER_INNER, clip = { E = true, S = true } },
+	{ name = "chamfer.tr", polyline = Mirror(CHAMFER, true, false), inner = Mirror(CHAMFER_INNER, true, false),
+		clip = { W = true, S = true } },
+	{ name = "chamfer.bl", polyline = Mirror(CHAMFER, false, true), inner = Mirror(CHAMFER_INNER, false, true),
+		clip = { E = true, N = true } },
+	{ name = "chamfer.br", polyline = Mirror(CHAMFER, true, true), inner = Mirror(CHAMFER_INNER, true, true),
+		clip = { W = true, N = true } },
 	{ name = "corner.tl", node = { 3, 3 }, arms = { E = true, S = true } },
 	{ name = "corner.tr", node = { 12, 3 }, arms = { W = true, S = true } },
 	{ name = "corner.bl", node = { 3, 12 }, arms = { N = true, E = true } },
@@ -144,7 +151,8 @@ local function Fade(direction, x, y)
 end
 
 -- One texel of line art: alpha and premultiplied grey from the nearest
--- segment. segments: { ax, ay, bx, by, tone }.
+-- segment. segments: { ax, ay, bx, by, tone }. A texel is line only when the
+-- segment crosses it; beside a diagonal it is halo, not a grey smear.
 local function LineTexel(segments, x, y)
 	local alpha, color = 0, 0
 	for _, s in ipairs(segments) do
@@ -152,24 +160,25 @@ local function LineTexel(segments, x, y)
 		local a = Halo(distance)
 		if a > alpha then
 			alpha = a
-			color = s[5] / 255 * math.max(0, 1 - distance)
+			color = distance < 0.5 and s[5] / 255 or 0
 		end
 	end
 	return alpha, color
 end
 
 -- Line art of a piece, CELL x CELL texels of { alpha, premultiplied grey }.
-local function Polyline(points)
-	local segments = {}
+local function Polyline(points, grey, into)
+	local segments = into or {}
 	for index = 1, #points - 1 do
 		local a, b = points[index], points[index + 1]
-		segments[#segments + 1] = { a[1], a[2], b[1], b[2], GREY }
+		segments[#segments + 1] = { a[1], a[2], b[1], b[2], grey or GREY }
 	end
 	return segments
 end
 
 local function DrawLine(piece)
 	local segments = piece.polyline and Polyline(piece.polyline) or {}
+	if piece.inner then Polyline(piece.inner, CHAMFER_INNER_GREY, segments) end
 	for direction in pairs(piece.arms or {}) do
 		local arm = Arm(piece.node, direction)
 		arm[5] = GREY
