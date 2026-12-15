@@ -11,7 +11,7 @@ describe("Gallery addon #gallery", function()
 		for _, key in ipairs(gallery.order) do
 			assert.has_no_error(function() SlashCmdList.FRAMESUIGALLERY(key) end, key)
 			assert.equals(key, gallery.current)
-			assert.is_true(gallery.tabs[key]:IsSelected())
+			assert.equals(key, gallery.tabs:GetValue())
 		end
 		SlashCmdList.FRAMESUIGALLERY("sketch")
 		assert.is_false(gallery.window:IsShown())

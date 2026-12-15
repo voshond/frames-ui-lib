@@ -28,4 +28,5 @@ Components/Handle.lua
 Components/List.lua
 Components/Modal.lua
 Components/SplitPanel.lua
+Components/Tabs.lua
 Core/Finish.lua

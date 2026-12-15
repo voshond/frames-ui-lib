@@ -78,12 +78,14 @@ end
 function Panel:OnApply(theme)
 	local padding = self.context:Spacing(self.opts.padding or "lg")
 	local frame = self.frame
-	local size = self.box:GetMetrics()
+	local size, texel = self.box:GetMetrics()
 	local top = 0
 	if self.header then
+		-- Between the lines: under the box's top line (a cell's fourth texel)
+		-- and over the header rail's, so what centres in it looks centred.
 		self.header:ClearAllPoints()
-		self.header:SetPoint("TOPLEFT", frame, "TOPLEFT", size, 0)
-		self.header:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -size, -self.headerHeight)
+		self.header:SetPoint("TOPLEFT", frame, "TOPLEFT", size, -4 * texel)
+		self.header:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -size, -(self.headerHeight + 3 * texel))
 		if self.title then
 			self.title:ClearAllPoints()
 			self.title:SetPoint("LEFT", self.header, "LEFT", padding - size, 0)

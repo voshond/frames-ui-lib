@@ -115,6 +115,7 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values` |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
+| Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, onChange })` on a Panel's header rail |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)` |
 | ScrollArea | `UI:ScrollArea(parent, { width, height })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)` |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
@@ -137,6 +138,13 @@ tier of the shadow art, added over the line, so it rises out of the line and
 follows chamfers and sharp corners. A selected button glows in the accent colour, and
 `widget:SetGlow(true, token)` or `box:SetGlow(true, token)` puts it on any
 bordered widget.
+
+Tabs sit on a Panel's header rail. The chosen tab has an open bottom: its
+walls turn into the header rail through chamfered join corners, so it opens
+into the panel. The other tabs are closed boxes just above the rail (theme
+`tab`). `left` or `right` places them from the panel's edge. A Panel's
+header runs between its top line and its header rail, so a title, tab
+labels and buttons in it are centred between the lines.
 
 Panels move and resize: `movable = true` drags the panel by its header (or
 by the whole panel without one), and `resizable = true` adds a ResizeGrip in
@@ -199,7 +207,7 @@ typing keeps the cursor in view.
 The check, chevron, close, search, grip, resize and bullet glyphs come from
 `Art/Icons.tga` (`FUI.Pieces.SetIcon(texture, name)`).
 
-Planned next: pills, tabs, sidebars, icon grids, sliders and tooltips.
+Planned next: pills, sidebars, icon grids, sliders and tooltips.
 
 ## Development
 

@@ -53,18 +53,16 @@ function Gallery:Build()
 	})
 	theme:SetPoint("RIGHT", close:GetFrame(), "LEFT", -10, 0)
 
-	self.tabs = {}
-	local previous
-	for index = #self.order, 1, -1 do
-		local key = self.order[index]
-		local tab = UI:Button(header, {
-			text = self.pages[key].title, variant = "ghost", size = "sm",
-			onClick = function() Gallery:Show(key) end,
-		})
-		tab:SetPoint("RIGHT", previous and previous:GetFrame() or theme:GetFrame(), "LEFT", previous and -4 or -16, 0)
-		self.tabs[key] = tab
-		previous = tab
-	end
+	-- The page tabs, left of the theme button: the close button sits as far
+	-- from the right wall as from the header's lines.
+	local tabs = {}
+	for index, key in ipairs(self.order) do tabs[index] = { value = key, label = self.pages[key].title } end
+	local margin = (panel.headerHeight - close:GetHeight()) / 2
+	self.tabs = UI:Tabs(panel, {
+		tabs = tabs, value = self.order[1],
+		right = margin + close:GetWidth() + 10 + theme:GetWidth() + 16,
+		onChange = function(_, key) Gallery:Show(key) end,
+	})
 end
 
 function Gallery:NextTheme(button)
@@ -86,8 +84,8 @@ function Gallery:Show(key)
 	end
 	for otherKey, other in pairs(self.pages) do
 		if other.frame then other.frame:SetShown(otherKey == key) end
-		if self.tabs[otherKey] then self.tabs[otherKey]:SetSelected(otherKey == key) end
 	end
+	self.tabs:SetValue(key)
 	self.current = key
 	self.window:Show()
 	return page.frame

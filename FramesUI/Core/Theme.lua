@@ -151,6 +151,14 @@ Theme.defaults = {
 		selected = { text = "heading" },
 		disabled = { text = "textDisabled" },
 	},
+	-- Tabs on a header rail: the ones not chosen (the chosen tab takes the
+	-- panel's fill and border, as it opens into the panel).
+	tab = {
+		normal = { fill = "background", border = "border", text = "textMuted" },
+		hover = { fill = "surface", border = "borderHover", text = "heading" },
+		selected = { fill = "panel", border = "border", text = "heading" },
+		disabled = { fill = "background", border = "borderDisabled", text = "textDisabled" },
+	},
 	-- A SplitPanel's rails and their grips: at rest, under the mouse, dragged.
 	split = { normal = "border", hover = "borderHover", dragging = "accent" },
 	-- A ScrollArea's bar: its thumb, and the thumb under the mouse or dragged.
