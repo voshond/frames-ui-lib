@@ -27,4 +27,5 @@ Components/SegmentButton.lua
 Components/Handle.lua
 Components/List.lua
 Components/Modal.lua
+Components/SplitPanel.lua
 Core/Finish.lua

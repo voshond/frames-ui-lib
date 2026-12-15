@@ -27,5 +27,6 @@
 	<Script file="Components\Handle.lua"/>
 	<Script file="Components\List.lua"/>
 	<Script file="Components\Modal.lua"/>
+	<Script file="Components\SplitPanel.lua"/>
 	<Script file="Core\Finish.lua"/>
 </Ui>

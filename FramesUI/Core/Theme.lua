@@ -151,6 +151,8 @@ Theme.defaults = {
 		selected = { text = "heading" },
 		disabled = { text = "textDisabled" },
 	},
+	-- A SplitPanel's rails and their grips: at rest, under the mouse, dragged.
+	split = { normal = "border", hover = "borderHover", dragging = "accent" },
 	-- A ScrollArea's bar: its thumb, and the thumb under the mouse or dragged.
 	scroll = { thumb = "border", thumbHover = "borderHover" },
 	-- The glow around selected and focused controls (its reach is in the art).
