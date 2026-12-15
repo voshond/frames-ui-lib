@@ -972,3 +972,28 @@ describe("SplitPanel min size #components", function()
 		assert.same({ 500, 1200, 900 }, { last[3], last[4], last[5] })
 	end)
 end)
+
+describe("Tabs #components", function()
+	it("opens the chosen tab into the header rail and moves it on a click", function()
+		local _, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 500, height = 300, title = "Window" })
+		local seen = {}
+		local tabs = UI:Tabs(panel, {
+			tabs = { { value = "a", label = "Alpha" }, { value = "b", label = "Beta" } }, value = "a",
+			onChange = function(_, value) seen[#seen + 1] = value end,
+		})
+		local first, second = tabs.tabs[1], tabs.tabs[2]
+		assert.is_false(panel.rail.hidden ~= true)
+		assert.equals(first, tabs.leftRail.opts.to[1])
+		assert.is_true(first:GetHeight() > second:GetHeight())
+		assert.same(UI.theme.colors.heading, State(first.text).textColor)
+		second:RunScript("OnClick", "LeftButton")
+		second:RunScript("OnClick", "LeftButton")
+		assert.same({ "b" }, seen)
+		assert.equals(second, tabs.rightRail.opts.from[1])
+		assert.is_true(second:GetHeight() > first:GetHeight())
+		tabs:SetValue("a")
+		assert.same({ "b" }, seen)
+		assert.equals("a", tabs:GetValue())
+	end)
+end)
