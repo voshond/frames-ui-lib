@@ -1372,7 +1372,7 @@ describe("NavList #components", function()
 		assert.is_false(State(nav.sticky).shown)
 	end)
 
-	it("stands headers on a rail with a halo, and pins the section's header to the top", function()
+	it("stands headers on a rail with light rising from it, and pins the section's header to the top", function()
 		local _, UI = Setup()
 		local colors = UI.theme.colors
 		local nav = UI:NavList(UIParent, { items = Items(12), height = 200, rowHeight = 20 })
@@ -1380,11 +1380,13 @@ describe("NavList #components", function()
 		assert.equals(0, State(header.fill).vertexColor[4])
 		assert.is_true(State(header.rail.textures.strip).shown)
 		assert.same(colors.border, State(header.rail.textures.strip).vertexColor)
-		-- The halo: the glow tier, added in the category's gold.
-		local halo = header.rail.textures.stripShadow
-		local gold, opacity = colors.category, UI.theme.glow.opacity
-		assert.equals("ADD", State(halo).blendMode)
-		assert.same({ gold[1], gold[2], gold[3], opacity }, State(halo).vertexColor)
+		-- The halo: light rising from the rail (Art/Bloom.tga), added in the category's gold.
+		local FUI = LibStub("FramesUI-1.0")
+		assert.is_true(State(header.bloom).shown)
+		assert.equals(FUI:Media("Bloom"), State(header.bloom).texture)
+		assert.equals("ADD", State(header.bloom).blendMode)
+		assert.same(colors.category, State(header.bloom).vertexColor)
+		assert.is_false(State(RowOf(nav, "1.1").bloom).shown)
 		assert.is_false(State(RowOf(nav, "1.1").rail.textures.strip).shown)
 		assert.is_false(State(nav.sticky).shown)
 		-- Section 2 starts at row 12 (top 220); at 250 its header has scrolled away.

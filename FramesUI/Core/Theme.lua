@@ -214,9 +214,9 @@ Theme.defaults = {
 	},
 	-- Rows of a NavList: the chosen one has the selected fill and an accent
 	-- bar (marker), hover shows the wash. Headers are category labels over a
-	-- rail with a soft halo (halo: its colour, at the glow's opacity); a
-	-- header pinned to the top draws on backing first, as the rows scroll
-	-- under it.
+	-- rail with soft light rising from it (halo: its colour, Art/Bloom.tga
+	-- tinted); a header pinned to the top draws on backing first, as the rows
+	-- scroll under it.
 	nav = {
 		normal = { fill = "transparent", text = "text" },
 		hover = { fill = "transparent", text = "heading" },

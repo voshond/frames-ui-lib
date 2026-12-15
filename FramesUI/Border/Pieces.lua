@@ -225,6 +225,13 @@ function Pieces.SetIcon(texture, name)
 	texture:SetTexCoord(index * icons.cell / icons.width, (index + 1) * icons.cell / icons.width, 0, 1)
 end
 
+-- Light rising from a bottom line (Art/Bloom.tga): white, so tint it with
+-- SetVertexColor; added, so it brightens what is under it.
+function Pieces.SetBloom(texture)
+	texture:SetTexture(FUI:Media(FUI.Atlas.bloom.file))
+	texture:SetBlendMode("ADD")
+end
+
 -- A baked symbol of Art/Symbols.tga (scripts/bake-symbols.lua) by its
 -- Material name, in a finish: "gold" (default) or "plain" (white, for
 -- SetVertexColor). The cell is baked at four times its native 20 pixels,

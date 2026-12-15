@@ -20,7 +20,7 @@ category headers with their entries under them.
 	nav:SetItems(items); nav:Select("castbar"); nav:GetValue()
 	nav:SetCollapsed("player", true); nav:IsCollapsed("player")
 
-Headers start sections: they stand on a rail with a soft halo above it,
+Headers start sections: they stand on a rail with soft light rising from it,
 and can't be chosen (no hover, no click). While a section's own header has
 scrolled away, a copy of it stays pinned to the top, and the next header
 pushes it out. depth indents an item by a fixed step.
@@ -173,11 +173,14 @@ function NavList:NewRow(parent)
 	row.text:SetJustifyH("LEFT")
 	row.text:SetWordWrap(false)
 	row.railFrom, row.railTo = { row, "BOTTOMLEFT", 0, 0 }, { row, "BOTTOMRIGHT", 0, 0 }
-	row.rail = self.context:Rail(row, {
-		axis = "h", from = row.railFrom, to = row.railTo, ends = "none",
-		shadow = "glow", shadowColor = self.context.theme.nav.header.halo,
-	})
+	row.rail = self.context:Rail(row, { axis = "h", from = row.railFrom, to = row.railTo, ends = "none" })
 	row.rail:SetShown(false)
+	-- A header's halo: light rising from its rail, brightest in the middle.
+	row.bloom = row:CreateTexture(nil, "ARTWORK")
+	FUI.Pieces.SetBloom(row.bloom)
+	row.bloom:SetPoint("TOPLEFT")
+	row.bloom:SetPoint("BOTTOMRIGHT")
+	row.bloom:Hide()
 	-- The chevron of an item with deeper items: it takes its clicks first.
 	local toggle = CreateFrame("Button", nil, row)
 	row.toggle = toggle
@@ -232,6 +235,7 @@ function NavList:Bind(row, item)
 			row.text:SetPoint("RIGHT", row, "RIGHT", -PADDING, 0)
 		end
 		row.rail:SetShown(item.header == true)
+		row.bloom:SetShown(item.header == true)
 		row.toggle:SetShown(parent)
 	end
 	row:Show()
@@ -308,7 +312,10 @@ function NavList:StyleRow(row)
 	row.text:SetTextColor(context:ColorRGBA(style.text))
 	row.marker:SetShown(selected)
 	row.marker:SetVertexColor(context:ColorRGBA(styles.selected.marker))
-	if item.header then row.rail:SetColor(styles.header.rail) end
+	if item.header then
+		row.rail:SetColor(styles.header.rail)
+		row.bloom:SetVertexColor(context:ColorRGBA(styles.header.halo))
+	end
 	if row.backing then
 		-- Opaque, or the rows show through a translucent background colour.
 		local r, g, b = context:ColorRGBA(styles.header.backing)
