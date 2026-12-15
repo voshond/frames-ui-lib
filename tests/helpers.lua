@@ -25,9 +25,79 @@ Mock.Extend("FramesUI", {
 -- (tests/proof/atlases.lua), as the client does.
 local ATLASES = dofile("tests/proof/atlases.lua").atlases
 
+--[[
+Blizzard's ColorPickerFrame as Forever has it (Blizzard_ColorPickerFrame,
+Classic/ColorPickerFrame.lua and .xml, on wow-ui-source's forever branch):
+
+- SetupColorPickerAndShow stores the callbacks and previousValues, sets the
+  colour (OnColorSelect runs swatchFunc while the opacity slider still
+  holds the last value), then shows; OnShow sets the opacity slider, whose
+  OnValueChanged runs opacityFunc when the value changed.
+- The callbacks get no arguments; they read GetColorRGB and GetColorAlpha
+  (the opacity slider's value: opacity is alpha). cancelFunc gets
+  previousValues ({ r, g, b, a }).
+- Okay hides it and runs swatchFunc and opacityFunc; Cancel hides it and
+  runs cancelFunc.
+
+Specs move it as a user would: SetColorRGB (the wheel), SetOpacity (the
+slider), Okay() and Cancel() (its buttons).
+]]
+local function InstallColorPicker()
+	local picker = CreateFrame("ColorSelect", nil, UIParent)
+	local slider = CreateFrame("Slider", nil, picker)
+	slider:SetMinMaxValues(0, 1)
+	slider:SetValue(1)
+	local rgb = { 1, 1, 1 }
+	picker:Hide()
+
+	local function SetOpacity(value)
+		if slider:GetValue() == value then return end
+		slider:SetValue(value)
+		if picker.opacityFunc then picker.opacityFunc() end
+	end
+
+	function picker:SetColorRGB(r, g, b)
+		rgb = { r, g, b }
+		if self.swatchFunc then self.swatchFunc() end
+	end
+	function picker:GetColorRGB() return rgb[1], rgb[2], rgb[3] end
+	function picker:GetColorAlpha() return slider:GetValue() end
+	function picker:GetPreviousValues()
+		local previous = self.previousValues
+		return previous.r, previous.g, previous.b, previous.a
+	end
+	function picker:SetupColorPickerAndShow(info)
+		self.swatchFunc = info.swatchFunc
+		self.hasOpacity = info.hasOpacity
+		self.opacityFunc = info.opacityFunc
+		self.opacity = info.opacity
+		self.previousValues = { r = info.r, g = info.g, b = info.b, a = info.opacity }
+		self.cancelFunc = info.cancelFunc
+		self.extraInfo = info.extraInfo
+		self:SetColorRGB(info.r, info.g, info.b)
+		self:Show()
+	end
+	picker:SetScript("OnShow", function(self)
+		if self.hasOpacity then SetOpacity(self.opacity) end
+	end)
+	function picker:SetOpacity(value) SetOpacity(value) end
+	function picker:Okay()
+		self:Hide()
+		self.swatchFunc()
+		if self.opacityFunc then self.opacityFunc() end
+	end
+	function picker:Cancel()
+		self:Hide()
+		if self.cancelFunc then self.cancelFunc(self.previousValues) end
+	end
+	_G.ColorPickerFrame = picker
+	_G.OpacitySliderFrame = slider
+end
+
 local function Install()
 	Mock.Install()
 	Mock.InstallUI()
+	InstallColorPicker()
 	for name, atlas in pairs(ATLASES) do
 		Mock.atlasInfo[name] = {
 			width = atlas.width, height = atlas.height, uv = { atlas.left, atlas.right, atlas.top, atlas.bottom },

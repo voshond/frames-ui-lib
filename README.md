@@ -133,16 +133,37 @@ option.
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })`, or `{ symbol, finish, color, border = false }` for a baked symbol |
-| Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
-| Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values` |
+| Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit, onArrow, onEnter, onEscape })` (onEnter/onEscape returning false keep the field as it is), `UI:SearchBox(parent, { width, placeholder, scopes = { { value, label } }, scope, onChange, onScopeChange })`, then `:SetScope(v)`, `:GetScope()`; the scope picker is a compact Select in the field's right end, behind a divider |
+| Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values`; an option with `font = path` shows its label in that font (row and button), `texture = path` (tinted by `textureColor`) a strip of that art behind it, for media pickers; `bare = true` (no border of its own) and `anchor = frame` (the list hangs under it) for a Select inside another control |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
+| Slider | `UI:Slider(parent, { label, min, max, step, value, width, format, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetRange(min, max)`, `:SetEnabled(b)`; a value field (Enter commits, Escape reverts) over a track that drags, clicks and takes the wheel |
+| ColorSwatch | `UI:ColorSwatch(parent, { label, color = { r, g, b, a }, hasAlpha, tooltip, onChange })`, then `:SetColor(c)`, `:GetColor()`, `:SetEnabled(b)`, `:Close()` (puts away the picker it owns, keeping the colour); a click opens Blizzard's ColorPickerFrame (live changes, Cancel restores, one owner at a time) |
+| NavList | `UI:NavList(parent, { items = { { id, text, header, depth, collapsed } }, value, rowHeight = 20, width, height, onSelect, onToggle })`, then `:SetItems(items)`, `:Select(id)` (no callback; expands hidden parents), `:GetValue()`, `:SetCollapsed(id, collapsed)`, `:IsCollapsed(id)`; gold category headers on a rail with a halo, pinned while their section scrolls; items with deeper items get a chevron that collapses them; rows are reused as it scrolls |
+| Toggle | `UI:Toggle(parent, { label, value, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetEnabled(b)`; a switch smaller than a SegmentButton, green on and red off, its knob sliding on the theme's spring |
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)` |
-| ScrollArea | `UI:ScrollArea(parent, { width, height })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)` |
+| ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)`; its bar is a darker gutter with arrow steppers, a rail and a three-sliced thumb |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
 | Modal | `UI:Modal(UIParent, { title, text, primary = { text, onClick }, secondary, onClose })`, then `:Open()` |
 | DragHandle, ResizeGrip | `UI:DragHandle(parent, { target })` moves `target`, `UI:ResizeGrip(parent, { target, minWidth, minHeight })` sizes it |
+
+Form controls are a stack of three parts, as shadcn's FormLabel,
+FormDescription and FormMessage: the `label` (small, medium weight, muted),
+the control, and the subtext (`description`: smaller, muted, wrapped at the
+control's width). Input, SearchBox, TextBox and Select put the label above the
+field and the subtext under it: the widget's frame holds all three and
+`widget.control` is the field (`form = false` leaves a field bare, for one
+inside another widget). The Slider puts the subtext under its track.
+Checkbox, Toggle and ColorSwatch keep the label beside them and put the
+subtext under the label, lined up with it, in a column `width` wide (240 by
+default). `:SetError(text)` (or `error = text`) turns the control's border to
+the danger colour and shows the text in red in place of the description;
+`:SetError(nil)` puts the description back. Disabled, a control greys out and
+its label and subtext dim but stay readable. Every widget is as tall as what
+it shows. `width` is only where a form control starts: sized from outside
+(`:SetWidth`, `:SetSize`, two anchors), its field, trigger, track and subtext
+follow the frame.
 
 Text uses Roboto Condensed, as unit-frames does: Bold for titles and headings,
 Medium for labels and buttons, Regular for body text. Theme `fonts.faces` takes

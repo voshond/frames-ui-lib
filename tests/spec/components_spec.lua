@@ -121,7 +121,8 @@ describe("Checkboxes #components", function()
 		local checkbox = UI:Checkbox(UIParent, { label = "Option", disabled = true })
 		checkbox:GetFrame():RunScript("OnClick", "LeftButton")
 		assert.is_false(checkbox:GetChecked())
-		assert.same(UI.theme.colors.textDisabled, State(checkbox.label.frame).textColor)
+		-- Dimmed, still readable.
+		assert.equals(0.55, checkbox.label:GetFrame():GetAlpha())
 	end)
 end)
 
@@ -256,7 +257,7 @@ describe("Select #components", function()
 		local picked
 		local select = UI:Select(UIParent, { options = OPTIONS, value = "a", onChange = function(_, value) picked = value end })
 		assert.equals("Alpha", State(select.text).text)
-		select:GetFrame():RunScript("OnClick")
+		select.control:RunScript("OnClick")
 		assert.is_true(select:IsOpen())
 		assert.is_true(State(select.rows[1].check).shown)
 		select.rows[2]:RunScript("OnClick")
@@ -779,22 +780,48 @@ describe("ScrollArea #components", function()
 		assert.equals(200, short:GetContent():GetWidth())
 		local long = Area(UI, Items(20))
 		assert.is_true(State(long.bar).shown)
-		assert.equals(200 - 8, long:GetContent():GetWidth())
-		assert.same(UI.theme.colors.border, State(long.thumb.fill).vertexColor)
+		assert.equals(200 - 16, long:GetContent():GetWidth())
+		assert.same(UI.theme.colors.border, State(long.thumb.middle).vertexColor)
 		long.thumb:RunScript("OnEnter")
-		assert.same(UI.theme.colors.borderHover, State(long.thumb.fill).vertexColor)
+		assert.same(UI.theme.colors.borderHover, State(long.thumb.top).vertexColor)
 	end)
 
 	it("moves the thumb with the offset and clamps when the content shrinks", function()
 		local _, UI = Setup()
 		local area = Area(UI, Items(20))
 		area:ScrollTo(area:GetRange())
-		local track, thumb = area.bar:GetHeight(), area.thumb:GetHeight()
+		local track, thumb = area.track:GetHeight(), area.thumb:GetHeight()
 		assert.is_true(math.abs(-State(area.thumb).points[1][5] - (track - thumb)) < 0.01)
 		area:SetContentHeight(150)
 		assert.equals(50, area.scroll:GetVerticalScroll())
 		area:SetContentHeight(40)
 		assert.equals(0, area.scroll:GetVerticalScroll())
+	end)
+
+	it("draws a darker gutter with arrows that step and a sliced thumb on a rail", function()
+		local FUI, UI = Setup()
+		local colors = UI.theme.colors
+		local area = Area(UI, Items(20))
+		assert.same(colors.sunken, State(area.bar.fill).vertexColor)
+		assert.same(colors.borderDisabled, State(area.rail.textures.strip).vertexColor)
+		assert.equals(FUI:Media("Symbols"), State(area.up.icon).texture)
+		-- At the top, the up arrow has nowhere to go.
+		assert.same(colors.textDisabled, State(area.up.icon).vertexColor)
+		assert.same(colors.textMuted, State(area.down.icon).vertexColor)
+		area.down:RunScript("OnClick", "LeftButton")
+		assert.equals(area:Step(), area:GetScroll())
+		assert.same(colors.textMuted, State(area.up.icon).vertexColor)
+		area.up:RunScript("OnEnter")
+		assert.same(colors.heading, State(area.up.icon).vertexColor)
+		area.up:RunScript("OnClick", "LeftButton")
+		assert.equals(0, area:GetScroll())
+		-- The thumb's ends keep the width's share; the middle takes the rest.
+		local thumb = area.thumb
+		local cap = thumb:GetWidth() * FUI.Pieces.THUMB_END
+		assert.is_true(math.abs(thumb.top:GetHeight() - cap) < 0.01)
+		assert.is_true(math.abs(thumb.bottom:GetHeight() - cap) < 0.01)
+		assert.same({ "TOPLEFT", thumb.top, "BOTTOMLEFT", 0, 0 }, State(thumb.middle).points[1])
+		assert.equals(area.track:GetHeight(), area.bar:GetHeight() - 2 * (2 + 14 + 2))
 	end)
 
 	it("scrolls just enough to show a part of the content", function()
@@ -1027,5 +1054,879 @@ describe("Tabs #components", function()
 		tabs:SetValue("a")
 		assert.same({ "b" }, seen)
 		assert.equals("a", tabs:GetValue())
+	end)
+end)
+
+describe("Slider #components", function()
+	local function Slider(UI, opts)
+		local slider = UI:Slider(UIParent, opts)
+		slider:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, -100)
+		return slider
+	end
+
+	-- Puts the cursor over the track, `ratio` of the thumb's travel along.
+	local function Cursor(slider, ratio)
+		local size = slider.thumb:GetWidth()
+		local travel = slider.track:GetWidth() - size
+		Helpers.Mock.cursor.x = slider.track:GetLeft() + size / 2 + ratio * travel
+	end
+
+	it("rounds to the step, keeps inside the range and calls onChange for the user's changes only", function()
+		local _, UI = Setup()
+		local seen = {}
+		local slider = Slider(UI, {
+			label = "Scale", min = 0, max = 10, step = 0.5, value = 3.2, onChange = function(_, value) seen[#seen + 1] = value end,
+		})
+		assert.equals(3, slider:GetValue())
+		assert.equals("3.0", slider.field:GetText())
+		slider:SetValue(12)
+		assert.equals(10, slider:GetValue())
+		slider.track:RunScript("OnMouseWheel", 1)
+		slider.track:RunScript("OnMouseWheel", -1)
+		assert.equals(9.5, slider:GetValue())
+		slider:SetRange(0, 4)
+		assert.equals(4, slider:GetValue())
+		assert.same({ 9.5 }, seen)
+	end)
+
+	it("commits a typed value on Enter and puts the value back on Escape", function()
+		local _, UI = Setup()
+		local seen = {}
+		local slider = Slider(UI, { min = 0, max = 10, step = 0.5, onChange = function(_, value) seen[#seen + 1] = value end })
+		local edit = slider.field.edit
+		edit:SetText("4.26")
+		edit:RunScript("OnEnterPressed")
+		assert.equals(4.5, slider:GetValue())
+		assert.equals("4.5", slider.field:GetText())
+		edit:SetText("7")
+		edit:RunScript("OnEditFocusGained")
+		edit:RunScript("OnEscapePressed")
+		edit:RunScript("OnEditFocusLost")
+		assert.equals(4.5, slider:GetValue())
+		assert.equals("4.5", slider.field:GetText())
+		edit:SetText("lots")
+		edit:RunScript("OnEnterPressed")
+		edit:SetText("99%")
+		edit:RunScript("OnEnterPressed")
+		assert.same({ 4.5, 10 }, seen)
+	end)
+
+	it("moves the thumb to a click on the track and follows a drag", function()
+		local _, UI = Setup()
+		local seen = {}
+		local slider = Slider(UI, { min = 0, max = 10, step = 1, width = 200, onChange = function(_, value) seen[#seen + 1] = value end })
+		local track = slider.track
+		Cursor(slider, 0.5)
+		track:RunScript("OnMouseDown", "LeftButton")
+		assert.equals(5, slider:GetValue())
+		assert.is_true(slider.state.pressed)
+		Cursor(slider, 1.4)
+		track:RunScript("OnUpdate", 0.016)
+		assert.equals(10, slider:GetValue())
+		track:RunScript("OnMouseUp", "LeftButton")
+		assert.is_false(slider.state.pressed)
+		assert.is_nil(track:GetScript("OnUpdate"))
+		assert.same({ 5, 10 }, seen)
+		-- At the end of the track, the fill runs to the thumb's middle.
+		local size = slider.thumb:GetWidth()
+		assert.is_true(math.abs(State(slider.thumb).points[1][4] - (200 - size)) < 1)
+		assert.is_true(math.abs(slider.bar:GetWidth() - (200 - size / 2 - slider.box:GetInset())) < 1)
+	end)
+
+	it("shows its value in the format and keeps a footprint of a field over a track", function()
+		local _, UI = Setup()
+		local percent = Slider(UI, { min = 0, max = 100, step = 5, value = 50, format = "%d%%" })
+		assert.equals("50%", percent.field:GetText())
+		local custom = Slider(UI, { value = 1, format = function(value) return value == 1 and "On" or "Off" end })
+		assert.equals("On", custom.field:GetText())
+		local field, track = percent.field:GetHeight(), percent.track:GetHeight()
+		assert.equals(48, percent.field:GetWidth())
+		assert.equals(2 * percent.box:GetMetrics(), track)
+		assert.equals(field + 4 + track, percent:GetHeight())
+		assert.equals(track, percent.thumb:GetHeight())
+	end)
+
+	it("ignores the track and the field while disabled, and takes the theme's colours", function()
+		local _, UI = Setup()
+		local colors = UI.theme.colors
+		local changes = 0
+		local slider = Slider(UI, { label = "Alpha", min = 0, max = 1, step = 0.1, value = 0.5, onChange = function() changes = changes + 1 end })
+		assert.same(colors.accent, State(slider.bar).vertexColor)
+		assert.same(colors.borderDisabled, State(slider.box.corners.tl).vertexColor)
+		slider.track:RunScript("OnEnter")
+		assert.same(colors.borderStrong, State(slider.thumbBox.corners.tl).vertexColor)
+		slider:SetEnabled(false)
+		Cursor(slider, 1)
+		slider.track:RunScript("OnMouseDown", "LeftButton")
+		slider.track:RunScript("OnMouseWheel", 1)
+		slider.field.edit:SetText("0.9")
+		slider.field.edit:RunScript("OnEnterPressed")
+		assert.equals(0.5, slider:GetValue())
+		assert.equals(0, changes)
+		assert.same(colors.borderDisabled, State(slider.bar).vertexColor)
+		assert.equals(0.55, slider.label:GetFrame():GetAlpha())
+		assert.is_true(slider.field.state.disabled)
+	end)
+end)
+
+describe("ColorSwatch #components", function()
+	local function Swatch(UI, opts, seen)
+		opts.onChange = function(_, color) seen[#seen + 1] = color end
+		return UI:ColorSwatch(UIParent, opts)
+	end
+
+	it("draws its colour over two-tone checks and opens the picker on it", function()
+		local _, UI = Setup()
+		local seen = {}
+		local swatch = Swatch(UI, { label = "Border", color = { 1, 0, 0, 0.5 } }, seen)
+		assert.same({ 1, 0, 0, 0.5 }, State(swatch.fill).colorTexture)
+		local backing = UI.theme.swatch.backing
+		assert.same(UI.theme.colors[backing[1]], State(swatch.checks[1]).vertexColor)
+		assert.same(UI.theme.colors[backing[2]], State(swatch.checks[2]).vertexColor)
+		-- Last time the picker was used, its opacity slider was left at 1.
+		swatch:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_true(ColorPickerFrame:IsShown())
+		assert.is_true(ColorPickerFrame.hasOpacity)
+		assert.same({ 1, 0, 0 }, { ColorPickerFrame:GetColorRGB() })
+		assert.equals(0.5, ColorPickerFrame:GetColorAlpha())
+		assert.same({}, seen)
+		assert.same({ 1, 0, 0, 0.5 }, swatch:GetColor())
+		assert.same(UI.theme.colors.accent, State(swatch.box.corners.tl).vertexColor)
+	end)
+
+	it("follows the picker live, and Cancel puts the colour back", function()
+		local _, UI = Setup()
+		local seen = {}
+		local swatch = Swatch(UI, { color = { 1, 0, 0, 0.5 } }, seen)
+		swatch:GetFrame():RunScript("OnClick", "LeftButton")
+		ColorPickerFrame:SetColorRGB(0, 1, 0)
+		ColorPickerFrame:SetOpacity(0.25)
+		assert.same({ { 0, 1, 0, 0.5 }, { 0, 1, 0, 0.25 } }, seen)
+		assert.same({ 0, 1, 0, 0.25 }, State(swatch.fill).colorTexture)
+		ColorPickerFrame:Cancel()
+		assert.same({ 1, 0, 0, 0.5 }, swatch:GetColor())
+		assert.same({ 1, 0, 0, 0.5 }, seen[3])
+		assert.same(UI.theme.colors.border, State(swatch.box.corners.tl).vertexColor)
+		swatch:GetFrame():RunScript("OnClick", "LeftButton")
+		ColorPickerFrame:SetColorRGB(0, 0, 1)
+		ColorPickerFrame:Okay()
+		assert.same({ 0, 0, 1, 0.5 }, swatch:GetColor())
+		assert.equals(4, #seen)
+	end)
+
+	it("hands the picker to the swatch opened last", function()
+		local _, UI = Setup()
+		local first, second = {}, {}
+		local a = Swatch(UI, { color = { 1, 0, 0, 1 } }, first)
+		local b = Swatch(UI, { color = { 0, 0, 1, 0.4 } }, second)
+		a:GetFrame():RunScript("OnClick", "LeftButton")
+		ColorPickerFrame:SetColorRGB(1, 1, 0)
+		b:GetFrame():RunScript("OnClick", "LeftButton")
+		-- Shown again for b, so its opacity is b's.
+		assert.equals(0.4, ColorPickerFrame:GetColorAlpha())
+		assert.is_false(a.state.focused == true)
+		assert.is_true(b.state.focused)
+		ColorPickerFrame:SetColorRGB(0, 1, 1)
+		ColorPickerFrame:Cancel()
+		assert.same({ 1, 1, 0, 1 }, a:GetColor())
+		assert.same({ { 1, 1, 0, 1 } }, first)
+		assert.same({ { 0, 1, 1, 0.4 }, { 0, 0, 1, 0.4 } }, second)
+	end)
+
+	it("closes the picker it owns, keeping its colour and calling nothing", function()
+		local _, UI = Setup()
+		local seen, other = {}, {}
+		local swatch = Swatch(UI, { color = { 1, 0, 0, 1 } }, seen)
+		local bystander = Swatch(UI, { color = { 0, 0, 1, 1 } }, other)
+		swatch:GetFrame():RunScript("OnClick", "LeftButton")
+		ColorPickerFrame:SetColorRGB(0, 1, 0)
+		-- Not the owner: nothing happens.
+		bystander:Close()
+		assert.is_true(ColorPickerFrame:IsShown())
+		swatch:Close()
+		assert.is_false(ColorPickerFrame:IsShown())
+		assert.same({ 0, 1, 0, 1 }, swatch:GetColor())
+		assert.is_false(swatch.state.focused == true)
+		assert.same(UI.theme.colors.border, State(swatch.box.corners.tl).vertexColor)
+		-- The picker's callbacks reach it no more, Cancel included.
+		ColorPickerFrame:SetColorRGB(1, 1, 1)
+		ColorPickerFrame:Cancel()
+		assert.same({ 0, 1, 0, 1 }, swatch:GetColor())
+		assert.same({ { 0, 1, 0, 1 } }, seen)
+		assert.has_no_error(function() swatch:Close() end)
+		-- It opens again as usual.
+		swatch:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_true(ColorPickerFrame:IsShown())
+		assert.is_true(swatch.state.focused)
+		assert.same({}, other)
+	end)
+
+	it("keeps its alpha without an opacity slider, and sets colours without onChange", function()
+		local _, UI = Setup()
+		local seen = {}
+		local swatch = Swatch(UI, { color = { r = 0.2, g = 0.4, b = 0.6, a = 0.8 }, hasAlpha = false }, seen)
+		assert.same({ 0.2, 0.4, 0.6, 0.8 }, swatch:GetColor())
+		swatch:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_false(ColorPickerFrame.hasOpacity)
+		ColorPickerFrame:SetColorRGB(1, 1, 1)
+		assert.same({ { 1, 1, 1, 0.8 } }, seen)
+		swatch:SetColor({ 0, 0, 0 })
+		assert.same({ 0, 0, 0, 1 }, swatch:GetColor())
+		local copy = swatch:GetColor()
+		copy[1] = 1
+		assert.equals(0, swatch:GetColor()[1])
+		assert.equals(1, #seen)
+	end)
+
+	it("opens nothing while disabled, and dims its colour and label", function()
+		local _, UI = Setup()
+		local swatch = Swatch(UI, { label = "Glow", color = { 1, 1, 1, 1 } }, {})
+		swatch:SetEnabled(false)
+		swatch:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_false(ColorPickerFrame:IsShown())
+		assert.same(UI.theme.colors.borderDisabled, State(swatch.box.corners.tl).vertexColor)
+		assert.is_true(swatch.fill:GetAlpha() < 1)
+		assert.equals(0.55, swatch.label:GetFrame():GetAlpha())
+	end)
+end)
+
+describe("NavList #components", function()
+	-- Category headers of ten entries each, the second level indented.
+	local function Items(categories)
+		local items = {}
+		for category = 1, categories do
+			items[#items + 1] = { id = "c" .. category, text = "Category " .. category, header = true }
+			for entry = 1, 10 do
+				items[#items + 1] = { id = category .. "." .. entry, text = "Entry " .. entry, depth = entry > 5 and 1 or 0 }
+			end
+		end
+		return items
+	end
+
+	local function RowOf(nav, id)
+		for _, row in ipairs(nav.rows) do
+			if row.item and row.item.id == id and State(row).shown then return row end
+		end
+	end
+
+	it("picks rows on a click, not headers, and calls onSelect for a new choice only", function()
+		local _, UI = Setup()
+		local seen = {}
+		local nav = UI:NavList(UIParent, {
+			items = Items(2), value = "1.1", height = 400, onSelect = function(_, id, item) seen[#seen + 1] = { id, item.text } end,
+		})
+		RowOf(nav, "1.3"):RunScript("OnClick", "LeftButton")
+		RowOf(nav, "1.3"):RunScript("OnClick", "LeftButton")
+		RowOf(nav, "c2"):RunScript("OnClick", "LeftButton")
+		assert.equals("1.3", nav:GetValue())
+		assert.same({ { "1.3", "Entry 3" } }, seen)
+		nav:Select("2.1")
+		assert.equals("2.1", nav:GetValue())
+		assert.equals(1, #seen)
+	end)
+
+	it("colours headers gold, indents by depth, and marks the chosen and hovered rows", function()
+		local _, UI = Setup()
+		local colors = UI.theme.colors
+		local nav = UI:NavList(UIParent, { items = Items(1), value = "1.2", height = 400 })
+		local header, chosen, other, deep = RowOf(nav, "c1"), RowOf(nav, "1.2"), RowOf(nav, "1.3"), RowOf(nav, "1.6")
+		assert.same(colors.category, State(header.text).textColor)
+		assert.same(colors.text, State(other.text).textColor)
+		assert.same(colors.selected, State(chosen.fill).vertexColor)
+		assert.same(colors.heading, State(chosen.text).textColor)
+		assert.is_true(State(chosen.marker).shown)
+		assert.same(colors.accent, State(chosen.marker).vertexColor)
+		assert.is_false(State(other.marker).shown)
+		assert.equals(State(other.text).points[1][4] + 12, State(deep.text).points[1][4])
+		other:RunScript("OnEnter")
+		assert.same(colors.hover, State(other.wash).vertexColor)
+		header:RunScript("OnEnter")
+		assert.equals(0, State(header.wash).vertexColor[4])
+	end)
+
+	it("makes rows only for the view and reuses them as it scrolls", function()
+		local _, UI = Setup()
+		local nav = UI:NavList(UIParent, { items = Items(12), height = 200, rowHeight = 20 })
+		assert.equals(132, #nav.items)
+		assert.equals(132 * 20, nav.area:GetContentHeight())
+		assert.is_true(State(nav.area.bar).shown)
+		assert.equals(11, #nav.rows)
+		nav.area:ScrollTo(1000, true)
+		assert.equals(11, #nav.rows)
+		assert.equals(nav.items[51], nav.rows[1].item)
+		assert.equals(-50 * 20, State(nav.rows[1]).points[1][5])
+		nav.area.scroll:RunScript("OnMouseWheel", -1)
+		assert.equals(nav.items[54], nav.rows[1].item)
+	end)
+
+	it("keeps the chosen row in view, from the start and on Select", function()
+		local _, UI = Setup()
+		local nav = UI:NavList(UIParent, { items = Items(12), value = "6.4", height = 200 })
+		local index = nav:IndexOf("6.4")
+		assert.equals(index * 20 - 200, nav.area:GetScroll())
+		-- Scrolling up, the row above comes too: here its header, so
+		-- nothing is pinned over it.
+		nav:Select("1.1")
+		assert.equals(0, nav.area:GetScroll())
+		assert.is_not_nil(RowOf(nav, "1.1"))
+		assert.is_false(State(nav.sticky).shown)
+	end)
+
+	it("stands headers on a rail with light rising from it, and pins the section's header to the top", function()
+		local _, UI = Setup()
+		local colors = UI.theme.colors
+		local nav = UI:NavList(UIParent, { items = Items(12), height = 200, rowHeight = 20 })
+		local header = RowOf(nav, "c1")
+		assert.equals(0, State(header.fill).vertexColor[4])
+		assert.is_true(State(header.rail.textures.strip).shown)
+		assert.same(colors.border, State(header.rail.textures.strip).vertexColor)
+		-- The halo: light rising from the rail (Art/Bloom.tga), added in the category's gold.
+		local FUI = LibStub("FramesUI-1.0")
+		assert.is_true(State(header.bloom).shown)
+		assert.equals(FUI:Media("Bloom"), State(header.bloom).texture)
+		assert.equals("ADD", State(header.bloom).blendMode)
+		assert.same(colors.category, State(header.bloom).vertexColor)
+		assert.is_false(State(RowOf(nav, "1.1").bloom).shown)
+		assert.is_false(State(RowOf(nav, "1.1").rail.textures.strip).shown)
+		assert.is_false(State(nav.sticky).shown)
+		-- Section 2 starts at row 12 (top 220); at 250 its header has scrolled away.
+		nav.area:ScrollTo(250, true)
+		assert.is_true(State(nav.sticky).shown)
+		assert.equals("Category 2", State(nav.sticky.text).text)
+		local background = colors.background
+		assert.same({ background[1], background[2], background[3], 1 }, State(nav.sticky.backing).vertexColor)
+		assert.equals(0, State(nav.sticky).points[1][5])
+		-- Section 3's header (top 440) pushes it up as it reaches the top.
+		nav.area:ScrollTo(430, true)
+		assert.equals("Category 2", State(nav.sticky.text).text)
+		assert.equals(10, State(nav.sticky).points[1][5])
+		nav.area:ScrollTo(440, true)
+		assert.is_false(State(nav.sticky).shown)
+		nav.area:ScrollTo(445, true)
+		assert.equals("Category 3", State(nav.sticky.text).text)
+	end)
+
+	it("keeps the lines of a box around it above its rows and pinned header", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		holder:SetSize(200, 220)
+		local box = UI:Box(holder, { fill = "background", shadow = "inner" })
+		local inset = box:GetInset()
+		local nav = UI:NavList(holder, { items = Items(12), width = 200 - 2 * inset, height = 220 - 2 * inset })
+		nav:SetPoint("TOPLEFT", inset, -inset)
+		nav.area:ScrollTo(250, true)
+		assert.is_true(State(nav.sticky).shown)
+		local overlay = box.corners.tl:GetParent()
+		local function Deepest(frame)
+			local deepest = frame:GetFrameLevel() or 0
+			for _, child in ipairs({ frame:GetChildren() }) do
+				if child ~= overlay and child:IsObjectType("Frame") then deepest = math.max(deepest, Deepest(child)) end
+			end
+			return deepest
+		end
+		assert.is_true(overlay:GetFrameLevel() > Deepest(holder))
+	end)
+
+	it("collapses an item's deeper items from its chevron, and still chooses it on a row click", function()
+		local FUI, UI = Setup()
+		local seen, toggled = {}, {}
+		local nav = UI:NavList(UIParent, {
+			items = Items(2), height = 600,
+			onSelect = function(_, id) seen[#seen + 1] = id end,
+			onToggle = function(_, id, collapsed) toggled[#toggled + 1] = { id, collapsed } end,
+		})
+		local parent = RowOf(nav, "1.5")
+		assert.is_true(State(parent.toggle).shown)
+		assert.is_false(State(RowOf(nav, "1.4").toggle).shown)
+		assert.is_false(State(RowOf(nav, "c1").toggle).shown)
+		assert.equals(22 * 20, nav.area:GetContentHeight())
+		parent.toggle:RunScript("OnClick", "LeftButton")
+		assert.same({ { "1.5", true } }, toggled)
+		assert.is_true(nav:IsCollapsed("1.5"))
+		assert.equals(17 * 20, nav.area:GetContentHeight())
+		assert.is_nil(RowOf(nav, "1.6"))
+		assert.equals("c2", nav.shown[nav:IndexOf("1.5") + 1].id)
+		assert.same({}, seen)
+		-- Collapsed, its chevron points down.
+		local symbols = FUI.Atlas.symbols
+		local cell = symbols.finishes.plain.keyboard_arrow_down
+		assert.equals(cell[1] * symbols.cell / symbols.width, State(RowOf(nav, "1.5").toggle.icon).texCoords[1])
+		RowOf(nav, "1.5"):RunScript("OnClick", "LeftButton")
+		assert.same({ "1.5" }, seen)
+		assert.is_true(nav:IsCollapsed("1.5"))
+		nav:SetCollapsed("1.5", false)
+		assert.equals(22 * 20, nav.area:GetContentHeight())
+		assert.equals(1, #toggled)
+	end)
+
+	it("starts collapsed on request, and Select expands what hides the item", function()
+		local _, UI = Setup()
+		local items = Items(1)
+		items[6].collapsed = true
+		local toggled = 0
+		local nav = UI:NavList(UIParent, { items = items, height = 600, onToggle = function() toggled = toggled + 1 end })
+		assert.is_true(nav:IsCollapsed("1.5"))
+		assert.is_nil(nav:IndexOf("1.8"))
+		nav:Select("1.8")
+		assert.is_false(nav:IsCollapsed("1.5"))
+		assert.equals(9, nav:IndexOf("1.8"))
+		assert.equals("1.8", nav:GetValue())
+		assert.equals(0, toggled)
+		-- New items keep the state their ids had.
+		nav:SetCollapsed("1.5", true)
+		nav:SetItems(Items(1))
+		assert.is_true(nav:IsCollapsed("1.5"))
+	end)
+
+	it("takes headers without an id, and never chooses or collapses an item without one", function()
+		local _, UI = Setup()
+		local seen = {}
+		local items = {
+			{ text = "Unit Frames", header = true },
+			{ id = "player", text = "Player" },
+			{ text = "No id" },
+			{ text = "Deeper", depth = 1 },
+			{ text = "Profiles", header = true },
+			{ id = "current", text = "Current", collapsed = true },
+			{ id = "import", text = "Import", depth = 1 },
+		}
+		local nav
+		assert.has_no_error(function()
+			nav = UI:NavList(UIParent, { items = items, height = 300, onSelect = function(_, id) seen[#seen + 1] = id end })
+		end)
+		assert.equals("Unit Frames", State(RowOf(nav, nil).text).text)
+		-- Without a value, the row without an id isn't the chosen one.
+		local plain
+		for _, row in ipairs(nav.rows) do
+			if row.item and row.item.text == "No id" then plain = row end
+		end
+		assert.is_false(State(plain.marker).shown)
+		assert.is_false(State(plain.toggle).shown)
+		plain:RunScript("OnClick", "LeftButton")
+		assert.is_nil(nav:GetValue())
+		assert.same({}, seen)
+		assert.is_nil(nav:IndexOf(nil))
+		-- The ones with ids still work.
+		assert.is_nil(nav:IndexOf("import"))
+		nav:Select("import")
+		assert.is_false(nav:IsCollapsed("current"))
+		assert.has_no_error(function()
+			nav:SetCollapsed(nil, true)
+			nav:Select(nil)
+			nav:SetItems(items)
+		end)
+	end)
+
+	it("takes new items, and keeps a short list's rows without a bar", function()
+		local _, UI = Setup()
+		local nav = UI:NavList(UIParent, { items = Items(12), value = "1.1", height = 200 })
+		nav:SetItems({ { id = "a", text = "A" }, { id = "b", text = "B" } })
+		assert.is_false(State(nav.area.bar).shown)
+		assert.equals(40, nav.area:GetContentHeight())
+		assert.is_not_nil(RowOf(nav, "b"))
+		assert.is_false(State(nav.rows[3]).shown)
+		nav:SetSize(160, 400)
+		assert.equals(160, nav.area:GetWidth())
+		assert.equals(400, nav.area:GetHeight())
+	end)
+end)
+
+describe("Toggle #components", function()
+	local function Knob(toggle)
+		return State(toggle.knob).points[1][4] - toggle.inset
+	end
+
+	it("flips on a click, slides its knob and calls onChange for clicks only", function()
+		local _, UI = Setup()
+		local seen = {}
+		local toggle = UI:Toggle(UIParent, { label = "Glow", onChange = function(_, value) seen[#seen + 1] = value end })
+		assert.is_false(toggle:GetValue())
+		assert.equals(0, Knob(toggle))
+		toggle:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_true(toggle:GetValue())
+		assert.is_true(math.abs(Knob(toggle) - toggle.travel) < 1)
+		toggle:SetValue(false)
+		assert.equals(0, Knob(toggle))
+		assert.same({ true }, seen)
+	end)
+
+	it("is green when on and red when off, lighter under the mouse", function()
+		local _, UI = Setup()
+		local colors = UI.theme.colors
+		local toggle = UI:Toggle(UIParent, { value = true })
+		assert.same(colors.toggleOn, State(toggle.box.fill).vertexColor)
+		toggle:GetFrame():RunScript("OnEnter")
+		assert.same(colors.toggleOnHover, State(toggle.box.fill).vertexColor)
+		assert.same(colors.borderStrong, State(toggle.knobBox.corners.tl).vertexColor)
+		toggle:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.same(colors.toggleOffHover, State(toggle.box.fill).vertexColor)
+		toggle:GetFrame():RunScript("OnLeave")
+		assert.same(colors.toggleOff, State(toggle.box.fill).vertexColor)
+	end)
+
+	it("ignores clicks while disabled, and is smaller than a segment button", function()
+		local _, UI = Setup()
+		local changes = 0
+		local toggle = UI:Toggle(UIParent, { label = "Locked", value = true, onChange = function() changes = changes + 1 end })
+		toggle:SetEnabled(false)
+		toggle:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_true(toggle:GetValue())
+		assert.equals(0, changes)
+		assert.same(UI.theme.colors.surfaceDisabled, State(toggle.box.fill).vertexColor)
+		assert.same(UI.theme.colors.borderDisabled, State(toggle.knobBox.corners.tl).vertexColor)
+		assert.equals(0.55, toggle.label:GetFrame():GetAlpha())
+		assert.is_true(toggle.track:GetHeight() < UI.theme.controls.md)
+	end)
+
+	it("slides its knob through Polymorph where motion is on", function()
+		local FUI, UI = Setup()
+		FUI.motion = true
+		local toggle = UI:Toggle(UIParent, { value = true })
+		assert.is_true(math.abs(Knob(toggle) - toggle.travel) < 1)
+		toggle:Apply()
+		assert.is_true(math.abs(Knob(toggle) - toggle.travel) < 1)
+	end)
+end)
+
+describe("Form text #components", function()
+
+	it("stacks a field's label above it and its description under it, at its width", function()
+		local FUI, UI = Setup()
+		local TextHeight = FUI.Widget.TextHeight
+		local input = UI:Input(UIParent, { width = 200, label = "Name", description = "As it shows in chat." })
+		local frame, control = input:GetFrame(), input.control
+		assert.is_true(frame ~= control)
+		assert.equals(frame, control:GetParent())
+		local label = TextHeight(input.label:GetFrame())
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", 0, -(label + 4) }, State(control).points[1])
+		assert.equals(200, input.description:GetFrame():GetWidth())
+		assert.equals(label + 4 + control:GetHeight() + 4 + TextHeight(input.description:GetFrame()), frame:GetHeight())
+		-- Label: small, medium, muted. Subtext: smaller, muted.
+		local _, labelSize = UI:Font("formLabel")
+		local _, subtextSize = UI:Font("description")
+		assert.equals(UI.theme.fonts.faces.medium, State(input.label:GetFrame()).font[1]:match("[^\\]+$"))
+		assert.equals(labelSize, State(input.label:GetFrame()).font[2])
+		assert.is_true(subtextSize < labelSize)
+		assert.same(UI.theme.colors.textMuted, State(input.label:GetFrame()).textColor)
+		assert.same(UI.theme.colors.textMuted, State(input.description:GetFrame()).textColor)
+		-- Disabled: the field greys out; label and subtext dim but keep their colour.
+		input:SetEnabled(false)
+		assert.same(UI.theme.colors.surfaceDisabled, State(input.box.fill).vertexColor)
+		assert.same(UI.theme.colors.borderDisabled, State(input.box.corners.tl).vertexColor)
+		assert.same(UI.theme.colors.textDisabled, State(input.placeholder).textColor)
+		assert.same(UI.theme.colors.textMuted, State(input.label:GetFrame()).textColor)
+		assert.equals(0.55, input.label:GetFrame():GetAlpha())
+		assert.equals(0.55, input.description:GetFrame():GetAlpha())
+		input:SetEnabled(true)
+		assert.equals(1, input.label:GetFrame():GetAlpha())
+	end)
+
+	it("wraps every field, unless it is part of another widget (form = false)", function()
+		local _, UI = Setup()
+		local input = UI:Input(UIParent, { width = 200 })
+		assert.is_true(input:GetFrame() ~= input.control)
+		assert.equals(input.control:GetHeight(), input:GetHeight())
+		assert.is_nil(input.label)
+		local bare = UI:Input(UIParent, { width = 200, form = false })
+		assert.equals(bare:GetFrame(), bare.control)
+	end)
+
+	it("shows an error in red in place of the description, and puts the description back", function()
+		local _, UI = Setup()
+		local colors = UI.theme.colors
+		local input = UI:Input(UIParent, { width = 200, label = "Name", description = "As it shows in chat." })
+		local height = input:GetHeight()
+		input:SetError("Names are 2 to 12 letters.")
+		assert.equals("Names are 2 to 12 letters.", input:GetError())
+		assert.same(colors.danger, State(input.box.corners.tl).vertexColor)
+		assert.equals("Names are 2 to 12 letters.", State(input.description:GetFrame()).text)
+		assert.same(colors.danger, State(input.description:GetFrame()).textColor)
+		input:SetError(nil)
+		assert.same(colors.border, State(input.box.corners.tl).vertexColor)
+		assert.equals("As it shows in chat.", State(input.description:GetFrame()).text)
+		assert.same(colors.textMuted, State(input.description:GetFrame()).textColor)
+		assert.equals(height, input:GetHeight())
+	end)
+
+	it("grows a field without a description for its error, and shrinks back", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, { width = 160, error = "Pick one.", options = { { value = 1, label = "One" } } })
+		assert.same(UI.theme.colors.danger, State(select.box.corners.tl).vertexColor)
+		assert.is_true(select:GetHeight() > select.control:GetHeight())
+		select:SetError(nil)
+		assert.is_false(State(select.description:GetFrame()).shown)
+		assert.equals(select.control:GetHeight(), select:GetHeight())
+	end)
+
+	it("turns a row control's or a slider's border red, its subtext under the label", function()
+		local _, UI = Setup()
+		local danger = UI.theme.colors.danger
+		local check = UI:Checkbox(UIParent, { label = "Lock", error = "Unlock to move." })
+		assert.same(danger, State(check.box.corners.tl).vertexColor)
+		-- Lined up with the label: the box's width and the label's gap in.
+		assert.same({ "TOPLEFT", check.boxFrame, "TOPRIGHT", 8 }, { unpack(State(check.label:GetFrame()).points[1], 1, 4) })
+		assert.equals(check.boxFrame:GetWidth() + 8, State(check.description:GetFrame()).points[1][4])
+		local toggle = UI:Toggle(UIParent, { label = "Glow", error = "Needs a border." })
+		assert.same(danger, State(toggle.box.corners.tl).vertexColor)
+		local swatch = UI:ColorSwatch(UIParent, { label = "Border", error = "Too dark." })
+		assert.same(danger, State(swatch.box.corners.tl).vertexColor)
+		local slider = UI:Slider(UIParent, { label = "Scale", error = "Too big." })
+		assert.same(danger, State(slider.box.corners.tl).vertexColor)
+		slider:SetError(nil)
+		assert.same(UI.theme.colors.borderDisabled, State(slider.box.corners.tl).vertexColor)
+	end)
+
+	it("opens a labelled Select's list under the button, not under its description", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, {
+			label = "Quality", description = "The lowest quality to list.",
+			options = { { value = 1, label = "One" } },
+		})
+		select.control:RunScript("OnClick", "LeftButton")
+		assert.is_true(select:IsOpen())
+		assert.equals(select.control, State(select.popup).points[1][2])
+		select:SetEnabled(false)
+		assert.is_false(select:IsOpen())
+		assert.is_true(select.state.disabled)
+	end)
+
+	it("puts a row control's description under its label, and grows the row", function()
+		local FUI, UI = Setup()
+		local TextHeight = FUI.Widget.TextHeight
+		for _, kind in ipairs({ "Checkbox", "Toggle", "ColorSwatch" }) do
+			local widget = UI[kind](UI, UIParent, { label = "Glow", description = "A soft light around the frame." })
+			local label, description = widget.label:GetFrame(), widget.description:GetFrame()
+			local point = State(description).points[1]
+			assert.equals(widget:GetFrame(), point[2], kind)
+			local labelTop = -State(label).points[1][5]
+			assert.equals(-(labelTop + TextHeight(label) + 4), point[5], kind)
+			assert.is_true(widget:GetHeight() >= -point[5] + TextHeight(description) - 0.01, kind)
+			assert.equals(FUI.Widget.ROW_WIDTH, widget:GetWidth(), kind)
+		end
+	end)
+
+	it("puts a slider's description under its track", function()
+		local FUI, UI = Setup()
+		local slider = UI:Slider(UIParent, { label = "Scale", description = "The frame's size.", width = 220 })
+		local track = slider.field:GetHeight() + 4 + slider.track:GetHeight()
+		assert.equals(-(track + 4), State(slider.description:GetFrame()).points[1][5])
+		assert.equals(track + 4 + FUI.Widget.TextHeight(slider.description:GetFrame()), slider:GetHeight())
+	end)
+end)
+
+describe("SearchBox scopes and keys #components", function()
+	local SCOPES = { { value = "all", label = "All" }, { value = "names", label = "Names" }, { value = "notes", label = "Notes" } }
+
+	local function Calls(region, name)
+		local count = 0
+		for _, call in ipairs(region.__calls) do
+			if call[1] == name then count = count + 1 end
+		end
+		return count
+	end
+
+	it("hands arrows, Enter and Escape to the host", function()
+		local _, UI = Setup()
+		local arrows, entered, escaped = {}, {}, 0
+		local box = UI:SearchBox(UIParent, {
+			onArrow = function(_, key) arrows[#arrows + 1] = key end,
+			onEnter = function(_, text) entered[#entered + 1] = text; return false end,
+			onEscape = function() escaped = escaped + 1; return false end,
+		})
+		local edit = box.edit
+		edit:RunScript("OnArrowPressed", "DOWN")
+		edit:RunScript("OnArrowPressed", "UP")
+		assert.same({ "DOWN", "UP" }, arrows)
+		box:SetText("ore")
+		edit:RunScript("OnEnterPressed")
+		assert.same({ "ore" }, entered)
+		assert.equals(0, Calls(edit, "ClearFocus"))
+		edit:RunScript("OnEscapePressed")
+		assert.equals(1, escaped)
+		assert.equals("ore", box:GetText())
+	end)
+
+	it("leaves the field on Enter and clears it on Escape without the callbacks", function()
+		local _, UI = Setup()
+		local box = UI:SearchBox(UIParent, { text = "ore" })
+		box.edit:RunScript("OnEnterPressed")
+		assert.equals(1, Calls(box.edit, "ClearFocus"))
+		box.edit:RunScript("OnEscapePressed")
+		assert.equals("", box:GetText())
+	end)
+
+	it("picks a scope from a trigger in its right end, behind a divider", function()
+		local _, UI = Setup()
+		local seen = {}
+		local box = UI:SearchBox(UIParent, {
+			width = 260, scopes = SCOPES, onScopeChange = function(_, scope) seen[#seen + 1] = scope end,
+		})
+		local scope, control = box.scope, box.control
+		assert.equals("all", box:GetScope())
+		assert.equals(control, scope.control:GetParent())
+		assert.same({ "RIGHT", control, "RIGHT", 0, 0 }, State(scope.control).points[1])
+		assert.equals(control:GetHeight(), scope.control:GetHeight())
+		-- No border of its own: the field's is the only one.
+		assert.is_false(State(scope.box.corners.tl).shown)
+		assert.is_true(State(box.divider.textures.strip).shown)
+		-- The text stops before the clear button, which stops before the trigger.
+		assert.same({ "RIGHT", scope.control, "LEFT", -4, 0 }, State(box.clear).points[1])
+		assert.is_true(-State(box.edit).points[2][4] >= scope.control:GetWidth())
+		scope.control:RunScript("OnClick", "LeftButton")
+		assert.is_true(scope:IsOpen())
+		assert.equals(control, State(scope.popup).points[1][2])
+		assert.equals(260, scope.popup:GetWidth())
+		scope.rows[2]:RunScript("OnClick", "LeftButton")
+		assert.equals("names", box:GetScope())
+		assert.same({ "names" }, seen)
+		box:SetScope("notes")
+		assert.equals("notes", box:GetScope())
+		assert.equals("Notes", State(scope.text).text)
+		assert.same({ "names" }, seen)
+		box:SetEnabled(false)
+		assert.is_true(scope.state.disabled)
+	end)
+end)
+
+describe("Select previews #components", function()
+	local FRIZ, MORPHEUS = "Fonts\\FRIZQT__.TTF", "Fonts\\MORPHEUS.TTF"
+	local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
+
+	local function Font(region) return State(region).font[1] end
+
+	-- The x of the last shadow offset set on a font string.
+	local function ShadowX(region)
+		local x
+		for _, call in ipairs(region.__calls) do
+			if call[1] == "SetShadowOffset" then x = call[2] end
+		end
+		return x
+	end
+
+	it("draws an option's label in its font, in the list and in the button", function()
+		local FUI, UI = Setup()
+		local body, size = UI:Font("body")
+		local select = UI:Select(UIParent, {
+			value = "friz",
+			options = {
+				{ value = "friz", label = "Friz Quadrata", font = FRIZ },
+				{ value = "morpheus", label = "Morpheus", font = MORPHEUS },
+				{ value = "plain", label = "Theme font" },
+				{ value = "broken", label = "Missing", font = "" },
+			},
+		})
+		assert.equals(FRIZ, Font(select.text))
+		select:Open()
+		assert.equals(FRIZ, Font(select.rows[1].text))
+		assert.equals(MORPHEUS, Font(select.rows[2].text))
+		assert.equals(size, State(select.rows[2].text).font[2])
+		assert.equals(body, Font(select.rows[3].text))
+		-- A font the client can't load falls back to the theme's.
+		assert.equals(body, Font(select.rows[4].text))
+		select.rows[3]:RunScript("OnClick", "LeftButton")
+		assert.equals(body, Font(select.text))
+	end)
+
+	it("draws a texture strip behind an option's label, and reuses rows without one", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, {
+			value = "bar",
+			options = { { value = "bar", label = "Blizzard", texture = BAR, textureColor = "accent" }, { value = "none", label = "None" } },
+		})
+		assert.is_true(State(select.preview).shown)
+		assert.equals(BAR, State(select.preview).texture)
+		select:Open()
+		local row = select.rows[1]
+		assert.is_true(State(row.preview).shown)
+		assert.equals(BAR, State(row.preview).texture)
+		assert.same(UI.theme.colors.accent, State(row.preview).vertexColor)
+		assert.equals("BORDER", State(row.preview).layer)
+		assert.is_false(State(select.rows[2].preview).shown)
+		-- Readable on the art: a black shadow under the label, none without.
+		assert.equals(1, ShadowX(row.text))
+		assert.equals(0, ShadowX(select.rows[2].text))
+		select:Close()
+		select:SetOptions({ { value = "plain", label = "Plain" } })
+		select:SetValue("plain")
+		assert.is_false(State(select.preview).shown)
+		select:Open()
+		assert.is_false(State(select.rows[1].preview).shown)
+	end)
+
+	it("shows no preview on the button while several options are chosen", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, {
+			multiple = true, values = { a = true, b = true },
+			options = { { value = "a", label = "A", texture = BAR }, { value = "b", label = "B", font = FRIZ } },
+		})
+		assert.is_false(State(select.preview).shown)
+		assert.equals(UI:Font("body"), Font(select.text))
+	end)
+end)
+
+describe("Form control widths #components", function()
+	it("widens and narrows a field, its subtext and its label's line with its frame", function()
+		local _, UI = Setup()
+		for _, kind in ipairs({ "Input", "SearchBox", "TextBox" }) do
+			local field = UI[kind](UI, UIParent, { width = 160, label = "Name", description = "Shown in chat." })
+			field:SetWidth(320)
+			assert.equals(320, field.control:GetWidth(), kind)
+			assert.equals(320, field:GetWidth(), kind)
+			assert.equals(320, field.description:GetFrame():GetWidth(), kind)
+			field:SetSize(200, 10)
+			assert.equals(200, field.control:GetWidth(), kind)
+			-- The height follows what it shows, not the size given.
+			assert.is_true(field:GetHeight() > field.control:GetHeight(), kind)
+		end
+	end)
+
+	it("moves a search box's scope trigger to the field's new right end", function()
+		local _, UI = Setup()
+		local box = UI:SearchBox(UIParent, { width = 200, scopes = { { value = "all", label = "All" } } })
+		local scopeWidth = box.scope.control:GetWidth()
+		box:SetWidth(360)
+		assert.equals(360, box.control:GetWidth())
+		assert.same({ "RIGHT", box.control, "RIGHT", 0, 0 }, State(box.scope.control).points[1])
+		assert.equals(scopeWidth, box.scope.control:GetWidth())
+	end)
+
+	it("stretches a Select's trigger, and its list with it", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, { options = { { value = 1, label = "One" } } })
+		assert.equals(160, select.control:GetWidth())
+		select:SetWidth(300)
+		assert.equals(300, select.control:GetWidth())
+		select:Open()
+		assert.equals(300, select.popup:GetWidth())
+	end)
+
+	it("stretches a slider's track, keeping the value field at the right end and the thumb's place", function()
+		local _, UI = Setup()
+		local slider = UI:Slider(UIParent, { min = 0, max = 10, value = 10, width = 200, description = "The frame's size." })
+		slider:SetWidth(400)
+		assert.equals(400, slider.track:GetWidth())
+		assert.equals(400, slider.description:GetFrame():GetWidth())
+		assert.same({ "TOPRIGHT", slider:GetFrame(), "TOPRIGHT", 0, 0 }, State(slider.field:GetFrame()).points[1])
+		local size = slider.thumb:GetWidth()
+		assert.is_true(math.abs(State(slider.thumb).points[1][4] - (400 - size)) < 1)
+		assert.equals(48, slider.field:GetWidth())
+	end)
+
+	it("follows a size the client gives through two anchors", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, { label = "Anchor", options = { { value = 1, label = "One" } } })
+		-- What the client does once two anchors resolve the frame's width.
+		select:GetFrame():RunScript("OnSizeChanged", 280, 40)
+		assert.equals(280, select.control:GetWidth())
+	end)
+
+	it("wraps a row control's label and subtext at the width it is given", function()
+		local _, UI = Setup()
+		local toggle = UI:Toggle(UIParent, { label = "Glow", description = "A soft light around the frame." })
+		toggle:SetWidth(300)
+		assert.equals(300, toggle:GetWidth())
+		local column = 300 - toggle.track:GetWidth() - 8
+		assert.equals(column, toggle.description:GetFrame():GetWidth())
+		assert.equals(column, toggle.label:GetFrame():GetWidth())
 	end)
 end)

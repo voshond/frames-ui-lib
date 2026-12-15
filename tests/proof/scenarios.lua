@@ -55,6 +55,56 @@ local function ModalOpen()
 	return window
 end
 
+-- The Settings page with its sidebar scrolled down to a chosen row.
+local function SettingsScrolled()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("settings")
+	ns.Gallery.nav:Select("Profiles/Export")
+	return ns.Gallery.window:GetFrame()
+end
+
+-- The Settings page's sidebar mid-scroll: the Frames header pinned to the
+-- top, the Bars header pushing it out.
+local function SettingsPinned()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("settings")
+	ns.Gallery.nav.area:ScrollTo(305, true)
+	return ns.Gallery.window:GetFrame()
+end
+
+-- The Settings page's sidebar alone, pinned header under the box's corner:
+-- the box's lines must draw over it.
+local function NavInBox()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("settings")
+	ns.Gallery.nav.area:ScrollTo(150, true)
+	return ns.Gallery.nav:GetFrame():GetParent()
+end
+
+-- The Settings page with the scoped SearchBox's list open.
+local function ScopeOpen()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("settings")
+	local scope = ns.Gallery.scopedSearch.scope
+	scope:Open()
+	local window = ns.Gallery.window:GetFrame()
+	scope.catcher:SetParent(window)
+	return window
+end
+
+-- The Settings page with a media Select's list open (1: fonts, 2: textures).
+local function MediaOpen(index)
+	return function()
+		local ns = Helpers.LoadGallery()
+		ns.Gallery:Show("settings")
+		local select = ns.Gallery.mediaSelects[index]
+		select:Open()
+		local window = ns.Gallery.window:GetFrame()
+		select.catcher:SetParent(window)
+		return window
+	end
+end
+
 -- One side tab example of the Sketch page, in a theme preset.
 local function SideTab(state, preset)
 	return function()
@@ -83,6 +133,16 @@ return {
 	{ name = "gallery-components-gold", build = Page("components", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components-bagsmith", build = Page("components", "bagsmith"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-windows-bagsmith", build = Page("windows", "bagsmith"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings", build = Page("settings"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-gold", build = Page("settings", "gold"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-bagsmith", build = Page("settings", "bagsmith"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-scrolled", build = SettingsScrolled, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-pinned", build = SettingsPinned, options = { pad = 24, scale = SCALE } },
+	-- Four proof pixels per screen pixel, to see the corner over the header.
+	{ name = "navlist-in-box", build = NavInBox, options = { pad = 12, scale = 4 * SCALE } },
+	{ name = "gallery-settings-scope-open", build = ScopeOpen, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-fonts-open", build = MediaOpen(1), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-textures-open", build = MediaOpen(2), options = { pad = 24, scale = SCALE } },
 	-- Four proof pixels per screen pixel, to check the join texel by texel.
 	{ name = "side-tab-open", build = SideTab("open"), options = { pad = 24, scale = 4 * SCALE } },
 	{ name = "side-tab-closed", build = SideTab("closed"), options = { pad = 24, scale = 4 * SCALE } },
