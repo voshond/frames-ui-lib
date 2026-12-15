@@ -49,12 +49,13 @@ local TIERS = {
 	{ name = "glow", peak = 0.7, reach = 7, outside = true },
 	-- Only inside a box: a soft bevel under the line, over the fill.
 	{ name = "inset", peak = 0.5, reach = 4, inside = true },
-	-- Only inside: a narrow lit band along the line (Box/Rail SetLight), as
-	-- the light running inside Blizzard's chosen tabs. Under a rail it falls
-	-- below the line.
-	-- falloff: the power it fades with (2 by default; 1 keeps it bright
-	-- across the band).
-	{ name = "light", peak = 1, reach = 4.5, falloff = 1, inside = true },
+	-- Only inside: light radiating from the line deep into the box (Box/Rail
+	-- SetLight), as inside Blizzard's chosen tabs; under a rail it falls
+	-- below the line. falloff: the power it fades with (2 by default). core:
+	-- a bright band right at the line, fading over coreReach texels. reach
+	-- stays inside a piece's cell (11.5 texels past its line), so the light
+	-- of an edge and of its corner never overlap.
+	{ name = "light", peak = 0.85, reach = 11.5, falloff = 1.6, core = 0.45, coreReach = 1.5, inside = true },
 }
 
 local DIRECTIONS = {
@@ -399,8 +400,11 @@ local function DrawShadow(shape, tier)
 				local side = shape.base and Side(shape.base, x, y)
 				for _, s in ipairs(segments) do
 					if not shape.base or s.direction == side then
-						local t = Clamp(1 - Distance(x, y, s[1], s[2], s[3], s[4]) / tier.reach)
-						alpha = math.max(alpha, tier.peak * t ^ (tier.falloff or 2))
+						local distance = Distance(x, y, s[1], s[2], s[3], s[4])
+						local t = Clamp(1 - distance / tier.reach)
+						local value = tier.peak * t ^ (tier.falloff or 2)
+						if tier.core then value = value + tier.core * math.exp(-distance / tier.coreReach) end
+						alpha = math.max(alpha, Clamp(value))
 					end
 				end
 				if shape.fade then alpha = alpha * Fade(shape.fade, x, y) end

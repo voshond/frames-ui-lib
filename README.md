@@ -182,9 +182,10 @@ follows chamfers and sharp corners. A selected button glows in the accent colour
 bordered widget.
 
 Light runs inside a line, as inside Blizzard's chosen tabs:
-`box:SetLight(true, token)` and `rail:SetLight(true, token)` draw a lit band
-on each piece's inner side (the shadow art's `light` tier), added in a colour
-token under the line. It follows chamfers and corners in any orientation. On
+`box:SetLight(true, token)` and `rail:SetLight(true, token)` draw light
+radiating from each piece's inner side deep into the box (the shadow art's
+`light` tier: a bright core at the line and a soft falloff over most of a
+cell), added in a colour token under the line. It follows chamfers and corners in any orientation. On
 a box it leaves join and through corners out: the wall's light fades out over
 its last cell on a light foot (`light.foot.<edge>.<end>` in the rail art), as
 a rail's fade end does, so a tab's light runs down its walls and fades at
