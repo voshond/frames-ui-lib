@@ -34,6 +34,8 @@ function ScrollArea:OnCreate(parent, opts)
 	self.frame = frame
 	local scroll = CreateFrame("ScrollFrame", nil, frame)
 	self.scroll = scroll
+	-- A scroll frame clips already; said outright, the proofs clip it too.
+	scroll:SetClipsChildren(true)
 	scroll:EnableMouseWheel(true)
 	scroll:SetScript("OnMouseWheel", function(_, delta) self:Wheel(delta) end)
 	self.content = opts.content or CreateFrame("Frame", nil, scroll)
