@@ -1,4 +1,5 @@
 local _, ns = ...
+local FUI = LibStub("FramesUI-1.0")
 
 --[[
 The design sketch the library started from, built with its pieces: loose
@@ -104,8 +105,69 @@ local function Toast(UI, page)
 	status:SetPoint("TOPLEFT", name:GetFrame(), "BOTTOMLEFT", 0, -3)
 end
 
+local TAB_WIDTH, TAB_HEIGHT = 22, 64
+-- A side tab's shapes: joined to the drawer's right wall, or alone against
+-- the screen's left edge.
+local OPEN = { corners = { tl = "through", bl = "joinChamfer" }, open = { left = true } }
+local CLOSED = { corners = { tl = "through", bl = "through" }, open = { left = true } }
+
+--[[
+A drawer with a side tab, as unit-frames' group tools: open, the tab stands
+on the drawer's right wall, overlapping its wall column, and the wall
+starts under it; closed, the tab sits alone against the screen's edge.
+holder: a frame the example fills, the screen's left edge at its left.
+]]
+local function SideTab(UI, holder, open)
+	local size = UI:BorderSize(holder)
+	local screen = holder:CreateTexture(nil, "BACKGROUND")
+	screen:SetAllPoints()
+	screen:SetColorTexture(1, 1, 1, 1)
+	ns.Gallery.Themed(function() screen:SetVertexColor(UI:ColorRGBA("background")) end)
+	-- Open, the tab's first column is the drawer's wall column.
+	local width = open and TAB_WIDTH + size or TAB_WIDTH
+	local tab = UI:Button(holder, {
+		width = width, height = TAB_HEIGHT, shadow = "outer", halo = "both", inset = false,
+	})
+	local frame = tab:GetFrame()
+	if open then
+		-- The drawer above the tab: its fill covers the tab's shadow inside,
+		-- and the tab's lines still draw above it on the tab's overlay.
+		local layer = CreateFrame("Frame", nil, holder)
+		layer:SetAllPoints()
+		layer:SetFrameLevel(frame:GetFrameLevel() + 2)
+		-- On whole pixels, so the drawer's top line and the tab's meet on one.
+		local drawer = UI:Panel(layer, {
+			width = FUI.Pixel.Snap(holder, 170), height = 132, title = "Party", corners = { tr = false },
+			edgeStart = { right = TAB_HEIGHT }, railEnds = { "tee", "cap" },
+		})
+		drawer:SetPoint("TOPLEFT")
+		frame:SetPoint("TOPLEFT", drawer:GetFrame(), "TOPRIGHT", -size, 0)
+		tab.box:SetShape(OPEN)
+	else
+		frame:SetPoint("TOPLEFT")
+		tab.box:SetShape(CLOSED)
+	end
+	return tab
+end
+
+-- The side tab both ways, each with its caption.
+local function SideTabs(UI, page)
+	local examples = {}
+	for index, open in ipairs({ true, false }) do
+		local holder = CreateFrame("Frame", nil, page)
+		holder:SetSize(open and 230 or 120, 150)
+		holder:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", open and -150 or 0, 24)
+		SideTab(UI, holder, open)
+		local caption = UI:Text(page, { text = open and "Side tab, open" or "Side tab, closed", style = "small" })
+		caption:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", 0, -4)
+		examples[index] = holder
+	end
+	ns.Gallery.sideTabs = { open = examples[1], closed = examples[2] }
+end
+
 local function Build(UI, page)
 	Toast(UI, page)
+	SideTabs(UI, page)
 	local heading = UI:Heading(page, { text = "The sketch", level = 1 })
 	heading:SetPoint("TOPLEFT", 0, 0)
 	Junctions(UI, page)
