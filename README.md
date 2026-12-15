@@ -246,9 +246,10 @@ UI:IconButton(parent, { symbol = "delete", tooltip = "Delete" })
 FUI.Pieces.SetSymbol(texture, "paid", "gold")
 ```
 
-A cell is 40 texels, baked at twice the size it shows at, so 20 pixels is
-its native size. The glyph fills about 0.8 of the cell; the rest is room for
-the shadow. `/fui symbols` shows every symbol beside Blizzard's glyphs.
+A symbol's native size is 20 pixels. Its cell is baked at four times that
+(80 texels), so round ends stay round when it is drawn larger, and it is
+drawn with trilinear filtering. The glyph fills about 0.8 of the cell; the
+rest is room for the shadow. `/fui symbols` shows every symbol beside Blizzard's glyphs.
 
 To add one, put its Material name (fonts.google.com/icons, the Rounded
 style) in the manifest and run the bake. It downloads the SVG into

@@ -7,11 +7,12 @@ Bakes the SVG symbols of symbols/manifest.lua into game art: every symbol in
 every finish, in CELL x CELL cells of Symbols.tga, and their cells in
 Symbols.lua.
 
-A symbol is drawn twice the size it shows at, like Blizzard's -2x atlases:
-its 24-unit design grid spans VIEW texels (a symbol that isn't square
-fits into VIEW x VIEW and keeps its shape), in the middle of a CELL texel
-cell, so a cell drawn at 20 pixels shows a glyph of about 16, the size of
-Blizzard's yellow glyphs.
+A symbol's native size is a 20 pixel cell with a glyph of about 16, the
+size of Blizzard's yellow glyphs. It is baked SCALE times larger, so round
+ends stay round when it is drawn larger than that: its 24-unit design grid
+spans VIEW texels (a symbol that isn't square fits into VIEW x VIEW and
+keeps its shape), in the middle of a CELL texel cell. The edges and the
+shadow are EDGE texels, half a pixel at the native size.
 
 rsvg-convert renders the SVG at SUPER times the bake size, and ImageMagick
 grows it and scales it down into a coverage mask. The finish is drawn here,
@@ -22,8 +23,10 @@ in symbols/svg/ yet).
 
 local MANIFEST = "symbols/manifest.lua"
 local SOURCES = "symbols/svg"
-local CELL, VIEW, SUPER = 40, 32, 4
-local WIDTH = 512
+local SCALE, SUPER = 4, 4
+local CELL, VIEW = 20 * SCALE, 16 * SCALE
+local EDGE = SCALE / 2
+local WIDTH = 1024
 local COLUMNS = math.floor(WIDTH / CELL)
 
 local manifest = dofile(MANIFEST)
@@ -55,7 +58,7 @@ end
 -- Coverage of every texel of the cell, 0 to 1, row by row.
 local function Mask(symbol)
 	local name = symbol[1]
-	local grow = (symbol.grow or 0) * SUPER
+	local grow = (symbol.grow or 0) * SCALE * SUPER
 	local command = string.format(
 		"rsvg-convert -a -w %d -h %d '%s' | magick png:- -alpha extract %s"
 			.. " -background black -gravity center -extent %dx%d -filter Box -resize %dx%d -depth 8 gray:-",
@@ -97,10 +100,10 @@ local function Reader(values)
 	end
 end
 
--- Coverage one texel from (x, y) towards the top-left (-1) or the
--- bottom-right (1), read between texels: a neighbour at (x + 1, y + 1) is
--- 1.4 texels away, and would draw a diagonal edge two texels deep.
-local DIAGONAL = math.sqrt(0.5)
+-- Coverage EDGE texels from (x, y) towards the top-left (-1) or the
+-- bottom-right (1), read between texels: a neighbour at (x + EDGE, y + EDGE)
+-- is 1.4 times further, and would draw a diagonal edge too deep.
+local DIAGONAL = math.sqrt(0.5) * EDGE
 local function Toward(At, x, y, side)
 	local sx, sy = x + side * DIAGONAL, y + side * DIAGONAL
 	local x0, y0 = math.floor(sx), math.floor(sy)
@@ -110,30 +113,34 @@ local function Toward(At, x, y, side)
 	return top * (1 - fy) + bottom * fy
 end
 
--- The shadow's coverage: the mask one texel down and right, grown by one
--- texel and softened by a 3x3 blur.
+-- A new grid with value(At, x, y) in every texel.
+local function Map(At, value)
+	local values = {}
+	for y = 0, CELL - 1 do
+		for x = 0, CELL - 1 do values[y * CELL + x + 1] = value(At, x, y) end
+	end
+	return Reader(values)
+end
+
+local function Dilate(At, x, y)
+	return math.max(At(x, y), At(x - 1, y), At(x + 1, y), At(x, y - 1), At(x, y + 1))
+end
+
+local function Blur(At, x, y)
+	local sum = 0
+	for dy = -1, 1 do
+		for dx = -1, 1 do sum = sum + At(x + dx, y + dy) * (2 - math.abs(dx)) * (2 - math.abs(dy)) end
+	end
+	return sum / 16
+end
+
+-- The shadow's coverage: the mask EDGE texels down and right, grown by EDGE
+-- texels and softened as much.
 local function ShadowMask(At)
-	local grown = {}
-	for y = 0, CELL - 1 do
-		for x = 0, CELL - 1 do
-			local sx, sy = x - 1, y - 1
-			grown[y * CELL + x + 1] = math.max(At(sx, sy), At(sx - 1, sy), At(sx + 1, sy), At(sx, sy - 1), At(sx, sy + 1))
-		end
-	end
-	local Grown = Reader(grown)
-	local blurred = {}
-	for y = 0, CELL - 1 do
-		for x = 0, CELL - 1 do
-			local sum = 0
-			for dy = -1, 1 do
-				for dx = -1, 1 do
-					sum = sum + Grown(x + dx, y + dy) * (2 - math.abs(dx)) * (2 - math.abs(dy))
-				end
-			end
-			blurred[y * CELL + x + 1] = sum / 16
-		end
-	end
-	return Reader(blurred)
+	local shadow = Map(At, function(_, x, y) return At(x - EDGE, y - EDGE) end)
+	for _ = 1, EDGE do shadow = Map(shadow, Dilate) end
+	for _ = 1, EDGE do shadow = Map(shadow, Blur) end
+	return shadow
 end
 
 -- The finished cell: pixels[y * CELL + x + 1] = { r, g, b, a }, straight alpha.

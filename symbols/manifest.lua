@@ -6,18 +6,17 @@ symbol's name is its Material name (fonts.google.com/icons). Other SVGs go
 into symbols/svg/ by hand, under a name Material doesn't use. The bake
 downloads a missing source into symbols/svg/; commit it with the art.
 
-grow thickens a symbol by that many texels of the bake (a cell is 40
-texels, drawn at half size): Blizzard's yellow glyphs are about twice as
-heavy as Material's thin strokes, so plus, check and chevrons grow. Solid
-symbols need none.
+grow thickens a symbol by that many pixels at its native size (a 20 pixel
+cell): Blizzard's yellow glyphs are about twice as heavy as Material's thin
+strokes, so plus, check and chevrons grow. Solid symbols need none.
 
 A finish is the look baked over every symbol, after Blizzard's yellow
 glyphs (common-dropdown-icon-*, common-button-list-plus):
 - top, bottom: the fill's gradient, from the top-left to the bottom-right
   (tilt: how far it leans from top to bottom towards the diagonal)
-- light: the edge facing the top-left, one texel; edge: the edge facing the
-  bottom-right
-- shadow: the alpha of a hard black shadow, one texel down and right
+- light: the edge facing the top-left, half a pixel; edge: the edge facing
+  the bottom-right
+- shadow: the alpha of a hard black shadow, half a pixel down and right
 ]]
 return {
 	source = "https://unpkg.com/@material-symbols/svg-700@0.51.0/rounded/%s.svg",
@@ -39,18 +38,18 @@ return {
 		},
 	},
 	symbols = {
-		{ "chevron_left", grow = 2 },
-		{ "chevron_right", grow = 2 },
-		{ "keyboard_arrow_down", grow = 2 },
-		{ "keyboard_arrow_up", grow = 2 },
-		{ "add", grow = 2 },
-		{ "remove", grow = 2 },
-		{ "check", grow = 2 },
-		{ "close", grow = 2 },
-		{ "search", grow = 0.5 },
+		{ "chevron_left", grow = 1 },
+		{ "chevron_right", grow = 1 },
+		{ "keyboard_arrow_down", grow = 1 },
+		{ "keyboard_arrow_up", grow = 1 },
+		{ "add", grow = 1 },
+		{ "remove", grow = 1 },
+		{ "check", grow = 1 },
+		{ "close", grow = 1 },
+		{ "search", grow = 0.25 },
 		{ "filter_alt" },
-		{ "sort", grow = 0.5 },
-		{ "refresh", grow = 0.5 },
+		{ "sort", grow = 0.25 },
+		{ "refresh", grow = 0.25 },
 		{ "edit" },
 		{ "delete" },
 		{ "settings" },
@@ -72,7 +71,7 @@ return {
 		{ "swords" },
 		{ "shield" },
 		-- The open and close chevron of platform-fe's feedback ribbon.
-		{ "ribbon_chevron_left", grow = 1 },
-		{ "ribbon_chevron_right", grow = 1 },
+		{ "ribbon_chevron_left", grow = 0.5 },
+		{ "ribbon_chevron_right", grow = 0.5 },
 	},
 }

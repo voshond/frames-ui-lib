@@ -3,7 +3,7 @@ local FUI = LibStub("FramesUI-1.0")
 if not FUI.__building then return end
 
 FUI.Atlas.symbols = {
-	file = "Symbols", width = 512, height = 256, cell = 40,
+	file = "Symbols", width = 1024, height = 512, cell = 80,
 	order = {
 		"chevron_left",
 		"chevron_right",
