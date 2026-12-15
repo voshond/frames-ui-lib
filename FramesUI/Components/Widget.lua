@@ -30,6 +30,8 @@ function Widget:New(context, parent, opts)
 	widget:OnCreate(parent, widget.opts)
 	context:Register(widget)
 	widget:Apply()
+	-- The borders of boxes around it stay above it.
+	FUI.Pieces.RaiseAbove(widget.frame)
 	return widget
 end
 
