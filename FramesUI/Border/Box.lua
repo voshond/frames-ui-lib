@@ -78,6 +78,12 @@ local CORNERS = {
 	bl = { point = "BOTTOMLEFT", edges = { "bottom", "left" }, join = "join.left", side = { left = "join.se" } },
 	br = { point = "BOTTOMRIGHT", edges = { "bottom", "right" }, join = "join.right", side = { right = "join.sw" } },
 }
+--[[
+A chamfered side join's cut adds a notch to the inside that neither the
+tab's fill nor the joined box's reaches: 2 x 2 texels from the turn's node
+towards the cut, at these texels of the corner's cell.
+]]
+local NOTCHES = { tl = { 11, 1 }, tr = { 1, 1 }, bl = { 11, 11 }, br = { 1, 11 } }
 local CORNER_ORDER = { "tl", "tr", "bl", "br" }
 local EDGE_ORDER = { "top", "bottom", "left", "right" }
 -- The corners at an edge's start (top or left end) and its end.
@@ -92,6 +98,7 @@ function Box:New(context, host, opts)
 	local box = setmetatable({
 		context = context, host = host, opts = opts or {}, id = nextId,
 		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {},
+		notches = {}, notched = {},
 	}, self)
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
@@ -186,6 +193,7 @@ function Box:ApplyCorner(corner, size, texel)
 	local style = CornerStyle(self.opts, corner)
 	local spec = CORNERS[corner]
 	local texture = Owned(self, self.corners, corner, "line")
+	self.notched[corner] = false
 	local variant = self:Variant(spec.top)
 	local shadowName
 	if style == "chamfer" then
@@ -200,6 +208,7 @@ function Box:ApplyCorner(corner, size, texel)
 		-- A side tab's top corner is its top edge; a rail join shines on request.
 		local shine = side and spec.top and self.opts.shine or not side and self.opts.joinShine
 		Pieces.SetRail(texture, shadowName .. (shine and ".shine" or ""))
+		self.notched[corner] = side and style == "joinChamfer"
 	elseif style == "through" then
 		CheckThrough(self.opts, corner)
 	elseif style ~= false then
@@ -283,6 +292,23 @@ function Box:ApplyFill(size)
 		fill:SetColorTexture(1, 1, 1, 1)
 	end
 	fill:SetShown(self.fillToken ~= false and self.shown ~= false)
+	self:ApplyNotches()
+end
+
+-- The fill in the notches of chamfered side joins (see NOTCHES).
+function Box:ApplyNotches()
+	local _, texel = self:GetMetrics()
+	for corner, at in pairs(NOTCHES) do
+		local notch = self.notches[corner]
+		if self.notched[corner] then
+			notch = notch or Owned(self, self.notches, corner, "fill")
+			notch:ClearAllPoints()
+			notch:SetPoint("TOPLEFT", self.corners[corner], "TOPLEFT", at[1] * texel, -at[2] * texel)
+			notch:SetSize(2 * texel, 2 * texel)
+			notch:SetColorTexture(1, 1, 1, 1)
+		end
+		if notch then notch:SetShown(self.notched[corner] and self.fillToken ~= false and self.shown ~= false) end
+	end
 end
 
 --[[
@@ -368,6 +394,7 @@ function Box:ApplyColors()
 	end
 	local function WriteFill(r, g, b, a)
 		if self.fill then self.fill:SetVertexColor(r, g, b, a) end
+		for _, notch in pairs(self.notches) do notch:SetVertexColor(r, g, b, a) end
 	end
 	local border = context:Color(self.borderToken)
 	local fill = self.fillToken and context:Color(self.fillToken)
@@ -400,6 +427,7 @@ function Box:SetShown(shown)
 		texture:SetShown(shown and self.opts.inset and self.outline[key] ~= nil or false)
 	end
 	if self.fill then self.fill:SetShown(shown and self.fillToken ~= false) end
+	for key, notch in pairs(self.notches) do notch:SetShown(shown and self.notched[key] and self.fillToken ~= false) end
 end
 
 function Box:Release()
