@@ -114,7 +114,7 @@ local function Toggles(UI, page, x, y)
 	Section(UI, page, "Toggles", x, y)
 	local specs = {
 		{ label = "Show glow", description = "A soft light around the frame.", value = true },
-		{ label = "Hide in combat", value = false },
+		{ label = "Hide in combat", value = false, error = "Combat hides the whole frame." },
 		{ label = "Hover", value = true, state = "hover" },
 		{ label = "Locked (disabled)", value = true, state = "disabled" },
 		{ label = "Off (disabled)", value = false, state = "disabled" },
@@ -183,6 +183,22 @@ local function Media(UI, page, x, y)
 	local textures = UI:Select(page, { width = 180, label = "Bar texture", options = TEXTURES, value = "blizzard" })
 	textures:SetPoint("TOPLEFT", x, -(y + fonts:GetHeight() + 14))
 	ns.Gallery.mediaSelects = { fonts, textures }
+	return y + fonts:GetHeight() + 14 + textures:GetHeight() + 14
+end
+
+-- A field's error, in place of its description, and a disabled field.
+local function States(UI, page, x, y, disabledX, disabledY)
+	Section(UI, page, "States", x, y)
+	local invalid = UI:Input(page, {
+		width = 220, label = "Frame name", text = "x", description = "2 to 12 letters.",
+		error = "Names are 2 to 12 letters.",
+	})
+	invalid:SetPoint("TOPLEFT", x, -(y + 24))
+	local disabled = UI:Input(page, {
+		width = 180, label = "Profile file", description = "Set by your account.", text = "Default", disabled = true,
+	})
+	disabled:SetPoint("TOPLEFT", disabledX, -disabledY)
+	ns.Gallery.states = { invalid, disabled }
 end
 
 local function Build(UI, page)
@@ -191,7 +207,8 @@ local function Build(UI, page)
 	local swatches = Swatches(UI, page, NAV_WIDTH + 24 + COLUMN + 20)
 	Toggles(UI, page, NAV_WIDTH + 24 + COLUMN + 20, swatches + 10)
 	local fields = Fields(UI, page, NAV_WIDTH + 24 + 2 * COLUMN + 10)
-	Media(UI, page, NAV_WIDTH + 24 + 2 * COLUMN + 10, fields)
+	local media = Media(UI, page, NAV_WIDTH + 24 + 2 * COLUMN + 10, fields)
+	States(UI, page, NAV_WIDTH + 24, 420, NAV_WIDTH + 24 + 2 * COLUMN + 10, media)
 end
 
 ns.Gallery:AddPage("settings", "Settings", Build)

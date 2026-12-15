@@ -74,7 +74,7 @@ end
 function Checkbox:ApplyState()
 	local styles = self.context.theme.checkbox
 	local style = styles[self:GetStateName(styles)] or styles.normal
-	self.box:SetColors(style.fill, style.border)
+	self.box:SetColors(style.fill, self:ErrorBorder(style.border))
 	FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.pressed and not self.state.disabled)
 	self.check:SetShown(self.state.checked == true)
 	self.check:SetAtlas(self.state.disabled and "checkmark-minimal-disabled" or "checkmark-minimal")

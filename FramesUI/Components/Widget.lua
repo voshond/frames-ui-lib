@@ -160,41 +160,71 @@ function Widget.AttachTooltip(frame, title, text)
 end
 
 --[[
-Form text, as shadcn's FormLabel and FormDescription: opts.label and
-opts.description (muted small text, wrapped).
+Form text, as shadcn's FormLabel, FormDescription and FormMessage. A
+control is a stack of three parts:
 
-Fields (Input, SearchBox, TextBox, Select) take the label above the control
-and the description under it, at the control's width: WrapField puts the
-control in a frame of its own when there is either, and LayoutField stacks
-them once the control has its size. Row controls (Checkbox, Toggle,
-ColorSwatch) keep their label beside them and stack the description under
-it with LayoutDescription; the Slider stacks it under its track. Either way
-the widget is as tall as what it shows.
+1. The label (opts.label): small, medium weight, muted (text style
+   formLabel). Fields put it above the control; row controls (Checkbox,
+   Toggle, ColorSwatch) keep their own label beside it.
+2. The control.
+3. The subtext: the description (opts.description; text style description,
+   smaller and muted, wrapped at the control's width) or, while there is
+   one, the error in the danger colour. Fields put it under the control,
+   the Slider under its track, row controls under their label, lined up
+   with it.
+
+SetError(text) (or opts.error) turns the control's border to the danger
+colour and shows the text in place of the description; SetError(nil) puts
+the description back. Disabled, the label and the subtext stay readable,
+dimmed. The widget is as tall as what it shows.
+
+Fields (Input, SearchBox, TextBox, Select) are wrapped: self.frame holds the
+label, the control (self.control) and the subtext. form = false leaves a
+field bare, for one inside another widget (a Slider's value field).
 ]]
 local LABEL_GAP, DESCRIPTION_GAP = 4, 4
+-- How visible a disabled control's label and subtext stay.
+local DISABLED_TEXT_ALPHA = 0.55
 
--- The label (with label = true) and the description on `parent`.
-function Widget:CreateFormText(parent, label)
-	if label and self.opts.label then self.label = self.context:Text(parent, { text = self.opts.label, style = "label" }) end
-	if self.opts.description then
-		self.description = self.context:Text(parent, {
-			text = self.opts.description, style = "small", wrap = true, justifyV = "TOP",
-		})
+-- The label (with label = true, in labelStyle) and the subtext on `parent`.
+function Widget:CreateFormText(parent, label, labelStyle)
+	self.formParent = parent
+	if label and self.opts.label then
+		self.label = self.context:Text(parent, { text = self.opts.label, style = labelStyle or "label" })
 	end
+	self.errorText = self.opts.error
+	self:UpdateSubtext()
 end
 
--- The frame a field's widget is: its control, or a frame holding the
--- control with its label and description.
+-- The error while there is one, else the description.
+function Widget:SubtextText()
+	return self.errorText or self.opts.description
+end
+
+-- Shows the subtext, made the first time there is one to show.
+function Widget:UpdateSubtext()
+	local text = self:SubtextText()
+	if text and not self.description and self.formParent then
+		self.description = self.context:Text(self.formParent, { style = "description", wrap = true, justifyV = "TOP" })
+	end
+	if not self.description then return end
+	self.description:SetText(text or "")
+	self.description:SetShown(text ~= nil)
+	self.description:SetColor(self.errorText and "danger" or nil)
+end
+
+-- The frame a field's widget is: a frame holding the control with its
+-- label and subtext, or with form = false the control itself.
 function Widget:WrapField(control)
 	self.control = control
-	if not (self.opts.label or self.opts.description) then return control end
+	if self.opts.form == false then return control end
 	local frame = CreateFrame("Frame", nil, control:GetParent())
 	control:SetParent(frame)
-	self:CreateFormText(frame, true)
+	self:CreateFormText(frame, true, "formLabel")
 	return frame
 end
 
--- Stacks a wrapped field: label, control, description; sizes the frame.
+-- Stacks a wrapped field: label, control, subtext; sizes the frame.
 function Widget:LayoutField()
 	local control, frame = self.control, self.frame
 	if not control or control == frame then return end
@@ -212,16 +242,33 @@ function Widget:LayoutField()
 end
 
 --[[
-Puts the description `top` units under the top of `frame`, `left` in, and
+Puts the subtext `top` units under the top of `frame`, `left` in, and
 `width` wide. Returns the height it adds under `top` (none without one).
 ]]
 function Widget:LayoutDescription(frame, left, top, width)
-	if not self.description then return 0 end
+	if not self:SubtextText() then return 0 end
 	local text = self.description:GetFrame()
 	self.description:SetWidth(width)
 	self.description:ClearAllPoints()
 	self.description:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -(top + DESCRIPTION_GAP))
 	return DESCRIPTION_GAP + Widget.TextHeight(text)
+end
+
+-- Shows `text` as the control's error (nil: none, the description again).
+function Widget:SetError(text)
+	if text == "" then text = nil end
+	self.errorText = text
+	self:UpdateSubtext()
+	self:Apply()
+end
+
+function Widget:GetError()
+	return self.errorText
+end
+
+-- A border colour token, or the danger colour while there is an error.
+function Widget:ErrorBorder(token)
+	return self.errorText and "danger" or token
 end
 
 -- How wide a row control's text column wraps without a width of its own.
@@ -238,7 +285,8 @@ control. Sizes the widget's frame to all of it.
 function Widget:LayoutRow(control, gap)
 	local frame = self.frame
 	local width, height = control:GetWidth() or 0, control:GetHeight() or 0
-	local stacked = self.opts.width ~= nil or self.description ~= nil
+	local subtext = self:SubtextText() ~= nil
+	local stacked = self.opts.width ~= nil or subtext
 	local point = stacked and "TOPLEFT" or "LEFT"
 	control:ClearAllPoints()
 	control:SetPoint(point, frame, point, 0, 0)
@@ -261,17 +309,18 @@ function Widget:LayoutRow(control, gap)
 			textWidth = Widget.TextWidth(self.label:GetFrame())
 		end
 		bottom = bottom + self:LayoutDescription(frame, width + gap, bottom, column)
-		if self.description then textWidth = column end
+		if subtext then textWidth = column end
 		frameWidth = self.opts.width or (width + gap + math.min(column, textWidth))
 		frameHeight = math.max(height, bottom)
 	end
 	frame:SetSize(frameWidth, frameHeight)
 end
 
--- Greys the label and the description out with the widget.
+-- Dims the label and the subtext with the widget; they stay readable.
 function Widget:ApplyFormState()
-	if self.label then self.label:SetState("disabled", self.state.disabled) end
-	if self.description then self.description:SetState("disabled", self.state.disabled) end
+	local alpha = self.state.disabled and DISABLED_TEXT_ALPHA or 1
+	if self.label then self.label:GetFrame():SetAlpha(alpha) end
+	if self.description then self.description:GetFrame():SetAlpha(alpha) end
 end
 
 function Widget:ReleaseFormText()

@@ -70,7 +70,7 @@ function Toggle:ApplyState()
 	local disabled = self.state.disabled
 	local active = self.state.hover or self.state.pressed
 	local track = disabled and styles.disabled or (self.value and styles.on or styles.off)[active and "hover" or "normal"]
-	self.box:SetColors(track.fill, track.border)
+	self.box:SetColors(track.fill, self:ErrorBorder(track.border))
 	local knob = styles.knob[(disabled and "disabled") or (active and "hover") or "normal"]
 	self.knobBox:SetColors(knob.fill, knob.border)
 	self:ApplyFormState()

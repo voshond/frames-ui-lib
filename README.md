@@ -148,13 +148,20 @@ option.
 | Modal | `UI:Modal(UIParent, { title, text, primary = { text, onClick }, secondary, onClose })`, then `:Open()` |
 | DragHandle, ResizeGrip | `UI:DragHandle(parent, { target })` moves `target`, `UI:ResizeGrip(parent, { target, minWidth, minHeight })` sizes it |
 
-Form controls take `label` and `description` (muted small text, wrapped), as
-shadcn's FormLabel and FormDescription. Input, SearchBox, TextBox and Select
-put the label above the field and the description under it, at the field's
-width; the widget's frame then holds all three and `widget.control` is the
-field. Checkbox, Toggle and ColorSwatch put the description under the label
-beside them, in a column `width` wide (240 by default). The Slider puts it
-under its track. Every widget is as tall as what it shows.
+Form controls are a stack of three parts, as shadcn's FormLabel,
+FormDescription and FormMessage: the `label` (small, medium weight, muted),
+the control, and the subtext (`description`: smaller, muted, wrapped at the
+control's width). Input, SearchBox, TextBox and Select put the label above the
+field and the subtext under it: the widget's frame holds all three and
+`widget.control` is the field (`form = false` leaves a field bare, for one
+inside another widget). The Slider puts the subtext under its track.
+Checkbox, Toggle and ColorSwatch keep the label beside them and put the
+subtext under the label, lined up with it, in a column `width` wide (240 by
+default). `:SetError(text)` (or `error = text`) turns the control's border to
+the danger colour and shows the text in red in place of the description;
+`:SetError(nil)` puts the description back. Disabled, a control greys out and
+its label and subtext dim but stay readable. Every widget is as tall as what
+it shows.
 
 Text uses Roboto Condensed, as unit-frames does: Bold for titles and headings,
 Medium for labels and buttons, Regular for body text. Theme `fonts.faces` takes

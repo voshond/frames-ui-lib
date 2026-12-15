@@ -118,8 +118,8 @@ end
 function Input:ApplyState()
 	local styles = self.context.theme.input
 	local style = styles[self:GetStateName(styles)] or styles.normal
-	self.box:SetColors(style.fill, style.border)
-	self.box:SetGlow(style.glow ~= nil, style.glow)
+	self.box:SetColors(style.fill, self:ErrorBorder(style.border))
+	self.box:SetGlow(style.glow ~= nil, style.glow and self:ErrorBorder(style.glow))
 	self.placeholder:SetTextColor(self.context:ColorRGBA(self.state.disabled and "textDisabled" or "textMuted"))
 	Motion.Color(self.context, self.edit, "text", self.context:Color(style.text), function(r, g, b, a)
 		self.edit:SetTextColor(r, g, b, a)
@@ -207,7 +207,7 @@ end
 function SearchBox:CreateScope(opts)
 	local control = self.control
 	self.scope = self.context:Select(control, {
-		bare = true, anchor = control, options = opts.scopes,
+		bare = true, form = false, anchor = control, options = opts.scopes,
 		value = opts.scope == nil and opts.scopes[1] and opts.scopes[1].value or opts.scope,
 		onChange = function(_, scope)
 			if self.opts.onScopeChange then self.opts.onScopeChange(self, scope) end

@@ -26,6 +26,8 @@ Theme.defaults = {
 		surface = { 0.13, 0.13, 0.15, 1 },
 		surfaceHover = { 0.19, 0.19, 0.22, 1 },
 		surfacePressed = { 0.09, 0.09, 0.11, 1 },
+		-- A disabled control's fill: dimmer than any other.
+		surfaceDisabled = { 0.09, 0.09, 0.1, 0.6 },
 		selected = { 0.31, 0.64, 1, 0.22 },
 		border = { 0.5, 0.5, 0.5, 1 },
 		borderHover = { 0.75, 0.75, 0.75, 1 },
@@ -84,6 +86,9 @@ Theme.defaults = {
 		muted = { font = "body", face = "regular", color = "textMuted" },
 		label = { font = "label", face = "medium", color = "text" },
 		small = { font = "small", face = "regular", color = "textMuted" },
+		-- A field's label above it, and the subtext under a control.
+		formLabel = { font = "label", face = "medium", color = "textMuted" },
+		description = { font = "small", face = "regular", color = "textMuted" },
 	},
 	spacing = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16, xxl = 24 },
 	-- Control heights; a control is at least two border sizes tall.
@@ -134,14 +139,14 @@ Theme.defaults = {
 		hover = { fill = "surfaceHover", border = "borderHover" },
 		pressed = { fill = "surfacePressed", border = "borderHover" },
 		checked = { fill = "surface", border = "borderHover" },
-		disabled = { fill = "surface", border = "borderDisabled" },
+		disabled = { fill = "surfaceDisabled", border = "borderDisabled" },
 	},
 	-- Text fields: Input, SearchBox and the Select button.
 	input = {
 		normal = { fill = "background", border = "border", text = "text" },
 		hover = { fill = "background", border = "borderHover", text = "text" },
 		focused = { fill = "background", border = "accent", text = "heading", glow = "accent" },
-		disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
+		disabled = { fill = "surfaceDisabled", border = "borderDisabled", text = "textDisabled" },
 	},
 	-- Drag handles and resize grips: the colour of their glyph.
 	handle = {
@@ -190,7 +195,7 @@ Theme.defaults = {
 	toggle = {
 		on = { normal = { fill = "toggleOn", border = "border" }, hover = { fill = "toggleOnHover", border = "borderHover" } },
 		off = { normal = { fill = "toggleOff", border = "border" }, hover = { fill = "toggleOffHover", border = "borderHover" } },
-		disabled = { fill = "surface", border = "borderDisabled" },
+		disabled = { fill = "surfaceDisabled", border = "borderDisabled" },
 		knob = {
 			normal = { fill = "surface", border = "borderHover" },
 			hover = { fill = "surfaceHover", border = "borderStrong" },

@@ -114,8 +114,8 @@ end
 function Select:ApplyState()
 	local styles = self.context.theme.input
 	local style = styles[self:GetStateName(styles)] or styles.normal
-	self.box:SetColors(style.fill, style.border)
-	self.box:SetGlow(style.glow ~= nil, style.glow)
+	self.box:SetColors(style.fill, self:ErrorBorder(style.border))
+	self.box:SetGlow(style.glow ~= nil, style.glow and self:ErrorBorder(style.glow))
 	local state = self.state
 	FUI.Highlight.SetWash(self.context, self.wash, state.hover and not state.focused and not state.disabled)
 	local empty = next(self.values) == nil

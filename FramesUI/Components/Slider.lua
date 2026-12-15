@@ -51,9 +51,9 @@ function Slider:OnCreate(parent, opts)
 	self.step = opts.step or 1
 	self:SetBounds(opts.min or 0, opts.max or 1)
 	self.value = self:Normalize(opts.value or self.min)
-	self:CreateFormText(frame, true)
+	self:CreateFormText(frame, true, "formLabel")
 	self.field = self.context:Input(frame, {
-		width = FIELD_WIDTH, height = FIELD_HEIGHT, corners = opts.corners, disabled = opts.disabled,
+		width = FIELD_WIDTH, height = FIELD_HEIGHT, corners = opts.corners, disabled = opts.disabled, form = false,
 		onSubmit = function(_, text) self:Submit(text) end,
 	})
 	local edit = self.field.edit
@@ -115,7 +115,7 @@ end
 function Slider:ApplyState()
 	local styles = self.context.theme.slider
 	local disabled = self.state.disabled
-	self.box:SetColors(styles.track.fill, styles.track.border)
+	self.box:SetColors(styles.track.fill, self:ErrorBorder(styles.track.border))
 	self.bar:SetVertexColor(self.context:ColorRGBA(disabled and styles.fill.disabled or styles.fill.normal))
 	local style = styles[self:GetStateName(styles)] or styles.normal
 	self.thumbBox:SetColors(style.fill, style.border)

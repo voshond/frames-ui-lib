@@ -118,8 +118,8 @@ end
 function ColorSwatch:ApplyState()
 	local styles = self.context.theme.swatch
 	local style = styles[self:GetStateName(styles)] or styles.normal
-	self.box:SetColors(false, style.border)
-	self.box:SetGlow(style.glow ~= nil, style.glow)
+	self.box:SetColors(false, self:ErrorBorder(style.border))
+	self.box:SetGlow(style.glow ~= nil, style.glow and self:ErrorBorder(style.glow))
 	for _, check in ipairs(self.checks) do
 		check:SetVertexColor(self.context:ColorRGBA(styles.backing[check.tone or 1]))
 	end
