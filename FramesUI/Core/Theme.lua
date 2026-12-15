@@ -202,6 +202,8 @@ Theme.defaults = {
 		selected = { fill = "selected", text = "heading", marker = "accent" },
 		disabled = { fill = "transparent", text = "textDisabled" },
 		header = { fill = "transparent", text = "category", rail = "border", halo = "category", backing = "background" },
+		-- The chevron of an item with deeper items.
+		toggle = { normal = "textMuted", hover = "heading" },
 	},
 	-- A SplitPanel's rails and their grips: at rest, under the mouse, dragged.
 	split = { normal = "border", hover = "borderHover", dragging = "accent" },

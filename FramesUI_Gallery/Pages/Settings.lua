@@ -28,7 +28,8 @@ local function NavItems()
 		local name, entries = category[1], category[2]
 		items[#items + 1] = { id = name, text = name, header = true }
 		for index, entry in ipairs(entries) do
-			items[#items + 1] = { id = name .. "/" .. entry, text = entry }
+			-- Party starts collapsed, so both chevrons show.
+			items[#items + 1] = { id = name .. "/" .. entry, text = entry, collapsed = entry == "Party" or nil }
 			if index % 3 == 0 then
 				items[#items + 1] = { id = name .. "/" .. entry .. "/text", text = "Text", depth = 1 }
 				items[#items + 1] = { id = name .. "/" .. entry .. "/icon", text = "Icon", depth = 1 }

@@ -1396,6 +1396,57 @@ describe("NavList #components", function()
 		assert.is_true(overlay:GetFrameLevel() > Deepest(holder))
 	end)
 
+	it("collapses an item's deeper items from its chevron, and still chooses it on a row click", function()
+		local FUI, UI = Setup()
+		local seen, toggled = {}, {}
+		local nav = UI:NavList(UIParent, {
+			items = Items(2), height = 600,
+			onSelect = function(_, id) seen[#seen + 1] = id end,
+			onToggle = function(_, id, collapsed) toggled[#toggled + 1] = { id, collapsed } end,
+		})
+		local parent = RowOf(nav, "1.5")
+		assert.is_true(State(parent.toggle).shown)
+		assert.is_false(State(RowOf(nav, "1.4").toggle).shown)
+		assert.is_false(State(RowOf(nav, "c1").toggle).shown)
+		assert.equals(22 * 20, nav.area:GetContentHeight())
+		parent.toggle:RunScript("OnClick", "LeftButton")
+		assert.same({ { "1.5", true } }, toggled)
+		assert.is_true(nav:IsCollapsed("1.5"))
+		assert.equals(17 * 20, nav.area:GetContentHeight())
+		assert.is_nil(RowOf(nav, "1.6"))
+		assert.equals("c2", nav.shown[nav:IndexOf("1.5") + 1].id)
+		assert.same({}, seen)
+		-- Collapsed, its chevron points down.
+		local symbols = FUI.Atlas.symbols
+		local cell = symbols.finishes.plain.keyboard_arrow_down
+		assert.equals(cell[1] * symbols.cell / symbols.width, State(RowOf(nav, "1.5").toggle.icon).texCoords[1])
+		RowOf(nav, "1.5"):RunScript("OnClick", "LeftButton")
+		assert.same({ "1.5" }, seen)
+		assert.is_true(nav:IsCollapsed("1.5"))
+		nav:SetCollapsed("1.5", false)
+		assert.equals(22 * 20, nav.area:GetContentHeight())
+		assert.equals(1, #toggled)
+	end)
+
+	it("starts collapsed on request, and Select expands what hides the item", function()
+		local _, UI = Setup()
+		local items = Items(1)
+		items[6].collapsed = true
+		local toggled = 0
+		local nav = UI:NavList(UIParent, { items = items, height = 600, onToggle = function() toggled = toggled + 1 end })
+		assert.is_true(nav:IsCollapsed("1.5"))
+		assert.is_nil(nav:IndexOf("1.8"))
+		nav:Select("1.8")
+		assert.is_false(nav:IsCollapsed("1.5"))
+		assert.equals(9, nav:IndexOf("1.8"))
+		assert.equals("1.8", nav:GetValue())
+		assert.equals(0, toggled)
+		-- New items keep the state their ids had.
+		nav:SetCollapsed("1.5", true)
+		nav:SetItems(Items(1))
+		assert.is_true(nav:IsCollapsed("1.5"))
+	end)
+
 	it("takes new items, and keeps a short list's rows without a bar", function()
 		local _, UI = Setup()
 		local nav = UI:NavList(UIParent, { items = Items(12), value = "1.1", height = 200 })
