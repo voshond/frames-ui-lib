@@ -2143,3 +2143,87 @@ describe("Input view #components", function()
 		assert.equals("1.50", slider.field:GetText())
 	end)
 end)
+
+describe("SplitPanel pane visibility #components", function()
+	local PANES = {
+		{ key = "nav", size = 150, min = 100, max = 200 },
+		{ key = "main", min = 200 },
+		{ key = "info", size = 150, min = 120 },
+	}
+
+	local function Split(UI, parent)
+		local panes = {}
+		for index, pane in ipairs(PANES) do panes[index] = { key = pane.key, size = pane.size, min = pane.min, max = pane.max } end
+		return UI:SplitPanel(parent or UIParent, { width = 600, height = 300, panes = panes })
+	end
+
+	local function Near(expected, actual)
+		assert.is_true(math.abs(expected - actual) < 0.75, ("expected about %s, got %s"):format(expected, actual))
+	end
+
+	it("hides a pane and its rail, and the others take the room", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		local before = { split.panes[1]:GetWidth(), split.panes[2]:GetWidth() }
+		split:SetPaneShown("info", false)
+		assert.is_false(split:IsPaneShown("info"))
+		assert.is_false(State(split.panes[3]).shown)
+		assert.is_false(State(split.dividers[2]).shown)
+		assert.is_false(State(split.dividers[2].rail.textures.strip).shown)
+		assert.is_true(State(split.dividers[1]).shown)
+		Near(150, split.panes[1]:GetWidth())
+		Near(split:Room() - 150, split.panes[2]:GetWidth())
+		split:SetPaneShown("info", true)
+		assert.is_true(split:IsPaneShown("info"))
+		Near(before[1], split.panes[1]:GetWidth())
+		Near(before[2], split.panes[2]:GetWidth())
+		assert.is_true(State(split.dividers[2]).shown)
+	end)
+
+	it("gives the leftover space to the last shown pane while the flexible one is hidden", function()
+		local _, UI = Setup()
+		local resized = {}
+		local split = Split(UI)
+		split.opts.onResize = function(_, sizes) resized[#resized + 1] = sizes end
+		split:SetPaneShown("main", false)
+		Near(150, split.panes[1]:GetWidth())
+		Near(split:Room() - 150, split.panes[3]:GetWidth())
+		-- Rail 1 now parts nav from info; dragging it keeps info's saved size.
+		local cursor = Helpers.Mock.cursor
+		local divider = split.dividers[1]
+		cursor.x, cursor.y = 100, 100
+		divider:RunScript("OnMouseDown", "LeftButton")
+		cursor.x = 130
+		divider:RunScript("OnUpdate", 0.016)
+		divider:RunScript("OnMouseUp", "LeftButton")
+		Near(180, split.panes[1]:GetWidth())
+		Near(180, split:GetSizes().nav)
+		assert.equals(150, split:GetSizes().info)
+		assert.equals(150, resized[#resized].info)
+		split:SetPaneShown("main", true)
+		Near(150, split.panes[3]:GetWidth())
+	end)
+
+	it("bounds a window by the shown panes' mins", function()
+		local _, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 640, height = 340, resizable = true })
+		local frame = panel:GetFrame()
+		-- The mock keeps no bounds: the window's own, and the last ones set.
+		rawset(frame, "GetResizeBounds", function() return 200, 100, 1200, 900 end)
+		local function MinWidth()
+			local width
+			for _, call in ipairs(frame.__calls) do
+				if call[1] == "SetResizeBounds" then width = call[2] end
+			end
+			return width
+		end
+		local split = Split(UI, frame)
+		split:Bound(frame)
+		local full = MinWidth()
+		split:SetPaneShown("info", false)
+		local _, texel = split.box:GetMetrics()
+		Near(full - 120 - texel, MinWidth())
+		split:SetPaneShown("info", true)
+		Near(full, MinWidth())
+	end)
+end)

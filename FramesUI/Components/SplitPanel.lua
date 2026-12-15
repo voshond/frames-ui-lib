@@ -20,6 +20,7 @@ Panes side by side in a bordered box, split by rails the user drags.
 	local side = split:Split("info", { orientation = "vertical", panes = { ... } })
 	split:SetSizes(saved)                      -- sizes from onResize, for SavedVariables
 	split:Bound(window:GetFrame())             -- the window can't shrink below the panes' mins
+	split:SetPaneShown("info", false)          -- hide a pane and its rail; IsPaneShown(key)
 
 Each rail meets the box's walls in T junctions. It lights up under the
 mouse and takes the accent colour while dragged, and a short bar on its
@@ -35,6 +36,11 @@ that are already there: anchor it where a box's lines would be. Over a
 Panel, that is the panel's frame below its header (TOPLEFT at 0,
 -header): the rails meet the header rail and the walls. Split(key, opts)
 splits a pane that way, its rails meeting the outer split's.
+
+SetPaneShown(key, false) hides a pane and the rail beside it, and the panes
+left share its room. While the pane without a size is hidden, the last
+shown pane takes the space left over. Sizes stay as they were (GetSizes and
+onResize keep every pane's), and GetMinSize and Bound count the shown panes.
 ]]
 local Motion = FUI.Motion
 local Pixel = FUI.Pixel
@@ -132,7 +138,39 @@ function SplitPanel:Room()
 	local lead, trail = self:Edges()
 	local frame = self.frame
 	local length = (self.horizontal and frame:GetWidth() or frame:GetHeight()) or 0
-	return length - lead - trail - (#self.panes - 1) * texel
+	return length - lead - trail - math.max(0, #self:Shown() - 1) * texel
+end
+
+-- The indexes of the shown panes, in order.
+function SplitPanel:Shown()
+	local shown = {}
+	for index, pane in ipairs(self.panes) do
+		if not pane.hidden then shown[#shown + 1] = index end
+	end
+	return shown
+end
+
+-- The pane that takes the space left over: the one without a size, or
+-- while it is hidden the last shown pane.
+function SplitPanel:Flex()
+	if not self.panes[self.flex].hidden then return self.flex end
+	local shown = self:Shown()
+	return shown[#shown]
+end
+
+function SplitPanel:SetPaneShown(key, shown)
+	local pane = assert(self:FindPane(key), "FramesUI: no pane " .. tostring(key))
+	shown = shown ~= false
+	if pane.hidden == not shown then return end
+	pane.hidden = not shown
+	pane:SetShown(shown)
+	self:Layout()
+	self:Rebound()
+end
+
+function SplitPanel:IsPaneShown(key)
+	local pane = self:FindPane(key)
+	return pane ~= nil and not pane.hidden
 end
 
 -- A pane's min and max along the split. A pane split again is at least
@@ -153,8 +191,10 @@ end
 function SplitPanel:GetMinSize()
 	local _, texel = self.box:GetMetrics()
 	local lead, trail = self:Edges()
-	local along, across = (#self.panes - 1) * texel, 0
-	for index, pane in ipairs(self.panes) do
+	local shown = self:Shown()
+	local along, across = math.max(0, #shown - 1) * texel, 0
+	for _, index in ipairs(shown) do
+		local pane = self.panes[index]
 		along = along + (self:Bounds(index))
 		if pane.split then
 			local width, height = pane.split:GetMinSize()
@@ -169,32 +209,47 @@ end
 --[[
 Keeps `target`, the resizable frame around the split (a Panel's frame),
 from being sized smaller than the split's min plus what the target has
-around the split. Bounds already larger, and max bounds, stay.
+around the split. The target's own bounds when first bound stay the least
+it takes, and max bounds stay. It follows the shown panes: hiding or
+showing one bounds the target again.
 ]]
 function SplitPanel:Bound(target)
+	if self.boundTarget ~= target then
+		self.boundTarget = target
+		self.boundBase = { target:GetResizeBounds() }
+	end
 	local width, height = self:GetMinSize()
 	local frame = self.frame
 	width = width + (target:GetWidth() or 0) - (frame:GetWidth() or 0)
 	height = height + (target:GetHeight() or 0) - (frame:GetHeight() or 0)
-	local minWidth, minHeight, maxWidth, maxHeight = target:GetResizeBounds()
-	target:SetResizeBounds(math.max(minWidth or 0, width), math.max(minHeight or 0, height), maxWidth, maxHeight)
+	local base = self.boundBase
+	target:SetResizeBounds(math.max(base[1] or 0, width), math.max(base[2] or 0, height), base[3], base[4])
 end
 
--- Every pane's length: the fixed ones as set, the flex pane the rest. When
--- the rest is under the flex pane's min, fixed panes give way, the nearest
--- first.
+-- After a pane shows or hides: the split's min changed, up to the outer split.
+function SplitPanel:Rebound()
+	local split = self
+	while split.outer do split = split.outer end
+	if split.boundTarget then split:Bound(split.boundTarget) end
+end
+
+-- Every shown pane's length: the fixed ones as set, the flex pane the rest.
+-- When the rest is under the flex pane's min, fixed panes give way, the
+-- nearest first. Hidden panes have none.
 function SplitPanel:Lengths()
 	local room, lengths, used = self:Room(), {}, 0
-	for index in ipairs(self.panes) do
-		if index ~= self.flex then
+	local flex = self:Flex()
+	if not flex then return lengths end
+	for _, index in ipairs(self:Shown()) do
+		if index ~= flex then
 			lengths[index] = self.sizes[index]
 			used = used + lengths[index]
 		end
 	end
-	local flexMin = self:Bounds(self.flex)
+	local flexMin = self:Bounds(flex)
 	local short = flexMin - (room - used)
 	for distance = 1, #self.panes do
-		for _, index in ipairs({ self.flex - distance, self.flex + distance }) do
+		for _, index in ipairs({ flex - distance, flex + distance }) do
 			if short > 0 and lengths[index] then
 				local give = math.min(short, lengths[index] - (self:Bounds(index)))
 				if give > 0 then
@@ -204,7 +259,7 @@ function SplitPanel:Lengths()
 			end
 		end
 	end
-	lengths[self.flex] = math.max(0, room - used)
+	lengths[flex] = math.max(0, room - used)
 	return lengths
 end
 
@@ -216,8 +271,10 @@ function SplitPanel:Layout()
 	local across = ((self.horizontal and frame:GetHeight() or frame:GetWidth()) or 0) - lead - trail
 	local padding = self.context:Spacing(self.opts.padding or "md")
 	local lengths = self:Lengths()
+	local shown = self:Shown()
 	local at = lead
-	for index, pane in ipairs(self.panes) do
+	for position, index in ipairs(shown) do
+		local pane = self.panes[index]
 		local length = lengths[index]
 		pane:ClearAllPoints()
 		if self.horizontal then
@@ -235,13 +292,21 @@ function SplitPanel:Layout()
 		pane.content:SetPoint("TOPLEFT", pane, "TOPLEFT", padding, -padding)
 		pane.content:SetSize(math.max(0, pane:GetWidth() - 2 * padding), math.max(0, pane:GetHeight() - 2 * padding))
 		at = at + length
-		local divider = self.dividers[index]
+		-- Rail `position` parts this pane from the next shown one.
+		local divider = shown[position + 1] and self.dividers[position]
 		if divider then
+			divider.a, divider.b = index, shown[position + 1]
 			-- The rail's line is its cell's fourth texel: it lands right after the pane.
 			local line = Pixel.Snap(frame, at)
 			self:PlaceDivider(divider, line - 3 * texel, line + texel / 2, size)
+			divider:Show()
+			divider.rail:SetShown(true)
 			at = at + texel
 		end
+	end
+	for position = math.max(1, #shown), #self.dividers do
+		self.dividers[position]:Hide()
+		self.dividers[position].rail:SetShown(false)
 	end
 end
 
@@ -273,24 +338,28 @@ end
 
 -- Dragging rail `index`: the panes on both sides follow the cursor.
 function SplitPanel:StartDrag(index)
+	local divider = self.dividers[index]
+	local first, second = divider.a or index, divider.b or index + 1
+	local flex = self:Flex()
 	local lengths = self:Lengths()
-	local a, b = lengths[index], lengths[index + 1]
-	local minA, maxA = self:Bounds(index)
-	local minB, maxB = self:Bounds(index + 1)
+	local a, b = lengths[first], lengths[second]
+	local minA, maxA = self:Bounds(first)
+	local minB, maxB = self:Bounds(second)
 	local total = a + b
 	local low, high = math.max(minA, total - maxB), math.min(maxA, total - minB)
 	local scale = self.frame:GetEffectiveScale()
 	local startX, startY = GetCursorPosition()
 	self.dragging = index
+	self.dragged = { first, second }
 	self.before = self:GetSizes()
 	self:ApplyState()
-	self.dividers[index]:SetScript("OnUpdate", function()
+	divider:SetScript("OnUpdate", function()
 		local x, y = GetCursorPosition()
 		local delta = (self.horizontal and x - startX or startY - y) / scale
-		local first = math.max(low, math.min(high, a + delta))
+		local length = math.max(low, math.min(high, a + delta))
 		local sizes = {}
-		if index ~= self.flex then sizes[index] = first end
-		if index + 1 ~= self.flex then sizes[index + 1] = total - first end
+		if first ~= flex then sizes[first] = length end
+		if second ~= flex then sizes[second] = total - length end
 		self:Resize(sizes, true)
 	end)
 end
@@ -300,8 +369,12 @@ function SplitPanel:StopDrag()
 	if not index then return end
 	self.dragging = nil
 	self.dividers[index]:SetScript("OnUpdate", nil)
+	-- The two panes beside the rail land on whole pixels; the others keep
+	-- their sizes (a pane standing in for a hidden flex pane among them).
 	local sizes = {}
-	for key, size in pairs(self.sizes) do sizes[key] = Pixel.Snap(self.frame, size) end
+	for _, pane in ipairs(self.dragged) do
+		if self.sizes[pane] and pane ~= self:Flex() then sizes[pane] = Pixel.Snap(self.frame, self.sizes[pane]) end
+	end
 	self:Resize(sizes, true)
 	self:ApplyState()
 	for key, size in pairs(self:GetSizes()) do
@@ -371,6 +444,7 @@ function SplitPanel:Split(key, opts)
 	split:SetPoint("TOPLEFT", pane, "TOPLEFT", -lead, lead)
 	pane.content:Hide()
 	pane.split = split
+	split.outer = self
 	self:Layout()
 	return split
 end

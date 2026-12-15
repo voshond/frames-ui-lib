@@ -49,6 +49,13 @@ local function Build(UI, page)
 	local notes = split:GetPane("notes")
 	Title(UI, notes, "Notes")
 	UI:Paragraph(notes, { text = NOTES, width = 300 }):SetPoint("TOPLEFT", 0, -24)
+	-- Hides the details pane and its rail; the notes take the room.
+	local details = UI:Toggle(notes, {
+		label = "Details pane", value = true,
+		onChange = function(_, shown) split:SetPaneShown("details", shown) end,
+	})
+	details:SetPoint("TOPLEFT", 0, -120)
+	ns.Gallery.detailsToggle = details
 
 	local side = split:Split("details", {
 		orientation = "vertical",
