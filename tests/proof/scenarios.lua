@@ -28,11 +28,30 @@ local function SelectOpen()
 	return window
 end
 
+-- The Windows page with its modal open over it.
+local function ModalOpen()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("windows")
+	local modal = ns.Gallery.modal
+	modal:Open()
+	-- The modal belongs to UIParent; it moves over the window for the picture.
+	local window = ns.Gallery.window:GetFrame()
+	local frame = modal:GetFrame()
+	frame:SetParent(window)
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", window, "CENTER")
+	frame:SetFrameLevel(window:GetFrameLevel() + 100)
+	return window
+end
+
 return {
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components", build = Page("components"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-windows", build = Page("windows"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-windows-gold", build = Page("windows", "gold"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-modal", build = ModalOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch", build = Page("sketch"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch-gold", build = Page("sketch", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components-gold", build = Page("components", "gold"), options = { pad = 24, scale = SCALE } },

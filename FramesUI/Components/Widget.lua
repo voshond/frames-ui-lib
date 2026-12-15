@@ -116,6 +116,30 @@ function Widget.TextWidth(fontString)
 	return width
 end
 
+-- A font string's height, or its font's size while the client has not laid
+-- it out yet.
+function Widget.TextHeight(fontString)
+	local height = fontString:GetStringHeight()
+	if type(height) ~= "number" or height <= 0 then
+		local _, size = fontString:GetFont()
+		height = size or 0
+	end
+	return height
+end
+
+-- Dragging `handle` with the left button moves `target`, kept on screen.
+-- widget: the handle's widget; while it is disabled the drag does nothing.
+function Widget.DragMoves(handle, target, widget)
+	target:SetMovable(true)
+	target:SetClampedToScreen(true)
+	handle:EnableMouse(true)
+	handle:RegisterForDrag("LeftButton")
+	handle:SetScript("OnDragStart", function()
+		if not (widget and widget.state.disabled) then target:StartMoving() end
+	end)
+	handle:SetScript("OnDragStop", function() target:StopMovingOrSizing() end)
+end
+
 -- A GameTooltip on hover: title and an optional wrapped line.
 function Widget.AttachTooltip(frame, title, text)
 	if not title then return end

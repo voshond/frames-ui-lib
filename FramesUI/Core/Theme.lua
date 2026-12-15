@@ -124,6 +124,17 @@ Theme.defaults = {
 		focused = { fill = "background", border = "accent", text = "heading", glow = "accent" },
 		disabled = { fill = "surface", border = "borderDisabled", text = "textDisabled" },
 	},
+	-- Drag handles and resize grips: the colour of their glyph.
+	handle = {
+		normal = { text = "textMuted" },
+		hover = { text = "heading" },
+		pressed = { text = "accent" },
+		disabled = { text = "textDisabled" },
+	},
+	-- Numbers and bullets of a List.
+	list = { marker = "textMuted" },
+	-- A Modal's bottom section, where its buttons sit.
+	modal = { footer = "background" },
 	-- Rows of a Select's list.
 	option = {
 		normal = { fill = "transparent", text = "text" },

@@ -463,7 +463,8 @@ end)
 
 --[[
 Icons.tga: the glyphs the components draw (white; tinted in use). Strokes
-of half-width w around segments or a ring, in ICON x ICON cells.
+of half-width w around segments or a ring, and dots of radius w, in
+ICON x ICON cells.
 ]]
 local ICON = 32
 local GLYPHS = {
@@ -471,11 +472,22 @@ local GLYPHS = {
 	{ name = "chevron", w = 1.6, lines = { { 9.5, 13, 16, 19.5 }, { 16, 19.5, 22.5, 13 } } },
 	{ name = "close", w = 1.6, lines = { { 10, 10, 22, 22 }, { 22, 10, 10, 22 } } },
 	{ name = "search", w = 1.6, ring = { 14, 14, 6.5 }, lines = { { 19.2, 19.2, 25, 25 } } },
+	-- A drag handle's two columns of three dots.
+	{ name = "grip", w = 2.2, lines = {}, dots = {
+		{ 12.5, 9 }, { 19.5, 9 }, { 12.5, 16 }, { 19.5, 16 }, { 12.5, 23 }, { 19.5, 23 },
+	} },
+	-- A resize grip's diagonal strokes, in the bottom-right corner.
+	{ name = "resize", w = 1.4, lines = { { 27, 9, 9, 27 }, { 27, 15, 15, 27 }, { 27, 21, 21, 27 } } },
+	{ name = "bullet", w = 4, lines = {}, dots = { { 16, 16 } } },
 }
 local function GlyphAlpha(glyph, x, y)
 	local distance = math.huge
 	for _, line in ipairs(glyph.lines) do
 		distance = math.min(distance, Distance(x, y, line[1], line[2], line[3], line[4]))
+	end
+	for _, dot in ipairs(glyph.dots or {}) do
+		local dx, dy = x - dot[1], y - dot[2]
+		distance = math.min(distance, math.sqrt(dx * dx + dy * dy))
 	end
 	if glyph.ring then
 		local dx, dy = x - glyph.ring[1], y - glyph.ring[2]

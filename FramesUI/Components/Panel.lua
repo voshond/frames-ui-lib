@@ -16,11 +16,17 @@ opts: title, header (header height; 32 with a title), fill (token,
 or number, "lg"), shine (the shiny top on the box and its header rail;
 false turns it off), closable (a close button: in the header, or cut into
 the top-right corner without one (CornerClose); onClose replaces hiding the
-panel).
+panel), movable (dragging the header moves the panel, or the whole panel
+without a header; it stays on screen), resizable (a ResizeGrip in the
+bottom-right corner; minWidth, minHeight, maxWidth and maxHeight bound the
+size), onResize (function(panel, width, height), on every size change).
 ]]
 local Panel = FUI.Widget:Extend("Panel")
 
 local DEFAULT_HEADER = 32
+-- How far above the panel the resize grip sits: over the content, under the
+-- border's overlay (10 levels up).
+local GRIP_LEVELS = 8
 
 function Panel:OnCreate(parent, opts)
 	local frame = CreateFrame("Frame", opts.name, parent)
@@ -58,6 +64,16 @@ function Panel:OnCreate(parent, opts)
 			self.close = self.context:CornerClose(frame, close)
 		end
 	end
+	if opts.movable then FUI.Widget.DragMoves(self.header or frame, frame) end
+	if opts.resizable then
+		self.grip = self.context:ResizeGrip(frame, {
+			target = frame, minWidth = opts.minWidth, minHeight = opts.minHeight,
+			maxWidth = opts.maxWidth, maxHeight = opts.maxHeight,
+		})
+	end
+	frame:HookScript("OnSizeChanged", function(_, width, height)
+		if self.opts.onResize then self.opts.onResize(self, width, height) end
+	end)
 end
 
 function Panel:OnApply(theme)
@@ -83,6 +99,13 @@ function Panel:OnApply(theme)
 			self.close:SetPoint("RIGHT", self.header, "RIGHT", size - margin, 0)
 		end
 	end
+	if self.grip then
+		-- Inside the fill, under the border's overlay and above the content.
+		local inset = self.box:GetInset()
+		self.grip:ClearAllPoints()
+		self.grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+		self.grip:GetFrame():SetFrameLevel(frame:GetFrameLevel() + GRIP_LEVELS)
+	end
 	self.content:ClearAllPoints()
 	self.content:SetPoint("TOPLEFT", frame, "TOPLEFT", padding, -(top + (top > 0 and 0 or padding)))
 	self.content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, padding)
@@ -100,4 +123,6 @@ function Panel:OnRelease()
 	if self.rail then self.rail:Release() end
 	if self.title then self.title:Release() end
 	if self.close then self.close:Release() end
+	if self.grip then self.grip:Release() end
+	self.opts.onResize = nil
 end

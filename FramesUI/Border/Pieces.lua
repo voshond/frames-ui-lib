@@ -177,7 +177,8 @@ function Pieces.PlaceShadow(shadow, target, texel)
 	shadow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", (bounds.right - far) * texel, (far - bounds.bottom) * texel)
 end
 
--- A glyph of Art/Icons.tga ("check", "chevron", "close", "search"); white,
+-- A glyph of Art/Icons.tga ("check", "chevron", "close", "search", "grip",
+-- "resize", "bullet"); white,
 -- tint it with SetVertexColor.
 function Pieces.SetIcon(texture, name)
 	local icons = FUI.Atlas.icons

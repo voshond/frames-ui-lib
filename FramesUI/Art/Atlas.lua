@@ -231,10 +231,13 @@ FUI.Atlas = {
 		},
 	} },
 	fill = { file = "Fill", width = 8, height = 64 },
-	icons = { file = "Icons", width = 128, height = 32, cell = 32, glyphs = {
+	icons = { file = "Icons", width = 256, height = 32, cell = 32, glyphs = {
 		check = 0,
 		chevron = 1,
 		close = 2,
 		search = 3,
+		grip = 4,
+		resize = 5,
+		bullet = 6,
 	} },
 }

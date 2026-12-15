@@ -379,3 +379,237 @@ describe("Checkbox tick #components", function()
 		assert.is_true(math.abs(point[5] + 0.1 * tick) < 1e-9)
 	end)
 end)
+
+-- The calls the mock recorded for a client method it doesn't model.
+local function Calls(region, name)
+	local found = {}
+	for _, call in ipairs(region.__calls) do
+		if call[1] == name then found[#found + 1] = call end
+	end
+	return found
+end
+
+describe("Windows #components", function()
+	it("moves a movable panel by its header, and a headerless one by itself", function()
+		local _, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 300, height = 200, title = "Bags", movable = true })
+		local frame, header = panel:GetFrame(), panel:GetHeader()
+		header:RunScript("OnDragStart")
+		header:RunScript("OnDragStop")
+		assert.equals(1, #Calls(frame, "StartMoving"))
+		assert.equals(1, #Calls(frame, "StopMovingOrSizing"))
+		assert.same({ "SetClampedToScreen", true }, Calls(frame, "SetClampedToScreen")[1])
+		local card = UI:Panel(UIParent, { width = 200, height = 100, movable = true })
+		card:GetFrame():RunScript("OnDragStart")
+		assert.equals(1, #Calls(card:GetFrame(), "StartMoving"))
+	end)
+
+	it("moves its target with a drag handle, and not while disabled", function()
+		local _, UI = Setup()
+		local window = CreateFrame("Frame", nil, UIParent)
+		local handle = UI:DragHandle(window, {})
+		assert.equals(UI.theme.controls.xs, handle:GetWidth())
+		assert.same(UI.theme.colors.textMuted, State(handle.icon).vertexColor)
+		handle:GetFrame():RunScript("OnDragStart")
+		assert.equals(1, #Calls(window, "StartMoving"))
+		handle:SetEnabled(false)
+		handle:GetFrame():RunScript("OnDragStart")
+		assert.equals(1, #Calls(window, "StartMoving"))
+		assert.same(UI.theme.colors.textDisabled, State(handle.icon).vertexColor)
+	end)
+
+	it("sizes a resizable panel from its corner grip, within its bounds", function()
+		local _, UI = Setup()
+		local sizes = {}
+		local panel = UI:Panel(UIParent, {
+			width = 300, height = 200, title = "Log", resizable = true, minWidth = 200, minHeight = 150,
+			onResize = function(_, width, height) sizes[#sizes + 1] = { width, height } end,
+		})
+		local frame, grip = panel:GetFrame(), panel.grip:GetFrame()
+		assert.same({ "SetResizeBounds", 200, 150 }, Calls(frame, "SetResizeBounds")[1])
+		assert.equals("BOTTOMRIGHT", State(grip).points[1][1])
+		grip:RunScript("OnMouseDown", "LeftButton")
+		assert.same({ "StartSizing", "BOTTOMRIGHT" }, Calls(frame, "StartSizing")[1])
+		grip:RunScript("OnMouseUp", "LeftButton")
+		assert.equals(1, #Calls(frame, "StopMovingOrSizing"))
+		frame:RunScript("OnSizeChanged", 320, 240)
+		assert.same({ 320, 240 }, sizes[#sizes])
+	end)
+end)
+
+describe("TextBox #components", function()
+	it("edits several lines in a scroll frame, Enter starting a new line", function()
+		local _, UI = Setup()
+		local seen
+		local box = UI:TextBox(UIParent, {
+			width = 200, height = 80, placeholder = "Notes", onChange = function(_, text) seen = text end,
+		})
+		assert.same({ "SetMultiLine", true }, Calls(box.edit, "SetMultiLine")[1])
+		assert.equals(box.scroll, box.edit:GetParent())
+		assert.is_nil(box.edit:GetScript("OnEnterPressed"))
+		assert.is_true(State(box.placeholder).shown)
+		box:SetText("Line one\nLine two")
+		box.edit:RunScript("OnTextChanged", true)
+		assert.equals("Line one\nLine two", seen)
+		assert.is_false(State(box.placeholder).shown)
+	end)
+
+	it("scrolls to keep the cursor's line in view", function()
+		local _, UI = Setup()
+		local box = UI:TextBox(UIParent, { width = 200, height = 80 })
+		local view = box.scroll:GetHeight()
+		box.edit:RunScript("OnCursorChanged", 0, -(view + 20), 2, 14)
+		assert.equals(34, box.scroll:GetVerticalScroll())
+		box.edit:RunScript("OnCursorChanged", 0, -4, 2, 14)
+		assert.equals(4, box.scroll:GetVerticalScroll())
+		box.scroll:RunScript("OnMouseWheel", 1)
+		assert.equals(0, box.scroll:GetVerticalScroll())
+	end)
+end)
+
+describe("Lists #components", function()
+	it("numbers its items, lines the numbers up and hangs wrapped lines under the text", function()
+		local _, UI = Setup()
+		local items = {}
+		for index = 1, 10 do items[index] = "Item " .. index end
+		local list = UI:List(UIParent, { style = "number", items = items, width = 200 })
+		local first, last = list.rows[1], list.rows[10]
+		assert.equals("1.", State(first.number).text)
+		assert.equals("10.", State(last.number).text)
+		assert.same({ "SetJustifyH", "RIGHT" }, Calls(first.number, "SetJustifyH")[1])
+		assert.equals(State(first.number).width, State(last.number).width)
+		assert.equals(State(first.text.frame).points[1][4], State(last.text.frame).points[1][4])
+		assert.same({ "SetWordWrap", true }, Calls(first.text.frame, "SetWordWrap")[1])
+		assert.same(UI.theme.colors.textMuted, State(first.number).textColor)
+		assert.is_true(list:GetHeight() > 0)
+	end)
+
+	it("draws bullets from the glyph art", function()
+		local FUI, UI = Setup()
+		local list = UI:List(UIParent, { style = "bullet", items = { "One", "Two" } })
+		assert.equals(FUI:Media("Icons"), State(list.rows[1].bullet).texture)
+		assert.same(UI.theme.colors.textMuted, State(list.rows[2].bullet).vertexColor)
+	end)
+
+	it("makes a checkbox of each item of a check list and reports changes", function()
+		local _, UI = Setup()
+		local seen = {}
+		local list = UI:List(UIParent, {
+			style = "check", width = 220, items = { "Herbs", { text = "Potions", checked = true } },
+			onChange = function(_, index, checked) seen = { index, checked } end,
+		})
+		assert.is_false(list:IsChecked(1))
+		assert.is_true(list:IsChecked(2))
+		list.rows[1].check:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.same({ 1, true }, seen)
+		assert.equals(220, list.rows[1].check:GetWidth())
+		list:SetItems({ "Ore" })
+		assert.equals(1, #list.rows)
+		assert.is_false(list:IsChecked(1))
+	end)
+end)
+
+describe("Modal #components", function()
+	local function Open(UI, opts)
+		local modal = UI:Modal(UIParent, opts)
+		modal:Open()
+		return modal
+	end
+
+	it("starts hidden in the dialog strata, with its buttons on the right", function()
+		local _, UI = Setup()
+		local modal = UI:Modal(UIParent, {
+			title = "Delete?", text = "Gone for good.", primary = { text = "Delete" }, secondary = { text = "Cancel" },
+		})
+		local frame = modal:GetFrame()
+		assert.is_false(modal:IsOpen())
+		assert.equals("DIALOG", State(frame).strata)
+		modal:Open()
+		assert.is_true(modal:IsOpen())
+		local primary, secondary = modal:GetButton("primary"), modal:GetButton("secondary")
+		assert.equals("primary", primary:GetVariant())
+		assert.equals("default", secondary:GetVariant())
+		assert.equals("BOTTOMRIGHT", State(primary:GetFrame()).points[1][1])
+		assert.equals(primary:GetFrame(), State(secondary:GetFrame()).points[1][2])
+		assert.is_not_nil(modal.close)
+	end)
+
+	it("draws the bottom section as a fill, with no rail line", function()
+		local FUI, UI = Setup()
+		local modal = Open(UI, { title = "Note", text = "Hi", primary = { text = "OK" } })
+		assert.same(UI.theme.colors.background, State(modal.footerFill).vertexColor)
+		local rails = {}
+		for _, member in ipairs(UI.order) do
+			if getmetatable(member) == FUI.Widgets.Rail then rails[#rails + 1] = member end
+		end
+		assert.same({ modal.rail }, rails)
+	end)
+
+	it("closes on a button, unless its onClick returns false, and on Escape", function()
+		local _, UI = Setup()
+		local closed, clicked = 0, 0
+		local modal = Open(UI, {
+			title = "Save?", onClose = function() closed = closed + 1 end,
+			primary = { text = "Save", onClick = function() clicked = clicked + 1; return false end },
+			secondary = { text = "Cancel" },
+		})
+		modal:GetButton("primary"):GetFrame():RunScript("OnClick", "LeftButton")
+		assert.equals(1, clicked)
+		assert.is_true(modal:IsOpen())
+		modal:GetButton("secondary"):GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_false(modal:IsOpen())
+		assert.equals(1, closed)
+		modal:Open()
+		modal:GetFrame():RunScript("OnKeyDown", "A")
+		assert.is_true(modal:IsOpen())
+		modal:GetFrame():RunScript("OnKeyDown", "ESCAPE")
+		assert.is_false(modal:IsOpen())
+		assert.equals(2, closed)
+		modal:Open()
+		modal.close:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.equals(3, closed)
+	end)
+
+	it("fits its height to the content and leaves out the close button on request", function()
+		local _, UI = Setup()
+		local short = Open(UI, { title = "A", contentHeight = 40, closable = false, primary = { text = "OK" } })
+		local tall = Open(UI, { title = "B", contentHeight = 140, primary = { text = "OK" } })
+		assert.is_nil(short.close)
+		assert.is_true(math.abs(tall:GetHeight() - short:GetHeight() - 100) < 1)
+	end)
+end)
+
+describe("Wrapped text #components", function()
+	-- The mock lays every font string out on one line; this one reports
+	-- `lines` lines of 15 units, as the client does once it wraps.
+	local function Wrapped(fontString, lines)
+		rawset(fontString, "GetStringHeight", function() return lines * 15 end)
+	end
+
+	it("stacks list items by their wrapped height", function()
+		local _, UI = Setup()
+		local list = UI:List(UIParent, { style = "number", width = 160, spacing = 4, items = { "One", "Two", "Three" } })
+		Wrapped(list.rows[1].text:GetFrame(), 3)
+		list:Apply()
+		assert.equals(-(45 + 4), State(list.rows[2].text:GetFrame()).points[1][5])
+		assert.equals(-(45 + 4), State(list.rows[2].number).points[1][5])
+		assert.is_true(math.abs(list:GetHeight() - (45 + 4 + 2 * 13 + 4)) < 1)
+	end)
+
+	it("grows a check row with its wrapped label", function()
+		local _, UI = Setup()
+		local checkbox = UI:Checkbox(UIParent, { label = "A long label", width = 120 })
+		Wrapped(checkbox.label:GetFrame(), 3)
+		checkbox:Apply()
+		assert.is_true(checkbox:GetHeight() > 45)
+	end)
+
+	it("fits a modal's height to its wrapped text when it opens", function()
+		local _, UI = Setup()
+		local modal = UI:Modal(UIParent, { title = "Note", text = "Long text", primary = { text = "OK" } })
+		local oneLine = modal:GetHeight()
+		Wrapped(modal.paragraph:GetFrame(), 4)
+		modal:Open()
+		assert.is_true(math.abs(modal:GetHeight() - oneLine - (60 - 13)) < 1)
+	end)
+end)

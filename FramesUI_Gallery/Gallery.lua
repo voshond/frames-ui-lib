@@ -2,7 +2,8 @@ local addonName, ns = ...
 
 --[[
 The FramesUI gallery: every border piece and component, in game. /fui
-opens it; /fui <page> opens a page (pieces, compare, components, sketch).
+opens it; /fui <page> opens a page (pieces, compare, components, windows,
+sketch).
 Pages build the first time they show.
 ]]
 local FUI = LibStub("FramesUI-1.0")
@@ -32,22 +33,16 @@ function Gallery:Build()
 	if self.window then return end
 	local panel = UI:Panel(UIParent, {
 		name = "FramesUIGalleryWindow", width = WIDTH, height = HEIGHT, title = "FramesUI", header = 40,
-		closable = true,
+		closable = true, movable = true,
 	})
 	self.window = panel
 	local frame = panel:GetFrame()
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("DIALOG")
-	frame:SetMovable(true)
-	frame:SetClampedToScreen(true)
 	frame:Hide()
 	tinsert(UISpecialFrames, "FramesUIGalleryWindow")
 
 	local header = panel:GetHeader()
-	header:EnableMouse(true)
-	header:RegisterForDrag("LeftButton")
-	header:SetScript("OnDragStart", function() frame:StartMoving() end)
-	header:SetScript("OnDragStop", function() frame:StopMovingOrSizing() end)
 
 	local close = panel.close
 

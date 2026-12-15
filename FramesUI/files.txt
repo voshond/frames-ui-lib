@@ -22,4 +22,7 @@ Components/Checkbox.lua
 Components/Icon.lua
 Components/Input.lua
 Components/Select.lua
+Components/Handle.lua
+Components/List.lua
+Components/Modal.lua
 Core/Finish.lua
