@@ -14,3 +14,4 @@ Pages\Windows.lua
 Pages\Layout.lua
 Pages\Sketch.lua
 Pages\Symbols.lua
+Pages\Settings.lua

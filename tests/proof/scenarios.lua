@@ -55,6 +55,14 @@ local function ModalOpen()
 	return window
 end
 
+-- The Settings page with its sidebar scrolled down to a chosen row.
+local function SettingsScrolled()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("settings")
+	ns.Gallery.nav:Select("Profiles/Export")
+	return ns.Gallery.window:GetFrame()
+end
+
 -- One side tab example of the Sketch page, in a theme preset.
 local function SideTab(state, preset)
 	return function()
@@ -83,6 +91,10 @@ return {
 	{ name = "gallery-components-gold", build = Page("components", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components-bagsmith", build = Page("components", "bagsmith"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-windows-bagsmith", build = Page("windows", "bagsmith"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings", build = Page("settings"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-gold", build = Page("settings", "gold"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-bagsmith", build = Page("settings", "bagsmith"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-scrolled", build = SettingsScrolled, options = { pad = 24, scale = SCALE } },
 	-- Four proof pixels per screen pixel, to check the join texel by texel.
 	{ name = "side-tab-open", build = SideTab("open"), options = { pad = 24, scale = 4 * SCALE } },
 	{ name = "side-tab-closed", build = SideTab("closed"), options = { pad = 24, scale = 4 * SCALE } },
