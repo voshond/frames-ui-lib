@@ -379,3 +379,60 @@ describe("Checkbox tick #components", function()
 		assert.is_true(math.abs(point[5] + 0.1 * tick) < 1e-9)
 	end)
 end)
+
+-- The calls the mock recorded for a client method it doesn't model.
+local function Calls(region, name)
+	local found = {}
+	for _, call in ipairs(region.__calls) do
+		if call[1] == name then found[#found + 1] = call end
+	end
+	return found
+end
+
+describe("Windows #components", function()
+	it("moves a movable panel by its header, and a headerless one by itself", function()
+		local _, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 300, height = 200, title = "Bags", movable = true })
+		local frame, header = panel:GetFrame(), panel:GetHeader()
+		header:RunScript("OnDragStart")
+		header:RunScript("OnDragStop")
+		assert.equals(1, #Calls(frame, "StartMoving"))
+		assert.equals(1, #Calls(frame, "StopMovingOrSizing"))
+		assert.same({ "SetClampedToScreen", true }, Calls(frame, "SetClampedToScreen")[1])
+		local card = UI:Panel(UIParent, { width = 200, height = 100, movable = true })
+		card:GetFrame():RunScript("OnDragStart")
+		assert.equals(1, #Calls(card:GetFrame(), "StartMoving"))
+	end)
+
+	it("moves its target with a drag handle, and not while disabled", function()
+		local _, UI = Setup()
+		local window = CreateFrame("Frame", nil, UIParent)
+		local handle = UI:DragHandle(window, {})
+		assert.equals(UI.theme.controls.xs, handle:GetWidth())
+		assert.same(UI.theme.colors.textMuted, State(handle.icon).vertexColor)
+		handle:GetFrame():RunScript("OnDragStart")
+		assert.equals(1, #Calls(window, "StartMoving"))
+		handle:SetEnabled(false)
+		handle:GetFrame():RunScript("OnDragStart")
+		assert.equals(1, #Calls(window, "StartMoving"))
+		assert.same(UI.theme.colors.textDisabled, State(handle.icon).vertexColor)
+	end)
+
+	it("sizes a resizable panel from its corner grip, within its bounds", function()
+		local _, UI = Setup()
+		local sizes = {}
+		local panel = UI:Panel(UIParent, {
+			width = 300, height = 200, title = "Log", resizable = true, minWidth = 200, minHeight = 150,
+			onResize = function(_, width, height) sizes[#sizes + 1] = { width, height } end,
+		})
+		local frame, grip = panel:GetFrame(), panel.grip:GetFrame()
+		assert.same({ "SetResizeBounds", 200, 150 }, Calls(frame, "SetResizeBounds")[1])
+		assert.equals("BOTTOMRIGHT", State(grip).points[1][1])
+		grip:RunScript("OnMouseDown", "LeftButton")
+		assert.same({ "StartSizing", "BOTTOMRIGHT" }, Calls(frame, "StartSizing")[1])
+		grip:RunScript("OnMouseUp", "LeftButton")
+		assert.equals(1, #Calls(frame, "StopMovingOrSizing"))
+		frame:RunScript("OnSizeChanged", 320, 240)
+		assert.same({ 320, 240 }, sizes[#sizes])
+	end)
+end)

@@ -22,5 +22,6 @@
 	<Script file="Components\Icon.lua"/>
 	<Script file="Components\Input.lua"/>
 	<Script file="Components\Select.lua"/>
+	<Script file="Components\Handle.lua"/>
 	<Script file="Core\Finish.lua"/>
 </Ui>

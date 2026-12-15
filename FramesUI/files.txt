@@ -22,4 +22,5 @@ Components/Checkbox.lua
 Components/Icon.lua
 Components/Input.lua
 Components/Select.lua
+Components/Handle.lua
 Core/Finish.lua
