@@ -390,8 +390,10 @@ end
 Light running inside the lines, as inside Blizzard's chosen tabs: each
 piece's light tier (a narrow lit band on the line's inner side, Shadows.tga),
 tinted with a colour token and added under the line. It follows chamfers
-and sharp corners, and stops at a join corner: a tab's light runs down its
-walls to their foot, not on along the rail.
+and sharp corners. It leaves join corners out: where a wall meets one (a
+tab's wall turning into the rail), the wall's light fades out over its last
+cell on a light foot (Rails.tga), as a rail's fade end does; so does it
+where the line runs through a corner into another box's line.
 ]]
 function Box:SetLight(shown, token)
 	self.lightShown = shown == true
@@ -400,26 +402,64 @@ function Box:SetLight(shown, token)
 	self:ApplyLight()
 end
 
--- Whether the piece under an outline key carries light (no join corners).
+-- Whether the piece under an outline key carries light: not a join corner,
+-- nor a corner the line runs through into another box's (the light fades
+-- before both on a foot).
 function Box:Lit(key)
 	local corner = key:match("^corner%.(%a+)$")
-	return not (corner and IsJoin(CornerStyle(self.opts, corner)))
+	if not corner then return true end
+	local style = CornerStyle(self.opts, corner)
+	return not (IsJoin(style) or style == "through")
 end
+
+-- An edge's ends: the corner at each and the foot's name for that end.
+local EDGE_ENDS = {
+	top = { { "tl", "w" }, { "tr", "e" } }, bottom = { { "bl", "w" }, { "br", "e" } },
+	left = { { "tl", "n" }, { "bl", "s" } }, right = { { "tr", "n" }, { "br", "s" } },
+}
+-- Where a foot sits on its edge: the corner of the edge it shares.
+local FOOT_POINTS = { n = "TOPLEFT", s = "BOTTOMLEFT", w = "TOPLEFT", e = "TOPRIGHT" }
+local FOOT_TRIM = { n = "top", s = "bottom", w = "left", e = "right" }
 
 function Box:ApplyLight()
 	if not self.lightShown and not next(self.lights) then return end
+	local size = self:GetMetrics()
+	local feet = {}
 	for key, part in pairs(self.outline) do
 		if self:Lit(key) then
 			local light = Owned(self, self.lights, key, "light")
 			Pieces.SetShadow(light, "light", part.name)
-			Pieces.PlaceShadow(light, part.target, part.texel)
+			-- A wall ending at a join corner leaves its last cell to a foot.
+			local edge, trim = key:match("^edge%.(%a+)$"), nil
+			for _, ending in ipairs(edge and EDGE_ENDS[edge] or {}) do
+				if not self:Lit("corner." .. ending[1]) then
+					trim = trim or {}
+					trim[FOOT_TRIM[ending[2]]] = size
+					feet[#feet + 1] = { key = "foot." .. edge .. "." .. ending[2], edge = edge, side = ending[2], target = part.target }
+				end
+			end
+			Pieces.PlaceShadow(light, part.target, part.texel, trim)
 			light:SetBlendMode("ADD")
 			light:SetShown(self.shown ~= false)
 		end
 	end
-	for key, light in pairs(self.lights) do
-		if not self.outline[key] or not self:Lit(key) then light:Hide() end
+	local placed = {}
+	for _, foot in ipairs(feet) do
+		local light = Owned(self, self.lights, foot.key, "light")
+		Pieces.SetRail(light, "light.foot." .. foot.edge .. "." .. foot.side)
+		local point = FOOT_POINTS[foot.side]
+		light:ClearAllPoints()
+		light:SetPoint(point, foot.target, point)
+		light:SetSize(size, size)
+		light:SetBlendMode("ADD")
+		light:SetShown(self.shown ~= false)
+		placed[foot.key] = true
 	end
+	for key, light in pairs(self.lights) do
+		local live = placed[key] or (self.outline[key] and self:Lit(key))
+		if not live then light:Hide() end
+	end
+	self.feet = placed
 	local color = self.context:Color(self.lightToken or "accent")
 	local alpha = self.lightShown and (color[4] or 1) or 0
 	Motion.Color(self.context, self.host, "light" .. self.id, { color[1], color[2], color[3], alpha }, function(r, g, b, a)
@@ -466,7 +506,9 @@ function Box:SetShown(shown)
 	end
 	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
 	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
-	for key, texture in pairs(self.lights) do texture:SetShown(shown and self.outline[key] ~= nil and self:Lit(key)) end
+	for key, texture in pairs(self.lights) do
+		texture:SetShown(shown and ((self.feet or {})[key] or (self.outline[key] ~= nil and self:Lit(key))) == true)
+	end
 	for key, texture in pairs(self.insets) do
 		texture:SetShown(shown and self.opts.inset and self.outline[key] ~= nil or false)
 	end

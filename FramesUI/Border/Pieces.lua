@@ -214,13 +214,18 @@ function Pieces.StripShadow(kind)
 end
 
 -- Anchors a shadow set with SetShadow around the piece or strip it belongs to.
-function Pieces.PlaceShadow(shadow, target, texel)
+-- trim: units to leave out at its ends ({ top =, bottom =, left =, right = }),
+-- for a strip whose last cell another piece covers.
+function Pieces.PlaceShadow(shadow, target, texel, trim)
 	local Atlas = FUI.Atlas
 	local bounds = shadowBounds[shadow]
 	local near, far = Atlas.crop, Atlas.cell - Atlas.crop
+	trim = trim or {}
 	shadow:ClearAllPoints()
-	shadow:SetPoint("TOPLEFT", target, "TOPLEFT", (bounds.left - near) * texel, (near - bounds.top) * texel)
-	shadow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", (bounds.right - far) * texel, (far - bounds.bottom) * texel)
+	shadow:SetPoint("TOPLEFT", target, "TOPLEFT",
+		(bounds.left - near) * texel + (trim.left or 0), (near - bounds.top) * texel - (trim.top or 0))
+	shadow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT",
+		(bounds.right - far) * texel - (trim.right or 0), (far - bounds.bottom) * texel + (trim.bottom or 0))
 end
 
 -- A glyph of Art/Icons.tga ("check", "chevron", "close", "search", "grip",

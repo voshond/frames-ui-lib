@@ -79,6 +79,14 @@ FUI.Atlas = {
 		["strip.h12.solid"] = { 7, 8 },
 		["strip.v3.solid"] = { 0, 9 },
 		["strip.v12.solid"] = { 1, 9 },
+		["light.foot.top.w"] = { 2, 9 },
+		["light.foot.top.e"] = { 3, 9 },
+		["light.foot.bottom.w"] = { 4, 9 },
+		["light.foot.bottom.e"] = { 5, 9 },
+		["light.foot.left.n"] = { 6, 9 },
+		["light.foot.left.s"] = { 7, 9 },
+		["light.foot.right.n"] = { 0, 10 },
+		["light.foot.right.s"] = { 1, 10 },
 	} },
 	shadows = { file = "Shadows", width = 256, height = 1024, tiers = {
 		inner = {

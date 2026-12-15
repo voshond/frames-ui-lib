@@ -2003,17 +2003,51 @@ describe("Light #components", function()
 		assert.equals(0, State(light).vertexColor[4])
 	end)
 
-	it("stops a tab's light at the foot of its walls, not along the rail", function()
-		local _, UI = Setup()
-		local box = UI:Box(CreateFrame("Frame", nil, UIParent), {
+	-- The rail piece a texture shows, by its texture coordinates.
+	local function RailPiece(FUI, texture)
+		local rails, coords = FUI.Atlas.rails, State(texture).texCoords
+		for name, cell in pairs(rails.pieces) do
+			if math.abs((cell[1] * FUI.Atlas.cell + FUI.Atlas.crop) / rails.width - coords[1]) < 1e-6
+				and math.abs((cell[2] * FUI.Atlas.cell + FUI.Atlas.crop) / rails.height - coords[3]) < 1e-6 then
+				return name
+			end
+		end
+	end
+
+	it("fades a tab's light out at the foot of its walls, not on along the rail", function()
+		local FUI, UI = Setup()
+		local frame = CreateFrame("Frame", nil, UIParent)
+		frame:SetSize(120, 40)
+		local box = UI:Box(frame, {
 			corners = { tl = "chamfer", tr = "chamfer", bl = "joinChamfer", br = "joinChamfer" }, open = { bottom = true },
 		})
 		box:SetLight(true, "accent")
-		assert.is_not_nil(box.lights["edge.left"])
-		assert.is_not_nil(box.lights["edge.right"])
+		local size = box:GetMetrics()
 		assert.is_nil(box.lights["corner.bl"])
-		assert.is_nil(box.lights["corner.br"])
 		assert.is_nil(box.lights["edge.bottom"])
+		-- The walls' light leaves their last cell to a foot that fades out.
+		for _, edge in ipairs({ "left", "right" }) do
+			local foot = box.lights["foot." .. edge .. ".s"]
+			assert.equals("light.foot." .. edge .. ".s", RailPiece(FUI, foot), edge)
+			assert.same({ "BOTTOMLEFT", box.edges[edge], "BOTTOMLEFT" }, { unpack(State(foot).points[1], 1, 3) }, edge)
+			assert.equals(size, foot:GetWidth(), edge)
+			assert.same(UI.theme.colors.accent, State(foot).vertexColor, edge)
+			local wall = State(box.lights["edge." .. edge]).points[2]
+			assert.is_true(math.abs(wall[5] - size) < 1e-6, edge)
+		end
+		-- The top runs whole between its chamfers.
+		assert.is_nil(box.lights["foot.top.w"])
+	end)
+
+	it("fades a side tab's light where its line runs through into the drawer's", function()
+		local FUI, UI = Setup()
+		local box = UI:Box(CreateFrame("Frame", nil, UIParent), {
+			corners = { tl = "through", bl = "joinChamfer" }, open = { left = true },
+		})
+		box:SetLight(true, "accent")
+		assert.equals("light.foot.top.w", RailPiece(FUI, box.lights["foot.top.w"]))
+		assert.equals("light.foot.bottom.w", RailPiece(FUI, box.lights["foot.bottom.w"]))
+		assert.is_nil(box.lights["foot.right.n"])
 	end)
 
 	it("runs light along a rail's pieces", function()
