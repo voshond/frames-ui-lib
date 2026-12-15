@@ -13,7 +13,7 @@ describe("Gallery addon #gallery", function()
 			assert.equals(key, gallery.current)
 			assert.equals(key, gallery.tabs:GetValue())
 		end
-		SlashCmdList.FRAMESUIGALLERY("sketch")
+		SlashCmdList.FRAMESUIGALLERY(gallery.order[#gallery.order])
 		assert.is_false(gallery.window:IsShown())
 	end)
 
