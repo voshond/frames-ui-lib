@@ -133,8 +133,6 @@ Theme.defaults = {
 	},
 	-- Numbers and bullets of a List.
 	list = { marker = "textMuted" },
-	-- A Modal's bottom section, where its buttons sit.
-	modal = { footer = "background" },
 	-- Rows of a Select's list.
 	option = {
 		normal = { fill = "transparent", text = "text" },

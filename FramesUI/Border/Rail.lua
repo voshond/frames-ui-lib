@@ -239,6 +239,11 @@ function Piece:Apply()
 	end
 end
 
+function Piece:SetShown(shown)
+	self.texture:SetShown(shown)
+	if self.shadow then self.shadow:SetShown(shown) end
+end
+
 function Piece:Release()
 	if self.released then return end
 	self.released = true

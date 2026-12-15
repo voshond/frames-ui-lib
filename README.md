@@ -141,8 +141,9 @@ bordered widget.
 
 Tabs sit on a Panel's header rail. The chosen tab has an open bottom: its
 walls turn into the header rail through chamfered join corners, so it opens
-into the panel. The other tabs are closed boxes just above the rail (theme
-`tab`). `left` or `right` places them from the panel's edge. A Panel's
+into the panel. The other tabs stand on the rail, their walls meeting it in
+T junctions (theme `tab`). Every tab fits its label, and the labels stay put
+when a tab opens. `left` or `right` places them from the panel's edge. A Panel's
 header runs between its top line and its header rail, so a title, tab
 labels and buttons in it are centred between the lines.
 
@@ -153,7 +154,8 @@ the bottom-right corner, bounded by `minWidth`, `minHeight`, `maxWidth` and
 
 A Modal is a panel in the DIALOG strata with a close button and a bottom
 section that holds its buttons on the right, the primary one last. The
-section has its own fill (theme `modal.footer`) and no rail. A button's click
+section has no fill and no rail of its own, and the content's padding is
+the only gap above the buttons. A button's click
 closes the modal unless its `onClick` returns false, and Escape closes it.
 It doesn't dim the screen. Where motion is on, it rises 16 units into place
 as it fades in, and fades back down when it closes.

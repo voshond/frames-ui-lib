@@ -3,8 +3,8 @@ if not FUI.__building then return end
 
 --[[
 Tabs on a Panel's header rail. The chosen tab has an open bottom: its walls
-turn into the header rail, so it opens into the panel. The others sit just
-above the rail as closed boxes.
+turn into the header rail, so it opens into the panel. The others stand on
+the rail: their walls meet it in T junctions. Each tab fits its label.
 
 	local tabs = UI:Tabs(panel, {
 		tabs = { { value = "items", label = "Items" }, { value = "gold", label = "Gold" } },
@@ -22,7 +22,7 @@ local Pixel = FUI.Pixel
 
 local Tabs = FUI.Widget:Extend("Tabs")
 
-local PADDING, MIN_WIDTH, GAP, TOP = 14, 56, 4, 6
+local PADDING, GAP, TOP = 12, 4, 6
 
 function Tabs:OnCreate(panel, opts)
 	assert(panel.header, "FramesUI: Tabs need a panel with a header")
@@ -45,15 +45,27 @@ function Tabs:OnCreate(panel, opts)
 		axis = "h", from = self.rightEnd, to = { host, "TOPRIGHT", 0, -header },
 		ends = { "none", "tee" }, shadow = "inner", border = panel.opts.border,
 	})
+	-- Labels in a font loaded for the first time measure a frame late.
+	host:HookScript("OnShow", function()
+		if not self.released then self:Apply() end
+	end)
 end
 
--- A tab: a closed box while not chosen, and a box whose bottom joins the
--- rail while chosen.
+-- A tab: walls that stand on the rail in T junctions while not chosen,
+-- and walls that turn into the rail while chosen.
 function Tabs:CreateTab(spec)
 	local tab = CreateFrame("Button", nil, self.frame)
 	tab.spec = spec
 	tab:RegisterForClicks("LeftButtonUp")
-	tab.closed = self.context:Box(tab, { fill = "background", shadow = false, halo = "outer", shine = true })
+	tab.closed = self.context:Box(tab, {
+		corners = { tl = "chamfer", tr = "chamfer", bl = false, br = false },
+		open = { bottom = true }, fill = "background", shadow = false, halo = "outer", shine = true,
+	})
+	local border = self.panel.opts.border
+	tab.tees = {
+		self.context:Piece(tab, { name = "tee.h3.n", at = { tab, "BOTTOMLEFT", 0, 0 }, shadow = "inner", border = border }),
+		self.context:Piece(tab, { name = "tee.h3.n", at = { tab, "BOTTOMRIGHT", 0, 0 }, shadow = "inner", border = border }),
+	}
 	tab.open = self.context:Box(tab, {
 		corners = { tl = "chamfer", tr = "chamfer", bl = "joinChamfer", br = "joinChamfer" },
 		open = { bottom = true }, fill = self.panel.opts.fill or "panel", shadow = "inner", shine = true,
@@ -79,7 +91,7 @@ function Tabs:OnApply(theme)
 	local x = 0
 	for _, tab in ipairs(self.tabs) do
 		tab.text:SetFont(self.context:Font("body"))
-		local width = Pixel.Snap(host, math.max(MIN_WIDTH, FUI.Widget.TextWidth(tab.text) + 2 * PADDING))
+		local width = Pixel.Snap(host, FUI.Widget.TextWidth(tab.text) + 2 * PADDING)
 		tab:ClearAllPoints()
 		tab:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, 0)
 		tab.width = width
@@ -99,19 +111,26 @@ end
 -- Heights and boxes for the chosen tab, and the rail up to its walls.
 function Tabs:Layout()
 	local size, texel, height = self.size, self.texel, self.height
-	-- The rail's line is its row's fourth texel; a closed tab's bottom line
-	-- (its cell's thirteenth) sits three texels above it.
-	local closedHeight = height - size + texel
 	local chosen
 	for _, tab in ipairs(self.tabs) do
 		local open = tab.spec.value == self.value
-		tab:SetSize(tab.width, open and height or closedHeight)
+		-- Every tab reaches down to the rail's row.
+		tab:SetSize(tab.width, height)
 		tab.closed:SetShown(not open)
 		tab.open:SetShown(open)
-		tab.text:ClearAllPoints()
+		-- A tee's stem is its cell's fourth texel: under the left wall's line,
+		-- and five texels in from the right edge for the right wall's (the
+		-- cell's thirteenth).
+		local left, right = tab.tees[1], tab.tees[2]
+		left.opts.at[3], left.opts.at[4] = 0, size
+		right.opts.at[3], right.opts.at[4] = -5 * texel, size
+		for _, tee in ipairs(tab.tees) do
+			tee:Apply()
+			tee:SetShown(not open)
+		end
 		-- Centred between the tab's top line and the rail's line.
-		local bottom = open and size - 3 * texel or 2 * texel
-		tab.text:SetPoint("CENTER", tab, "CENTER", 0, (bottom - 4 * texel) / 2)
+		tab.text:ClearAllPoints()
+		tab.text:SetPoint("CENTER", tab, "CENTER", 0, (size - 7 * texel) / 2)
 		if open then chosen = tab end
 	end
 	-- Without a chosen tab the panel's own rail runs whole.
@@ -157,6 +176,7 @@ function Tabs:OnRelease()
 	for _, tab in ipairs(self.tabs) do
 		tab.closed:Release()
 		tab.open:Release()
+		for _, tee in ipairs(tab.tees) do tee:Release() end
 	end
 	self.leftRail:Release()
 	self.rightRail:Release()
