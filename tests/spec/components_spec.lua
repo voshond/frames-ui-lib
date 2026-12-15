@@ -1980,3 +1980,80 @@ describe("Border levels at scale #components", function()
 		assert.is_true(box.corners.tl:GetParent():GetFrameLevel() > inner.box.corners.tl:GetParent():GetFrameLevel())
 	end)
 end)
+
+describe("Light #components", function()
+	it("runs light inside a box's lines, added in a colour, and fades it out when off", function()
+		local FUI, UI = Setup()
+		local accent = UI.theme.colors.accent
+		local box = UI:Box(CreateFrame("Frame", nil, UIParent), { fill = "panel" })
+		box:SetLight(true, "accent")
+		local light = box.lights["corner.tl"]
+		assert.equals(FUI:Media("Shadows"), State(light).texture)
+		assert.equals("ADD", State(light).blendMode)
+		assert.same(accent, State(light).vertexColor)
+		-- Just under the line.
+		assert.equals("BORDER", State(light).layer)
+		local layer
+		for _, call in ipairs(light.__calls) do
+			if call[1] == "SetDrawLayer" then layer = { call[2], call[3] } end
+		end
+		assert.same({ "BORDER", -1 }, layer)
+		assert.is_not_nil(box.lights["edge.top"])
+		box:SetLight(false)
+		assert.equals(0, State(light).vertexColor[4])
+	end)
+
+	it("stops a tab's light at the foot of its walls, not along the rail", function()
+		local _, UI = Setup()
+		local box = UI:Box(CreateFrame("Frame", nil, UIParent), {
+			corners = { tl = "chamfer", tr = "chamfer", bl = "joinChamfer", br = "joinChamfer" }, open = { bottom = true },
+		})
+		box:SetLight(true, "accent")
+		assert.is_not_nil(box.lights["edge.left"])
+		assert.is_not_nil(box.lights["edge.right"])
+		assert.is_nil(box.lights["corner.bl"])
+		assert.is_nil(box.lights["corner.br"])
+		assert.is_nil(box.lights["edge.bottom"])
+	end)
+
+	it("runs light along a rail's pieces", function()
+		local _, UI = Setup()
+		local host = CreateFrame("Frame", nil, UIParent)
+		host:SetSize(200, 40)
+		local rail = UI:Rail(host, { axis = "h", from = { host, "TOPLEFT" }, to = { host, "TOPRIGHT" }, ends = "fade" })
+		assert.is_nil(rail.textures.stripLight)
+		rail:SetLight(true, "danger")
+		for _, key in ipairs({ "stripLight", "fromLight", "toLight" }) do
+			assert.is_true(State(rail.textures[key]).shown, key)
+			assert.same(UI.theme.colors.danger, State(rail.textures[key]).vertexColor, key)
+		end
+		rail:SetLight(false)
+		assert.is_false(State(rail.textures.stripLight).shown)
+	end)
+
+	it("lights the chosen tab only", function()
+		local _, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 400, height = 200, title = "Window" })
+		local tabs = UI:Tabs(panel, { tabs = { { value = "a", label = "A" }, { value = "b", label = "B" } }, value = "a" })
+		local first = tabs.tabs[1].open
+		assert.is_true(first.lightShown)
+		assert.equals(UI.theme.tab.selected.light, first.lightToken)
+		assert.same(UI.theme.colors.accent, State(first.lights["edge.top"]).vertexColor)
+	end)
+
+	it("turns the bloom to rise from any edge", function()
+		local FUI = Setup()
+		-- The client's eight coordinates: top-left, bottom-left, top-right, bottom-right.
+		local RISING = {
+			bottom = { 0, 0, 0, 1, 1, 0, 1, 1 }, top = { 0, 1, 0, 0, 1, 1, 1, 0 },
+			left = { 0, 1, 1, 1, 0, 0, 1, 0 }, right = { 1, 0, 0, 0, 1, 1, 0, 1 },
+		}
+		for edge, coords in pairs(RISING) do
+			local texture = UIParent:CreateTexture()
+			FUI.Pieces.SetBloom(texture, edge)
+			assert.same(coords, State(texture).texCoords, edge)
+			assert.equals("ADD", State(texture).blendMode, edge)
+		end
+		assert.has_error(function() FUI.Pieces.SetBloom(UIParent:CreateTexture(), "up") end)
+	end)
+end)

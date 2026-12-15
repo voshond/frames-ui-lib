@@ -15,6 +15,7 @@ segment separators, a tab's link to its header.
 		shine = true,                           -- a brighter line, for a rail that is a top edge itself
 		shadowColor = "category",               -- the shadow as added light in a colour token: a halo
 	})
+	rail:SetLight(true, "accent")               -- light running just below the line (right of a vertical one)
 
 A horizontal rail spans from the top-left corner of its first end piece to
 the top-right corner of its last; a vertical one from the top-left to the
@@ -142,6 +143,34 @@ function Rail:ApplyShadow(key, target, name, texel)
 	shadow:Show()
 end
 
+-- Light running along the line on its inner side (below it, or right of a
+-- vertical rail): the pieces' light tier, tinted and added under the line.
+function Rail:SetLight(shown, token)
+	self.lightShown = shown == true
+	if token then self.lightToken = token end
+	if not self.released then self:Apply() end
+end
+
+-- One light per piece that is drawn: its end pieces and its strip.
+local LIGHTS = { fromPiece = "fromLight", toPiece = "toLight", strip = "stripLight" }
+
+function Rail:ApplyLight(names, texel)
+	for key, lightKey in pairs(LIGHTS) do
+		local target, name = self.textures[key], names[key]
+		local light = self.textures[lightKey]
+		if self.lightShown and target and name and target:IsShown() then
+			light = light or self:Texture(lightKey, "light")
+			Pieces.SetShadow(light, "light", name)
+			Pieces.PlaceShadow(light, target, texel)
+			light:SetBlendMode("ADD")
+			light:SetVertexColor(self.context:ColorRGBA(self.lightToken or "accent"))
+			light:Show()
+		elseif light then
+			light:Hide()
+		end
+	end
+end
+
 function Rail:Apply()
 	if self.released then return end
 	local opts = self.opts
@@ -171,6 +200,11 @@ function Rail:Apply()
 	Pieces.SetStrip(strip, opts.axis, self:Variant())
 	strip:Show()
 	self:ApplyShadow("stripShadow", strip, Pieces.StripShadow(opts.axis), texel)
+	self:ApplyLight({
+		fromPiece = first and EndPiece(opts.axis, "from", fromStyle, fromBase),
+		toPiece = last and EndPiece(opts.axis, "to", toStyle, toBase),
+		strip = Pieces.StripShadow(opts.axis),
+	}, texel)
 	self:ApplyColors()
 	if self.hidden then
 		for _, texture in pairs(self.textures) do texture:Hide() end

@@ -19,9 +19,9 @@ merge at corners, junctions and ends without hand drawing.
 
 - Rails.tga: line pieces. RGB is the line's grey, alpha covers line and
   halo; SetVertexColor tints the line, and the halo stays black.
-- Shadows.tga: the soft halo of each piece around its line, in three tiers:
-  inner and outer shadows (tinted black) and a glow (tinted with a colour,
-  added). A shadow cell is the line cell grown by PAD texels on every side.
+- Shadows.tga: the soft halo of each piece around its line, in its tiers:
+  inner and outer shadows (tinted black), a glow (tinted with a colour,
+  added), the inset bevel, and the light (inside only, added). A shadow cell is the line cell grown by PAD texels on every side.
   RGB is white, alpha the halo.
 
 Tee and cross pieces are overlays. They go on top of a continuous line
@@ -49,6 +49,12 @@ local TIERS = {
 	{ name = "glow", peak = 0.7, reach = 7, outside = true },
 	-- Only inside a box: a soft bevel under the line, over the fill.
 	{ name = "inset", peak = 0.5, reach = 4, inside = true },
+	-- Only inside: a narrow lit band along the line (Box/Rail SetLight), as
+	-- the light running inside Blizzard's chosen tabs. Under a rail it falls
+	-- below the line.
+	-- falloff: the power it fades with (2 by default; 1 keeps it bright
+	-- across the band).
+	{ name = "light", peak = 1, reach = 4.5, falloff = 1, inside = true },
 }
 
 local DIRECTIONS = {
@@ -394,7 +400,7 @@ local function DrawShadow(shape, tier)
 				for _, s in ipairs(segments) do
 					if not shape.base or s.direction == side then
 						local t = Clamp(1 - Distance(x, y, s[1], s[2], s[3], s[4]) / tier.reach)
-						alpha = math.max(alpha, tier.peak * t * t)
+						alpha = math.max(alpha, tier.peak * t ^ (tier.falloff or 2))
 					end
 				end
 				if shape.fade then alpha = alpha * Fade(shape.fade, x, y) end

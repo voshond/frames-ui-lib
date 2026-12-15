@@ -181,6 +181,14 @@ follows chamfers and sharp corners. A selected button glows in the accent colour
 `widget:SetGlow(true, token)` or `box:SetGlow(true, token)` puts it on any
 bordered widget.
 
+Light runs inside a line, as inside Blizzard's chosen tabs:
+`box:SetLight(true, token)` and `rail:SetLight(true, token)` draw a lit band
+on each piece's inner side (the shadow art's `light` tier), added in a colour
+token under the line. It follows chamfers and corners in any orientation, and
+on a box it stops at join corners, so a tab's light runs down its walls to
+their foot. Under a rail it falls below the line. The chosen tab of `Tabs` is
+lit in `theme.tab.selected.light`.
+
 Tabs sit on a Panel's header rail. The chosen tab has an open bottom: its
 walls turn into the header rail through chamfered join corners, so it opens
 into the panel. The other tabs stand on the rail, their walls meeting it in

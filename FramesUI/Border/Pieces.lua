@@ -39,6 +39,8 @@ Pieces.LAYERS = {
 	wash = { "BACKGROUND", -5 },
 	inset = { "BORDER", -3, top = true },
 	railShadow = { "BORDER", -2, top = true },
+	-- Just under the line, so the line stays crisp over its light.
+	light = { "BORDER", -1, top = true },
 	line = { "BORDER", 0, top = true },
 	glow = { "BORDER", 1, top = true },
 	overlay = { "BORDER", 2, top = true },
@@ -232,11 +234,26 @@ function Pieces.SetIcon(texture, name)
 	texture:SetTexCoord(index * icons.cell / icons.width, (index + 1) * icons.cell / icons.width, 0, 1)
 end
 
--- Light rising from a bottom line (Art/Bloom.tga): white, so tint it with
--- SetVertexColor; added, so it brightens what is under it.
-function Pieces.SetBloom(texture)
+--[[
+Light rising from an edge (Art/Bloom.tga, baked rising from the bottom),
+turned with texture coordinates so it rises from `from`: "bottom"
+(default), "top", "left" or "right". White, so tint it with
+SetVertexColor; added, so it brightens what is under it. Coordinates are
+the client's eight: top-left, bottom-left, top-right, bottom-right.
+]]
+local BLOOM_COORDS = {
+	bottom = { 0, 0, 0, 1, 1, 0, 1, 1 },
+	top = { 0, 1, 0, 0, 1, 1, 1, 0 },
+	left = { 0, 1, 1, 1, 0, 0, 1, 0 },
+	right = { 1, 0, 0, 0, 1, 1, 0, 1 },
+}
+
+function Pieces.SetBloom(texture, from)
+	local coords = BLOOM_COORDS[from or "bottom"]
+	if not coords then error("FramesUI: no bloom edge " .. tostring(from), 2) end
 	texture:SetTexture(FUI:Media(FUI.Atlas.bloom.file))
 	texture:SetBlendMode("ADD")
+	texture:SetTexCoord(unpack(coords))
 end
 
 -- A baked symbol of Art/Symbols.tga (scripts/bake-symbols.lua) by its

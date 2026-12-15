@@ -21,6 +21,7 @@ tooltip border's line and halo, on whole pixels.
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
+	box:SetLight(true, "accent")                    -- light running inside the lines
 
 Corner styles:
 - "chamfer" (Blizzard's) and "sharp".
@@ -97,7 +98,7 @@ function Box:New(context, host, opts)
 	nextId = nextId + 1
 	local box = setmetatable({
 		context = context, host = host, opts = opts or {}, id = nextId,
-		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {},
+		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {}, lights = {},
 		notches = {}, notched = {},
 	}, self)
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
@@ -332,6 +333,7 @@ function Box:Apply()
 	self:ApplyInset()
 	self:ApplyColors()
 	self:ApplyGlow()
+	self:ApplyLight()
 	if self.shown == false then self:SetShown(false) end
 end
 
@@ -384,6 +386,47 @@ function Box:ApplyGlow()
 	end)
 end
 
+--[[
+Light running inside the lines, as inside Blizzard's chosen tabs: each
+piece's light tier (a narrow lit band on the line's inner side, Shadows.tga),
+tinted with a colour token and added under the line. It follows chamfers
+and sharp corners, and stops at a join corner: a tab's light runs down its
+walls to their foot, not on along the rail.
+]]
+function Box:SetLight(shown, token)
+	self.lightShown = shown == true
+	if token then self.lightToken = token end
+	if self.released then return end
+	self:ApplyLight()
+end
+
+-- Whether the piece under an outline key carries light (no join corners).
+function Box:Lit(key)
+	local corner = key:match("^corner%.(%a+)$")
+	return not (corner and IsJoin(CornerStyle(self.opts, corner)))
+end
+
+function Box:ApplyLight()
+	if not self.lightShown and not next(self.lights) then return end
+	for key, part in pairs(self.outline) do
+		if self:Lit(key) then
+			local light = Owned(self, self.lights, key, "light")
+			Pieces.SetShadow(light, "light", part.name)
+			Pieces.PlaceShadow(light, part.target, part.texel)
+			light:SetBlendMode("ADD")
+			light:SetShown(self.shown ~= false)
+		end
+	end
+	for key, light in pairs(self.lights) do
+		if not self.outline[key] or not self:Lit(key) then light:Hide() end
+	end
+	local color = self.context:Color(self.lightToken or "accent")
+	local alpha = self.lightShown and (color[4] or 1) or 0
+	Motion.Color(self.context, self.host, "light" .. self.id, { color[1], color[2], color[3], alpha }, function(r, g, b, a)
+		for _, light in pairs(self.lights) do light:SetVertexColor(r, g, b, a) end
+	end)
+end
+
 function Box:ApplyColors()
 	local context = self.context
 	local lines = { self.corners, self.edges }
@@ -423,6 +466,7 @@ function Box:SetShown(shown)
 	end
 	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
 	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
+	for key, texture in pairs(self.lights) do texture:SetShown(shown and self.outline[key] ~= nil and self:Lit(key)) end
 	for key, texture in pairs(self.insets) do
 		texture:SetShown(shown and self.opts.inset and self.outline[key] ~= nil or false)
 	end

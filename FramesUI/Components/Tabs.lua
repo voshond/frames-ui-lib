@@ -17,7 +17,8 @@ the rail: their walls meet it in T junctions. Each tab fits its label.
 
 The panel needs a header (a title or header = height). The tabs take over
 its header rail: it runs from each wall to the chosen tab. Colours:
-theme.tab (the chosen tab's border is the rail's).
+theme.tab (the chosen tab's border is the rail's; light inside it:
+theme.tab.selected.light).
 ]]
 local Pixel = FUI.Pixel
 
@@ -161,6 +162,9 @@ function Tabs:ApplyState()
 		local style = styles[name]
 		tab.closed:SetColors(style.fill, style.border)
 		tab.open:SetColors(self.panel.opts.fill or "panel", self.panel.opts.border or "border")
+		-- Light inside the chosen tab's walls and top, down to their foot.
+		local light = not self.state.disabled and styles.selected.light or nil
+		tab.open:SetLight(light ~= nil, light)
 		tab.text:SetTextColor(self.context:ColorRGBA(style.text))
 	end
 end
