@@ -111,7 +111,9 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
-| Select | `UI:Select(parent, { options, value, onChange })`, or `multiple = true` with `values` |
+| Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values` |
+| SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
+| ScrollArea | `UI:ScrollArea(parent, { width, height })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)` |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
 | Modal | `UI:Modal(UIParent, { title, text, primary = { text, onClick }, secondary, onClose })`, then `:Open()` |
@@ -142,20 +144,38 @@ A Modal is a panel in the DIALOG strata with a close button and a bottom
 section that holds its buttons on the right, the primary one last. The
 section has its own fill (theme `modal.footer`) and no rail. A button's click
 closes the modal unless its `onClick` returns false, and Escape closes it.
-It doesn't dim the screen.
+It doesn't dim the screen. Where motion is on, it rises 16 units into place
+as it fades in, and fades back down when it closes.
 
 List items wrap at the list's width under their text, not under the number
 or bullet. A check list's rows are Checkboxes; a Checkbox with a `width`
 wraps its label.
 
-A Select's list has no scrolling yet, so keep its options few. A TextBox
-scrolls with the mouse wheel and follows the cursor, but has no scroll bar.
+A SegmentButton is a rail with a muted border (theme `segment.rail`) split
+into equal segments. An indicator in the accent colour sits on the chosen
+segment and slides to the next one on a Polymorph spring
+(`motion.slide`, the `stiff` preset). A click mid-slide turns it around
+without a jump, and its overshoot stays inside the rail. An option can
+carry `disabled = true`.
+
+A ScrollArea scrolls what you put in `area:GetContent()`. The mouse wheel
+eases it three lines at a time. A 4-unit bar on the right shows while the
+content is taller than the area: drag its thumb, or click its track to move
+a page. The content is as wide as the area, less the bar while it shows.
+`area:Fit(list)` keeps the content as tall as a widget, so a List, a column
+of Checkboxes or any other content scrolls. A ScrollArea draws no border,
+because a scroll frame clips the border's overlay too: put a Box on a frame
+around it, as the gallery's Windows page does.
+
+A Select shows up to `maxRows` rows (8) and scrolls the rest, and it opens
+with the first chosen row in view. A TextBox scrolls in a ScrollArea: the
+wheel moves it, the bar shows while the text is longer than the field, and
+typing keeps the cursor in view.
 
 The check, chevron, close, search, grip, resize and bullet glyphs come from
 `Art/Icons.tga` (`FUI.Pieces.SetIcon(texture, name)`).
 
-Planned next: pills, tabs, segmented controls, sidebars, scroll lists, icon
-grids, sliders and tooltips.
+Planned next: pills, tabs, sidebars, icon grids, sliders and tooltips.
 
 ## Development
 
