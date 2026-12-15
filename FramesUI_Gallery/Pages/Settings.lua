@@ -61,7 +61,7 @@ end
 local function Sliders(UI, page, x)
 	Section(UI, page, "Sliders", x, 36)
 	local specs = {
-		{ label = "Scale", min = 0.5, max = 2, step = 0.05, value = 1, tooltip = "Scale" },
+		{ label = "Scale", description = "The size of every frame.", min = 0.5, max = 2, step = 0.05, value = 1, tooltip = "Scale" },
 		{ label = "Opacity", min = 0, max = 100, step = 5, value = 80, format = "%d%%" },
 		{ label = "Width (hover)", min = 60, max = 400, step = 1, value = 220, state = "hover" },
 		{ label = "Height (dragged)", min = 10, max = 80, step = 1, value = 64, state = "pressed" },
@@ -86,7 +86,7 @@ end
 local function Swatches(UI, page, x)
 	Section(UI, page, "Colour swatches", x, 36)
 	local specs = {
-		{ label = "Health", color = { 0.1, 0.8, 0.2, 1 } },
+		{ label = "Health", description = "The bar's fill.", color = { 0.1, 0.8, 0.2, 1 } },
 		{ label = "Background", color = { 0, 0, 0, 0.5 } },
 		{ label = "Border (picking)", color = { 1, 0.82, 0, 1 }, state = "focused" },
 		{ label = "Absorb (hover)", color = { 0.4, 0.8, 1, 0.6 }, state = "hover" },
@@ -94,9 +94,12 @@ local function Swatches(UI, page, x)
 		{ label = "Threat (disabled)", color = { 1, 0.2, 0.2, 1 }, state = "disabled" },
 	}
 	ns.Gallery.swatches = {}
+	local y = 60
 	for index, spec in ipairs(specs) do
+		spec.width = 200
 		local swatch = UI:ColorSwatch(page, spec)
-		swatch:SetPoint("TOPLEFT", x, -(60 + (index - 1) * 30))
+		swatch:SetPoint("TOPLEFT", x, -y)
+		y = y + swatch:GetHeight() + 10
 		if spec.state == "disabled" then
 			swatch:SetEnabled(false)
 		elseif spec.state then
@@ -104,21 +107,25 @@ local function Swatches(UI, page, x)
 		end
 		ns.Gallery.swatches[index] = swatch
 	end
+	return y
 end
 
 local function Toggles(UI, page, x, y)
 	Section(UI, page, "Toggles", x, y)
 	local specs = {
-		{ label = "Show glow", value = true },
+		{ label = "Show glow", description = "A soft light around the frame.", value = true },
 		{ label = "Hide in combat", value = false },
 		{ label = "Hover", value = true, state = "hover" },
 		{ label = "Locked (disabled)", value = true, state = "disabled" },
 		{ label = "Off (disabled)", value = false, state = "disabled" },
 	}
 	ns.Gallery.toggles = {}
+	y = y + 24
 	for index, spec in ipairs(specs) do
+		spec.width = 200
 		local toggle = UI:Toggle(page, spec)
-		toggle:SetPoint("TOPLEFT", x, -(y + 24 + (index - 1) * 32))
+		toggle:SetPoint("TOPLEFT", x, -y)
+		y = y + toggle:GetHeight() + 8
 		if spec.state == "disabled" then
 			toggle:SetEnabled(false)
 		elseif spec.state then
@@ -128,11 +135,33 @@ local function Toggles(UI, page, x, y)
 	end
 end
 
+-- Fields with a label above and a description under them, and a row
+-- control with its description under the label, stacked by height.
+local function Fields(UI, page, x)
+	Section(UI, page, "Form fields", x, 36)
+	local width = 180
+	local fields = {
+		UI:Input(page, { width = width, label = "Profile name", description = "Shown in the profile list.", placeholder = "Default" }),
+		UI:Select(page, {
+			width = width, label = "Anchor", description = "Where the frame grows from.", value = "top",
+			options = { { value = "top", label = "Top" }, { value = "bottom", label = "Bottom" } },
+		}),
+		UI:Checkbox(page, { label = "Lock frames", description = "They can't be dragged while locked.", width = width, checked = true }),
+	}
+	local y = 60
+	for _, field in ipairs(fields) do
+		field:SetPoint("TOPLEFT", x, -y)
+		y = y + field:GetHeight() + 14
+	end
+	ns.Gallery.fields = fields
+end
+
 local function Build(UI, page)
 	Sidebar(UI, page)
 	Sliders(UI, page, NAV_WIDTH + 24)
-	Swatches(UI, page, NAV_WIDTH + 24 + COLUMN + 40)
-	Toggles(UI, page, NAV_WIDTH + 24 + COLUMN + 40, 260)
+	local swatches = Swatches(UI, page, NAV_WIDTH + 24 + COLUMN + 20)
+	Toggles(UI, page, NAV_WIDTH + 24 + COLUMN + 20, swatches + 10)
+	Fields(UI, page, NAV_WIDTH + 24 + 2 * COLUMN + 10)
 end
 
 ns.Gallery:AddPage("settings", "Settings", Build)

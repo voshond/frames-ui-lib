@@ -6,6 +6,7 @@ A single-line text field.
 
 	local input = UI:Input(parent, {
 		width = 200,
+		label = "Name", description = "As it shows in chat.",   -- above and under the field
 		text = "",
 		placeholder = "Character name",
 		onChange = function(input, text, userInput) end,   -- every edit
@@ -15,7 +16,9 @@ A single-line text field.
 	input:SetText("Thrall"); input:GetText(); input:SetFocus()
 
 The border takes the accent colour and a glow while the field has focus
-(theme.input). Escape leaves the field.
+(theme.input). Escape leaves the field. With a label or a description the
+widget's frame holds them around the field (self.control), as tall as all
+three (see Widget's form text).
 ]]
 local Motion = FUI.Motion
 local State = FUI.State
@@ -26,7 +29,7 @@ local PADDING = 6
 
 function Input:OnCreate(parent, opts)
 	local frame = CreateFrame("Frame", nil, parent)
-	self.frame = frame
+	self.frame = self:WrapField(frame)
 	frame:EnableMouse(true)
 	self.box = self.context:Box(frame, {
 		corners = opts.corners, fill = "background", shadow = false, halo = "outer", inset = true,
@@ -81,7 +84,7 @@ function Input:Insets()
 end
 
 function Input:OnApply(theme)
-	local frame = self.frame
+	local frame = self.control
 	local border = self.box:GetMetrics()
 	local height = math.max(self.opts.height or theme.controls[self.opts.size or "md"], 2 * border)
 	frame:SetSize(self.opts.width or 180, height)
@@ -96,6 +99,7 @@ function Input:OnApply(theme)
 	self.placeholder:SetPoint("LEFT", self.edit, "LEFT", 0, 0)
 	self.placeholder:SetPoint("RIGHT", self.edit, "RIGHT", 0, 0)
 	self.placeholder:SetShown(self.edit:GetText() == "")
+	self:LayoutField()
 end
 
 function Input:ApplyState()
@@ -107,6 +111,7 @@ function Input:ApplyState()
 	Motion.Color(self.context, self.edit, "text", self.context:Color(style.text), function(r, g, b, a)
 		self.edit:SetTextColor(r, g, b, a)
 	end)
+	self:ApplyFormState()
 end
 
 function Input:SetEnabled(enabled)
@@ -138,6 +143,7 @@ end
 function Input:OnRelease()
 	self.edit:ClearFocus()
 	self.box:Release()
+	self:ReleaseFormText()
 	self.opts.onChange, self.opts.onSubmit = nil, nil
 end
 
@@ -154,9 +160,9 @@ local SearchBox = Input:Extend("SearchBox")
 function SearchBox:OnCreate(parent, opts)
 	if opts.placeholder == nil then opts.placeholder = "Search" end
 	Input.OnCreate(self, parent, opts)
-	self.glass = self.frame:CreateTexture(nil, "ARTWORK")
+	self.glass = self.control:CreateTexture(nil, "ARTWORK")
 	FUI.Pieces.SetIcon(self.glass, "search")
-	self.clear = CreateFrame("Button", nil, self.frame)
+	self.clear = CreateFrame("Button", nil, self.control)
 	self.clear.icon = self.clear:CreateTexture(nil, "ARTWORK")
 	self.clear.icon:SetAllPoints()
 	FUI.Pieces.SetIcon(self.clear.icon, "close")
@@ -170,7 +176,7 @@ function SearchBox:OnCreate(parent, opts)
 end
 
 function SearchBox:IconSize()
-	return self.frame:GetHeight() - 2 * (self.box:GetInset() + 3)
+	return self.control:GetHeight() - 2 * (self.box:GetInset() + 3)
 end
 
 function SearchBox:Insets()
@@ -183,10 +189,10 @@ function SearchBox:OnApply(theme)
 	local size, pad = self:IconSize(), self.box:GetInset() + 4
 	self.glass:SetSize(size, size)
 	self.glass:ClearAllPoints()
-	self.glass:SetPoint("LEFT", self.frame, "LEFT", pad, 0)
+	self.glass:SetPoint("LEFT", self.control, "LEFT", pad, 0)
 	self.clear:SetSize(size, size)
 	self.clear:ClearAllPoints()
-	self.clear:SetPoint("RIGHT", self.frame, "RIGHT", -pad, 0)
+	self.clear:SetPoint("RIGHT", self.control, "RIGHT", -pad, 0)
 end
 
 function SearchBox:ApplyState()
@@ -244,7 +250,7 @@ function TextBox:CreateEditBox(frame)
 end
 
 function TextBox:OnApply(theme)
-	local frame = self.frame
+	local frame = self.control
 	frame:SetSize(self.opts.width or 240, self.opts.height or 96)
 	local pad = self.box:GetInset() + PADDING
 	self.area:ClearAllPoints()
@@ -256,6 +262,7 @@ function TextBox:OnApply(theme)
 	self.placeholder:SetPoint("TOPLEFT", self.scroll, "TOPLEFT")
 	self.placeholder:SetPoint("TOPRIGHT", self.scroll, "TOPRIGHT")
 	self.placeholder:SetShown(self.edit:GetText() == "")
+	self:LayoutField()
 end
 
 -- Scrolls to `offset` from the top, within the text's height.

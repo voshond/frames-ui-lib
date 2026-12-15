@@ -1517,3 +1517,67 @@ describe("Toggle #components", function()
 		assert.is_true(math.abs(Knob(toggle) - toggle.travel) < 1)
 	end)
 end)
+
+describe("Form text #components", function()
+
+	it("stacks a field's label above it and its description under it, at its width", function()
+		local FUI, UI = Setup()
+		local TextHeight = FUI.Widget.TextHeight
+		local input = UI:Input(UIParent, { width = 200, label = "Name", description = "As it shows in chat." })
+		local frame, control = input:GetFrame(), input.control
+		assert.is_true(frame ~= control)
+		assert.equals(frame, control:GetParent())
+		local label = TextHeight(input.label:GetFrame())
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", 0, -(label + 4) }, State(control).points[1])
+		assert.equals(200, input.description:GetFrame():GetWidth())
+		assert.equals(label + 4 + control:GetHeight() + 4 + TextHeight(input.description:GetFrame()), frame:GetHeight())
+		assert.same(UI.theme.colors.textMuted, State(input.description:GetFrame()).textColor)
+		input:SetEnabled(false)
+		assert.same(UI.theme.colors.textDisabled, State(input.description:GetFrame()).textColor)
+		assert.same(UI.theme.colors.textDisabled, State(input.label:GetFrame()).textColor)
+	end)
+
+	it("keeps a plain field its own frame", function()
+		local _, UI = Setup()
+		local input = UI:Input(UIParent, { width = 200 })
+		assert.equals(input:GetFrame(), input.control)
+		assert.is_nil(input.label)
+	end)
+
+	it("opens a labelled Select's list under the button, not under its description", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, {
+			label = "Quality", description = "The lowest quality to list.",
+			options = { { value = 1, label = "One" } },
+		})
+		select.control:RunScript("OnClick", "LeftButton")
+		assert.is_true(select:IsOpen())
+		assert.equals(select.control, State(select.popup).points[1][2])
+		select:SetEnabled(false)
+		assert.is_false(select:IsOpen())
+		assert.is_true(select.state.disabled)
+	end)
+
+	it("puts a row control's description under its label, and grows the row", function()
+		local FUI, UI = Setup()
+		local TextHeight = FUI.Widget.TextHeight
+		for _, kind in ipairs({ "Checkbox", "Toggle", "ColorSwatch" }) do
+			local widget = UI[kind](UI, UIParent, { label = "Glow", description = "A soft light around the frame." })
+			local label, description = widget.label:GetFrame(), widget.description:GetFrame()
+			local point = State(description).points[1]
+			assert.equals(widget:GetFrame(), point[2], kind)
+			local labelTop = -State(label).points[1][5]
+			assert.equals(-(labelTop + TextHeight(label) + 4), point[5], kind)
+			assert.is_true(widget:GetHeight() >= -point[5] + TextHeight(description) - 0.01, kind)
+			assert.equals(FUI.Widget.ROW_WIDTH, widget:GetWidth(), kind)
+		end
+	end)
+
+	it("puts a slider's description under its track", function()
+		local FUI, UI = Setup()
+		local slider = UI:Slider(UIParent, { label = "Scale", description = "The frame's size.", width = 220 })
+		local track = slider.field:GetHeight() + 4 + slider.track:GetHeight()
+		assert.equals(-(track + 4), State(slider.description:GetFrame()).points[1][5])
+		assert.equals(track + 4 + FUI.Widget.TextHeight(slider.description:GetFrame()), slider:GetHeight())
+	end)
+end)

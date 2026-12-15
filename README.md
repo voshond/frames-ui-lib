@@ -148,6 +148,14 @@ option.
 | Modal | `UI:Modal(UIParent, { title, text, primary = { text, onClick }, secondary, onClose })`, then `:Open()` |
 | DragHandle, ResizeGrip | `UI:DragHandle(parent, { target })` moves `target`, `UI:ResizeGrip(parent, { target, minWidth, minHeight })` sizes it |
 
+Form controls take `label` and `description` (muted small text, wrapped), as
+shadcn's FormLabel and FormDescription. Input, SearchBox, TextBox and Select
+put the label above the field and the description under it, at the field's
+width; the widget's frame then holds all three and `widget.control` is the
+field. Checkbox, Toggle and ColorSwatch put the description under the label
+beside them, in a column `width` wide (240 by default). The Slider puts it
+under its track. Every widget is as tall as what it shows.
+
 Text uses Roboto Condensed, as unit-frames does: Bold for titles and headings,
 Medium for labels and buttons, Regular for body text. Theme `fonts.faces` takes
 another file in `FramesUI/Fonts/` or a game font path.

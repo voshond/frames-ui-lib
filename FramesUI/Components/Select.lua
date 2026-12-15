@@ -10,6 +10,7 @@ several with multiple = true.
 		options = { { value = "uncommon", label = "Uncommon" }, { value = "rare", label = "Rare" } },
 		value = "rare",
 		placeholder = "Quality",
+		label = "Quality", description = "The lowest quality to list.",
 		onChange = function(select, value) end,
 	})
 
@@ -36,7 +37,7 @@ local PADDING, ROW_HEIGHT, GAP, MAX_ROWS = 6, 22, 2, 8
 
 function Select:OnCreate(parent, opts)
 	local frame = CreateFrame("Button", nil, parent)
-	self.frame = frame
+	self.frame = self:WrapField(frame)
 	frame:RegisterForClicks("LeftButtonUp")
 	self.box = self.context:Box(frame, {
 		corners = opts.corners, fill = "background", shadow = false, halo = "outer", inset = true, shine = true,
@@ -66,7 +67,7 @@ function Select:OnCreate(parent, opts)
 end
 
 function Select:OnApply(theme)
-	local frame = self.frame
+	local frame = self.control
 	local border = self.box:GetMetrics()
 	local height = math.max(self.opts.height or theme.controls[self.opts.size or "md"], 2 * border)
 	frame:SetSize(self.opts.width or 160, height)
@@ -82,6 +83,7 @@ function Select:OnApply(theme)
 	self.text:SetPoint("RIGHT", self.chevron, "LEFT", -2, 0)
 	self:UpdateText()
 	if self.popup then self:LayoutPopup() end
+	self:LayoutField()
 end
 
 function Select:ApplyState()
@@ -96,6 +98,7 @@ function Select:ApplyState()
 	self.text:SetTextColor(self.context:ColorRGBA(token))
 	self.chevron:SetVertexColor(self.context:ColorRGBA(state.disabled and "textDisabled" or "textMuted"))
 	if self.popup then self:StyleRows() end
+	self:ApplyFormState()
 end
 
 -- The button's text: the chosen labels, a count past two, or the placeholder.
@@ -158,7 +161,7 @@ function Select:Row(index)
 end
 
 function Select:LayoutPopup()
-	local popup, frame = self.popup, self.frame
+	local popup, frame = self.popup, self.control
 	local inset = self.popupBox:GetInset() + 2
 	local shown = math.min(#self.options, self.opts.maxRows or MAX_ROWS)
 	popup:ClearAllPoints()
@@ -306,6 +309,7 @@ end
 function Select:OnRelease()
 	self:Close()
 	self.box:Release()
+	self:ReleaseFormText()
 	if self.popupBox then
 		self.popupBox:Release()
 		self.area:Release()

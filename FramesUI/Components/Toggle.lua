@@ -6,6 +6,7 @@ A switch: a small track with a knob that slides to its on or off end.
 
 	local glow = UI:Toggle(parent, {
 		label = "Show glow",
+		description = "A soft light around the frame.",   -- muted, under the label
 		value = true,
 		tooltip = "Glow",
 		onChange = function(toggle, value) end,
@@ -41,7 +42,7 @@ function Toggle:OnCreate(parent, opts)
 		corners = opts.corners, fill = "surface", shadow = false, halo = "outer", shine = true,
 	})
 	self.slide = function(v) self:PlaceKnob(v.left) end
-	if opts.label then self.label = self.context:Text(frame, { text = opts.label, style = "label" }) end
+	self:CreateFormText(frame, true)
 	State.Track(self, frame)
 	frame:SetScript("OnClick", function()
 		if not self.state.disabled then self:Flip() end
@@ -57,19 +58,10 @@ function Toggle:OnApply(theme)
 	local height = knob + 2 * inset
 	local width = Pixel.Snap(self.track, 2 * knob + 2 * inset)
 	self.track:SetSize(width, height)
-	self.track:ClearAllPoints()
-	self.track:SetPoint("LEFT", self.frame, "LEFT", 0, 0)
 	self.knob:SetSize(knob, knob)
 	self.knob:SetFrameLevel(self.track:GetFrameLevel() + KNOB_LEVELS)
 	self.inset, self.travel = inset, width - 2 * inset - knob
-	local frameWidth, frameHeight = width, height
-	if self.label then
-		self.label:ClearAllPoints()
-		self.label:SetPoint("LEFT", self.track, "RIGHT", LABEL_GAP, 0)
-		frameWidth = width + LABEL_GAP + FUI.Widget.TextWidth(self.label:GetFrame())
-		frameHeight = math.max(height, FUI.Widget.TextHeight(self.label:GetFrame()))
-	end
-	self.frame:SetSize(frameWidth, frameHeight)
+	self:LayoutRow(self.track, LABEL_GAP)
 	self:MoveKnob(true)
 end
 
@@ -81,7 +73,7 @@ function Toggle:ApplyState()
 	self.box:SetColors(track.fill, track.border)
 	local knob = styles.knob[(disabled and "disabled") or (active and "hover") or "normal"]
 	self.knobBox:SetColors(knob.fill, knob.border)
-	if self.label then self.label:SetState("disabled", disabled) end
+	self:ApplyFormState()
 end
 
 -- Sends the knob to its end: on the spring, or at once.
@@ -121,6 +113,6 @@ end
 function Toggle:OnRelease()
 	self.box:Release()
 	self.knobBox:Release()
-	if self.label then self.label:Release() end
+	self:ReleaseFormText()
 	self.opts.onChange = nil
 end

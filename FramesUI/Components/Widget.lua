@@ -10,7 +10,9 @@ Base class of the components. Lifecycle, as in unit-frames' widgets:
 	Release()                  -> OnRelease(), hides and detaches
 
 Apply is idempotent; the context calls it on every widget when its theme
-changes. A widget's frame is self.frame.
+changes. A widget's frame is self.frame. A field with a label or a
+description (see "Form text" below) wraps its control in a frame of its
+own: self.control is then the control, and self.frame holds both.
 ]]
 local State = FUI.State
 
@@ -60,7 +62,8 @@ function Widget:GetStateName(styles)
 end
 
 function Widget:SetEnabled(enabled)
-	if self.frame.SetEnabled then self.frame:SetEnabled(enabled) end
+	local control = self.control or self.frame
+	if control.SetEnabled then control:SetEnabled(enabled) end
 	if not enabled then self.state.pressed = false end
 	self:SetState("disabled", not enabled)
 end
@@ -89,8 +92,10 @@ function Widget:Release()
 	self.released = true
 	self:OnRelease()
 	self.context:Unregister(self)
+	for _, frame in ipairs({ self.control or self.frame, self.frame }) do
+		if frame.SetScript and frame:HasScript("OnClick") then frame:SetScript("OnClick", nil) end
+	end
 	local frame = self.frame
-	if frame.SetScript and frame:HasScript("OnClick") then frame:SetScript("OnClick", nil) end
 	frame:Hide()
 	frame:ClearAllPoints()
 	self.opts = {}
@@ -152,4 +157,124 @@ function Widget.AttachTooltip(frame, title, text)
 		GameTooltip:Show()
 	end)
 	frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+--[[
+Form text, as shadcn's FormLabel and FormDescription: opts.label and
+opts.description (muted small text, wrapped).
+
+Fields (Input, SearchBox, TextBox, Select) take the label above the control
+and the description under it, at the control's width: WrapField puts the
+control in a frame of its own when there is either, and LayoutField stacks
+them once the control has its size. Row controls (Checkbox, Toggle,
+ColorSwatch) keep their label beside them and stack the description under
+it with LayoutDescription; the Slider stacks it under its track. Either way
+the widget is as tall as what it shows.
+]]
+local LABEL_GAP, DESCRIPTION_GAP = 4, 4
+
+-- The label (with label = true) and the description on `parent`.
+function Widget:CreateFormText(parent, label)
+	if label and self.opts.label then self.label = self.context:Text(parent, { text = self.opts.label, style = "label" }) end
+	if self.opts.description then
+		self.description = self.context:Text(parent, {
+			text = self.opts.description, style = "small", wrap = true, justifyV = "TOP",
+		})
+	end
+end
+
+-- The frame a field's widget is: its control, or a frame holding the
+-- control with its label and description.
+function Widget:WrapField(control)
+	self.control = control
+	if not (self.opts.label or self.opts.description) then return control end
+	local frame = CreateFrame("Frame", nil, control:GetParent())
+	control:SetParent(frame)
+	self:CreateFormText(frame, true)
+	return frame
+end
+
+-- Stacks a wrapped field: label, control, description; sizes the frame.
+function Widget:LayoutField()
+	local control, frame = self.control, self.frame
+	if not control or control == frame then return end
+	local width, y = control:GetWidth() or 0, 0
+	if self.label then
+		self.label:ClearAllPoints()
+		self.label:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+		y = Widget.TextHeight(self.label:GetFrame()) + LABEL_GAP
+	end
+	control:ClearAllPoints()
+	control:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
+	y = y + (control:GetHeight() or 0)
+	y = y + self:LayoutDescription(frame, 0, y, width)
+	frame:SetSize(width, y)
+end
+
+--[[
+Puts the description `top` units under the top of `frame`, `left` in, and
+`width` wide. Returns the height it adds under `top` (none without one).
+]]
+function Widget:LayoutDescription(frame, left, top, width)
+	if not self.description then return 0 end
+	local text = self.description:GetFrame()
+	self.description:SetWidth(width)
+	self.description:ClearAllPoints()
+	self.description:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -(top + DESCRIPTION_GAP))
+	return DESCRIPTION_GAP + Widget.TextHeight(text)
+end
+
+-- How wide a row control's text column wraps without a width of its own.
+Widget.ROW_WIDTH = 240
+
+--[[
+Lays out a row control: `control` (its box, track or swatch) on the left,
+the label `gap` beside it, and the description under the label. Plain, the
+label is centred on the control. With opts.width (the label wraps) or a
+description, the label's first line is centred on the control and the
+rest stacks under it, in a column opts.width (or ROW_WIDTH) wide less the
+control. Sizes the widget's frame to all of it.
+]]
+function Widget:LayoutRow(control, gap)
+	local frame = self.frame
+	local width, height = control:GetWidth() or 0, control:GetHeight() or 0
+	local stacked = self.opts.width ~= nil or self.description ~= nil
+	local point = stacked and "TOPLEFT" or "LEFT"
+	control:ClearAllPoints()
+	control:SetPoint(point, frame, point, 0, 0)
+	local column = (self.opts.width or Widget.ROW_WIDTH) - width - gap
+	local frameWidth, frameHeight = width, height
+	if self.label and not stacked then
+		self.label:ClearAllPoints()
+		self.label:SetPoint("LEFT", control, "RIGHT", gap, 0)
+		frameWidth = width + gap + Widget.TextWidth(self.label:GetFrame())
+	elseif stacked then
+		local bottom = -DESCRIPTION_GAP
+		local textWidth = 0
+		if self.label then
+			local _, size = self.context:Font("label")
+			local top = (height - size) / 2
+			self.label:ClearAllPoints()
+			self.label:SetPoint("TOPLEFT", control, "TOPRIGHT", gap, -top)
+			if self.opts.width then self.label:SetWidth(column) end
+			bottom = top + Widget.TextHeight(self.label:GetFrame())
+			textWidth = Widget.TextWidth(self.label:GetFrame())
+		end
+		bottom = bottom + self:LayoutDescription(frame, width + gap, bottom, column)
+		if self.description then textWidth = column end
+		frameWidth = self.opts.width or (width + gap + math.min(column, textWidth))
+		frameHeight = math.max(height, bottom)
+	end
+	frame:SetSize(frameWidth, frameHeight)
+end
+
+-- Greys the label and the description out with the widget.
+function Widget:ApplyFormState()
+	if self.label then self.label:SetState("disabled", self.state.disabled) end
+	if self.description then self.description:SetState("disabled", self.state.disabled) end
+end
+
+function Widget:ReleaseFormText()
+	if self.label then self.label:Release() end
+	if self.description then self.description:Release() end
 end
