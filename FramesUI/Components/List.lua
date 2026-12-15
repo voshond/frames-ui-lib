@@ -15,13 +15,17 @@ A list of items: numbered, with bullets, or with a checkbox each.
 
 An item is its text, or { text, checked } (checked only counts in a check
 list). Items wrap at the width, and a wrapped line starts under the item's
-text, not under its number or bullet. Numbers line up on the right. The
+text, not under its number or bullet. Every style starts its text where a
+check list's labels start: numbers line up on the right of a column as
+wide as a checkbox, and bullets sit in its middle. The
 list is as tall as its items. Check rows are Checkboxes; numbers and
 bullets take theme.list.marker.
 ]]
 local List = FUI.Widget:Extend("List")
 
-local WIDTH, MARKER_GAP = 260, 6
+local Checkbox = FUI.Widgets.Checkbox
+
+local WIDTH = 260
 
 function List:OnCreate(parent, opts)
 	self.frame = CreateFrame("Frame", nil, parent)
@@ -71,14 +75,14 @@ function List:Build(items)
 	end
 end
 
--- The column left of the items' text: the widest number, or one bullet.
-function List:MarkerWidth(fontSize)
-	if self:GetStyle() == "bullet" then return fontSize end
-	local width = 0
+-- The column left of the items' text: a checkbox wide, or the widest
+-- number where that is wider.
+function List:MarkerWidth()
+	local width = Checkbox.BoxSize(self.context, self.frame)
 	for _, row in ipairs(self.rows) do
-		if row.number then width = math.max(width, FUI.Widget.TextWidth(row.number)) end
+		if row.number then width = math.max(width, math.ceil(FUI.Widget.TextWidth(row.number))) end
 	end
-	return math.ceil(width)
+	return width
 end
 
 function List:OnApply(theme)
@@ -88,7 +92,8 @@ function List:OnApply(theme)
 	for _, row in ipairs(self.rows) do
 		if row.number then row.number:SetFont(font, fontSize, flags) end
 	end
-	local column = self:MarkerWidth(fontSize)
+	local column = self:MarkerWidth()
+	local indent = column + Checkbox.LABEL_GAP
 	-- Rows from SetItems register after the list, so a theme change reaches
 	-- the list first: each row restyles here before it is measured.
 	local y = 0
@@ -101,16 +106,17 @@ function List:OnApply(theme)
 			height = row.check:GetHeight()
 		else
 			row.text:Apply()
-			row.text:SetWidth(width - column - MARKER_GAP)
+			row.text:SetWidth(width - indent)
 			row.text:ClearAllPoints()
-			row.text:SetPoint("TOPLEFT", self.frame, "TOPLEFT", column + MARKER_GAP, -y)
-			local marker = row.number or row.bullet
-			marker:ClearAllPoints()
-			marker:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, -y)
+			row.text:SetPoint("TOPLEFT", self.frame, "TOPLEFT", indent, -y)
 			if row.number then
-				marker:SetWidth(column)
+				row.number:ClearAllPoints()
+				row.number:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, -y)
+				row.number:SetWidth(column)
 			else
-				marker:SetSize(fontSize, fontSize)
+				row.bullet:ClearAllPoints()
+				row.bullet:SetPoint("TOPLEFT", self.frame, "TOPLEFT", (column - fontSize) / 2, -y)
+				row.bullet:SetSize(fontSize, fontSize)
 			end
 			height = FUI.Widget.TextHeight(row.text:GetFrame())
 		end

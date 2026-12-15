@@ -64,8 +64,10 @@ edges, which show as steps and stripes once pieces meet, so the library
 doesn't use them.
 
 - Like the tooltip border, a box can have a shiny top (`shine = true`): its top
-  edge and top corners in 247 grey. Panels and buttons have it by default. A
-  horizontal rail takes `shine = true` too (a panel's header rail has it).
+  edge and top corners in 247 grey. Panels and buttons have it by default.
+  Only the outermost top line shines: rails inside a box (a panel's header
+  rail, a SplitPanel's rails) are regular. A horizontal rail still takes
+  `shine = true` for a line that is a top edge itself.
 - A tab's bottom corners are `"join"` (sharp) or `"joinChamfer"` (the chamfer's
   cut): the wall turns outwards into the header rail.
 - `halo = "outer"` keeps the line's black halo outside the box only. Buttons
@@ -111,7 +113,11 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
-| Select | `UI:Select(parent, { options, value, onChange })`, or `multiple = true` with `values` |
+| Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values` |
+| SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
+| Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
+| SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)` |
+| ScrollArea | `UI:ScrollArea(parent, { width, height })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)` |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
 | Modal | `UI:Modal(UIParent, { title, text, primary = { text, onClick }, secondary, onClose })`, then `:Open()` |
@@ -133,6 +139,14 @@ follows chamfers and sharp corners. A selected button glows in the accent colour
 `widget:SetGlow(true, token)` or `box:SetGlow(true, token)` puts it on any
 bordered widget.
 
+Tabs sit on a Panel's header rail. The chosen tab has an open bottom: its
+walls turn into the header rail through chamfered join corners, so it opens
+into the panel. The other tabs stand on the rail, their walls meeting it in
+T junctions (theme `tab`). Every tab fits its label, and the labels stay put
+when a tab opens. `left` or `right` places them from the panel's edge. A Panel's
+header runs between its top line and its header rail, so a title, tab
+labels and buttons in it are centred between the lines.
+
 Panels move and resize: `movable = true` drags the panel by its header (or
 by the whole panel without one), and `resizable = true` adds a ResizeGrip in
 the bottom-right corner, bounded by `minWidth`, `minHeight`, `maxWidth` and
@@ -140,22 +154,62 @@ the bottom-right corner, bounded by `minWidth`, `minHeight`, `maxWidth` and
 
 A Modal is a panel in the DIALOG strata with a close button and a bottom
 section that holds its buttons on the right, the primary one last. The
-section has its own fill (theme `modal.footer`) and no rail. A button's click
+section has no fill and no rail of its own, and the content's padding is
+the only gap above the buttons. A button's click
 closes the modal unless its `onClick` returns false, and Escape closes it.
-It doesn't dim the screen.
+It doesn't dim the screen. Where motion is on, it rises 16 units into place
+as it fades in, and fades back down when it closes.
 
 List items wrap at the list's width under their text, not under the number
 or bullet. A check list's rows are Checkboxes; a Checkbox with a `width`
-wraps its label.
+wraps its label. Every style starts its text at the same place: numbers and
+bullets sit in a column as wide as a checkbox, with the checkbox's gap.
 
-A Select's list has no scrolling yet, so keep its options few. A TextBox
-scrolls with the mouse wheel and follows the cursor, but has no scroll bar.
+A SegmentButton is a rail with a muted border (theme `segment.rail`) split
+into equal segments. An indicator in the accent colour sits on the chosen
+segment and slides to the next one on a Polymorph spring
+(`motion.slide`, the `stiff` preset). A click mid-slide turns it around
+without a jump, and its overshoot stays inside the rail. An option can
+carry `disabled = true`.
+
+A ScrollArea scrolls what you put in `area:GetContent()`. The mouse wheel
+eases it three lines at a time. A 4-unit bar on the right shows while the
+content is taller than the area: drag its thumb, or click its track to move
+a page. The content is as wide as the area, less the bar while it shows.
+`area:Fit(list)` keeps the content as tall as a widget, so a List, a column
+of Checkboxes or any other content scrolls. A ScrollArea draws no border,
+because a scroll frame clips the border's overlay too: put a Box on a frame
+around it, as the gallery's Windows page does.
+
+A SplitPanel puts panes side by side (or top to bottom with `orientation =
+"vertical"`) with a rail between each pair, which the user drags. A rail
+lights up under the mouse (theme `split`) and takes the accent colour while
+dragged, and a short bar on its middle marks the grip. A drag resizes only
+the two panes beside it, each within its `min` and `max` (a width in a
+horizontal split, a height in a vertical one). The pane without
+a `size` takes the rest, so resizing the window only resizes that pane. A
+double click on a rail puts the default sizes back. `onResize` gives the
+sizes by key after a drag, ready for SavedVariables and `:SetSizes`.
+`split:GetMinSize()` adds up the panes' mins, and `split:Bound(window)` keeps
+a resizable window from shrinking below it, so no pane is ever crushed.
+
+A SplitPanel draws its own box, and its rails meet the box's walls in T
+junctions. With `border = false` it draws none, and its rails tee into
+lines that are already there: anchor it to a Panel's frame below the header
+(`TOPLEFT` at `0, -header`), and the rails meet the header rail and the
+walls. `split:Split(key, opts)` splits a pane again the same way, so a
+column of panes inside a pane meets the outer rails. The gallery's Layout
+page has both.
+
+A Select shows up to `maxRows` rows (8) and scrolls the rest, and it opens
+with the first chosen row in view. A TextBox scrolls in a ScrollArea: the
+wheel moves it, the bar shows while the text is longer than the field, and
+typing keeps the cursor in view.
 
 The check, chevron, close, search, grip, resize and bullet glyphs come from
 `Art/Icons.tga` (`FUI.Pieces.SetIcon(texture, name)`).
 
-Planned next: pills, tabs, segmented controls, sidebars, scroll lists, icon
-grids, sliders and tooltips.
+Planned next: pills, sidebars, icon grids, sliders and tooltips.
 
 ## Development
 

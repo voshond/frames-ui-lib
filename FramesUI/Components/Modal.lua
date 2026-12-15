@@ -18,11 +18,16 @@ section with a primary and a secondary button on the right.
 
 A button's click closes the modal unless its onClick returns false.
 Escape and the close button close it too; closable = false drops the close
-button. The bottom section has no rail, only its own fill
-(theme.modal.footer). The modal is in the DIALOG strata, over other
+button. The bottom section has no rail and no fill of its own: the
+content's padding is the only gap above its buttons. The modal is in the
+DIALOG strata, over other
 windows, and doesn't dim the screen. Panel options (movable, padding,
 height) work as on a Panel.
+
+Where motion is on, it rises into place as it fades in, and fades back
+down when it closes. Opening it while it fades out turns it around.
 ]]
+local Motion = FUI.Motion
 local Pixel = FUI.Pixel
 local Panel = FUI.Widgets.Panel
 
@@ -30,6 +35,9 @@ local Modal = Panel:Extend("Modal")
 
 local WIDTH = 360
 local BUTTONS = { "primary", "secondary" }
+-- Where it comes from and goes to: a little below, faded out. Not a scale,
+-- which would also scale a moved modal's offset from the screen's corner.
+local AWAY = "below"
 
 function Modal:OnCreate(parent, opts)
 	if opts.closable == nil then opts.closable = true end
@@ -57,9 +65,6 @@ function Modal:OnCreate(parent, opts)
 	end)
 
 	self.footer = CreateFrame("Frame", nil, frame)
-	self.footerFill = self.footer:CreateTexture(nil, "BACKGROUND")
-	self.footerFill:SetAllPoints()
-	self.footerFill:SetColorTexture(1, 1, 1, 1)
 	if opts.text then
 		self.paragraph = self.context:Paragraph(self.content, { text = opts.text, style = "body" })
 		self.paragraph:SetPoint("TOPLEFT")
@@ -82,7 +87,9 @@ end
 function Modal:OnApply(theme)
 	local frame, opts = self.frame, self.opts
 	local padding = self.context:Spacing(opts.padding or "lg")
-	local footerHeight = theme.controls.md + 2 * padding
+	-- The buttons and the padding under them; the content's own padding is
+	-- the gap above.
+	local footerHeight = theme.controls.md + padding
 	if self.paragraph then self.paragraph:SetWidth(opts.width - 2 * padding) end
 	local contentHeight = opts.contentHeight
 		or (self.paragraph and FUI.Widget.TextHeight(self.paragraph:GetFrame()))
@@ -93,7 +100,6 @@ function Modal:OnApply(theme)
 	Panel.OnApply(self, theme)
 	self.content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, footerHeight + padding)
 
-	-- The section's fill reaches the box's fill, under the border's lines.
 	local inset = self.box:GetInset()
 	self.footer:ClearAllPoints()
 	self.footer:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", inset, footerHeight)
@@ -113,23 +119,22 @@ function Modal:OnApply(theme)
 	end
 end
 
-function Modal:ApplyState()
-	self.footerFill:SetVertexColor(self.context:ColorRGBA(self.context.theme.modal.footer))
-end
-
 function Modal:Open()
-	self.frame:Show()
+	self.open = true
+	Motion.Show(self.frame, AWAY)
 	self.frame:Raise()
 end
 
 function Modal:Close()
-	if not self.frame:IsShown() then return end
-	self.frame:Hide()
+	if not self.open then return end
+	self.open = false
+	Motion.Hide(self.context, self.frame, AWAY)
 	if self.onClosed then self.onClosed(self) end
 end
 
+-- False from the moment it starts to close.
 function Modal:IsOpen()
-	return self.frame:IsShown()
+	return self.open == true
 end
 
 function Modal:GetButton(key)

@@ -22,7 +22,9 @@ several with multiple = true.
 
 A single choice closes the list; with multiple the list stays open and each
 row toggles. A click anywhere else closes it. An option can carry an icon
-(texture path or file ID) and disabled = true.
+(texture path or file ID) and disabled = true. The list shows up to
+maxRows rows (8) and scrolls past that; it opens with the first chosen row
+in view.
 ]]
 local Motion = FUI.Motion
 local Pieces = FUI.Pieces
@@ -30,7 +32,7 @@ local State = FUI.State
 
 local Select = FUI.Widget:Extend("Select")
 
-local PADDING, ROW_HEIGHT, GAP = 6, 22, 2
+local PADDING, ROW_HEIGHT, GAP, MAX_ROWS = 6, 22, 2, 8
 
 function Select:OnCreate(parent, opts)
 	local frame = CreateFrame("Button", nil, parent)
@@ -127,12 +129,13 @@ function Select:BuildPopup()
 	popup:EnableMouse(true)
 	self.catcher, self.popup = catcher, popup
 	self.popupBox = self.context:Box(popup, { fill = "panel", shadow = "outer", shine = true })
+	self.area = self.context:ScrollArea(popup, { step = ROW_HEIGHT })
 end
 
 function Select:Row(index)
 	local row = self.rows[index]
 	if row then return row end
-	row = CreateFrame("Button", nil, self.popup)
+	row = CreateFrame("Button", nil, self.area:GetContent())
 	row:RegisterForClicks("LeftButtonUp")
 	row.fill = row:CreateTexture(nil, "BACKGROUND")
 	row.fill:SetAllPoints()
@@ -157,17 +160,22 @@ end
 function Select:LayoutPopup()
 	local popup, frame = self.popup, self.frame
 	local inset = self.popupBox:GetInset() + 2
+	local shown = math.min(#self.options, self.opts.maxRows or MAX_ROWS)
 	popup:ClearAllPoints()
 	popup:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -GAP)
-	popup:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, -GAP)
-	popup:SetHeight(#self.options * ROW_HEIGHT + 2 * inset)
+	popup:SetSize(frame:GetWidth(), shown * ROW_HEIGHT + 2 * inset)
+	local area, content = self.area, self.area:GetContent()
+	area:ClearAllPoints()
+	area:SetPoint("TOPLEFT", popup, "TOPLEFT", inset, -inset)
+	area:SetSize(frame:GetWidth() - 2 * inset, shown * ROW_HEIGHT)
+	area:SetContentHeight(#self.options * ROW_HEIGHT)
 	local mark = ROW_HEIGHT - 6
 	for index, option in ipairs(self.options) do
 		local row = self:Row(index)
 		row.option = option
 		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", popup, "TOPLEFT", inset, -(inset + (index - 1) * ROW_HEIGHT))
-		row:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -inset, -(inset + (index - 1) * ROW_HEIGHT))
+		row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
+		row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -(index - 1) * ROW_HEIGHT)
 		row:SetHeight(ROW_HEIGHT)
 		row.check:SetSize(mark, mark)
 		row.check:ClearAllPoints()
@@ -231,9 +239,21 @@ function Select:Open()
 	if not self.popup then self:BuildPopup() end
 	self.open = true
 	self:LayoutPopup()
+	self:ScrollToChosen()
 	self.catcher:Show()
 	Motion.Show(self.popup)
 	self:SetState("focused", true)
+end
+
+-- Puts the first chosen row in view, at once.
+function Select:ScrollToChosen()
+	self.area:ScrollTo(0, true)
+	for index, option in ipairs(self.options) do
+		if self.values[option.value] then
+			self.area:ScrollIntoView((index - 1) * ROW_HEIGHT, ROW_HEIGHT, true)
+			return
+		end
+	end
 end
 
 function Select:Close()
@@ -286,6 +306,9 @@ end
 function Select:OnRelease()
 	self:Close()
 	self.box:Release()
-	if self.popupBox then self.popupBox:Release() end
+	if self.popupBox then
+		self.popupBox:Release()
+		self.area:Release()
+	end
 	self.opts.onChange = nil
 end

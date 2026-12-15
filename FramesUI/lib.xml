@@ -20,10 +20,14 @@
 	<Script file="Components\Button.lua"/>
 	<Script file="Components\Checkbox.lua"/>
 	<Script file="Components\Icon.lua"/>
+	<Script file="Components\ScrollArea.lua"/>
 	<Script file="Components\Input.lua"/>
 	<Script file="Components\Select.lua"/>
+	<Script file="Components\SegmentButton.lua"/>
 	<Script file="Components\Handle.lua"/>
 	<Script file="Components\List.lua"/>
 	<Script file="Components\Modal.lua"/>
+	<Script file="Components\SplitPanel.lua"/>
+	<Script file="Components\Tabs.lua"/>
 	<Script file="Core\Finish.lua"/>
 </Ui>

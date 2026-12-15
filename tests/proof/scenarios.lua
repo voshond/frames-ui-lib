@@ -28,6 +28,17 @@ local function SelectOpen()
 	return window
 end
 
+-- The Windows page with its long Select open, scrolled to the chosen row.
+local function LongSelectOpen()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("windows")
+	local select = ns.Gallery.longSelect
+	select:Open()
+	local window = ns.Gallery.window:GetFrame()
+	select.catcher:SetParent(window)
+	return window
+end
+
 -- The Windows page with its modal open over it.
 local function ModalOpen()
 	local ns = Helpers.LoadGallery()
@@ -51,7 +62,10 @@ return {
 	{ name = "gallery-components", build = Page("components"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-windows", build = Page("windows"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-windows-gold", build = Page("windows", "gold"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-long-select-open", build = LongSelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-modal", build = ModalOpen, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-layout", build = Page("layout"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-layout-gold", build = Page("layout", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch", build = Page("sketch"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch-gold", build = Page("sketch", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components-gold", build = Page("components", "gold"), options = { pad = 24, scale = SCALE } },

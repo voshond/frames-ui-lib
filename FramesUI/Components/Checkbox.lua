@@ -19,6 +19,8 @@ local State = FUI.State
 local Checkbox = FUI.Widget:Extend("Checkbox")
 
 local LABEL_GAP = 8
+-- Lists line their numbers and bullets up with a check list's labels.
+Checkbox.LABEL_GAP = LABEL_GAP
 -- checkmark-minimal's tick sits right of and above its cell's centre, by a
 -- tenth of the cell each way (measured from the client's art).
 local TICK_OFFSET_X, TICK_OFFSET_Y = -0.1, -0.1
@@ -49,8 +51,13 @@ function Checkbox:OnCreate(parent, opts)
 	if opts.disabled then frame:Disable() end
 end
 
+-- The box's side: the theme's check size, and never under two border sizes.
+function Checkbox.BoxSize(context, region)
+	return math.max(context.theme.controls.check, 2 * (FUI.Pieces.Metrics(region, context.theme.border.size)))
+end
+
 function Checkbox:OnApply(theme)
-	local size = math.max(theme.controls.check, 2 * self.box:GetMetrics())
+	local size = Checkbox.BoxSize(self.context, self.boxFrame)
 	self.boxFrame:SetSize(size, size)
 	self.boxFrame:ClearAllPoints()
 	local point = self.opts.width and "TOPLEFT" or "LEFT"

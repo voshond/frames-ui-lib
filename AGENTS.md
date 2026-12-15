@@ -5,6 +5,10 @@
   texture paths.
 - Style: tabs, PascalCase modules and methods. Every library file starts with
   `local FUI = LibStub("FramesUI-1.0")` and `if not FUI.__building then return end`.
+- Raise `MINOR` in `FramesUI/Core/Init.lua` with every change an embedding
+  addon can see (a new component, option or method). With equal minors
+  LibStub keeps the first copy loaded, so an addon with an older copy
+  (AccountManager) hides the new one.
 - New library files go into both `FramesUI/lib.xml` and `FramesUI/files.txt`,
   in the same order, before `Core/Finish.lua`. A spec checks this.
 - The library adds no global except LibStub. The gallery may add its slash

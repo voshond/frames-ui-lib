@@ -484,6 +484,20 @@ describe("Lists #components", function()
 		assert.is_true(list:GetHeight() > 0)
 	end)
 
+	it("starts every style's text where a check list's labels start", function()
+		local FUI, UI = Setup()
+		local numbered = UI:List(UIParent, { style = "number", items = { "One", "Two" } })
+		local bullets = UI:List(UIParent, { style = "bullet", items = { "One" } })
+		local checks = UI:List(UIParent, { style = "check", width = 200, items = { "One" } })
+		local check = checks.rows[1].check
+		local label = State(check.label:GetFrame()).points[1]
+		assert.equals(check.boxFrame, label[2])
+		local start = check.boxFrame:GetWidth() + label[4]
+		assert.equals(start, FUI.Widgets.Checkbox.BoxSize(UI, check.boxFrame) + FUI.Widgets.Checkbox.LABEL_GAP)
+		assert.equals(start, State(numbered.rows[1].text:GetFrame()).points[1][4])
+		assert.equals(start, State(bullets.rows[1].text:GetFrame()).points[1][4])
+	end)
+
 	it("draws bullets from the glyph art", function()
 		local FUI, UI = Setup()
 		local list = UI:List(UIParent, { style = "bullet", items = { "One", "Two" } })
@@ -534,10 +548,13 @@ describe("Modal #components", function()
 		assert.is_not_nil(modal.close)
 	end)
 
-	it("draws the bottom section as a fill, with no rail line", function()
+	it("draws the bottom section with no fill and no rail line, one padding under the text", function()
 		local FUI, UI = Setup()
 		local modal = Open(UI, { title = "Note", text = "Hi", primary = { text = "OK" } })
-		assert.same(UI.theme.colors.background, State(modal.footerFill).vertexColor)
+		assert.equals(0, #Helpers.Textures(modal.footer))
+		local padding = UI:Spacing("lg")
+		local footer = UI.theme.controls.md + padding
+		assert.equals(footer + padding, State(modal.content).points[2][5])
 		local rails = {}
 		for _, member in ipairs(UI.order) do
 			if getmetatable(member) == FUI.Widgets.Rail then rails[#rails + 1] = member end
@@ -611,5 +628,378 @@ describe("Wrapped text #components", function()
 		Wrapped(modal.paragraph:GetFrame(), 4)
 		modal:Open()
 		assert.is_true(math.abs(modal:GetHeight() - oneLine - (60 - 13)) < 1)
+	end)
+end)
+
+describe("SegmentButton #components", function()
+	local OPTIONS = {
+		{ value = "buy", label = "Buy" }, { value = "sell", label = "Sell" }, { value = "post", label = "Post", disabled = true },
+	}
+
+	local function Click(control, index)
+		control.segments[index]:RunScript("OnClick", "LeftButton")
+	end
+
+	local function Indicator(control)
+		local point = State(control.indicator).points[1]
+		return point[4], control.indicator:GetWidth()
+	end
+
+	it("puts the indicator on the chosen segment and moves it on a click", function()
+		local _, UI = Setup()
+		local seen = {}
+		local control = UI:SegmentButton(UIParent, {
+			options = OPTIONS, value = "buy", width = 240, onChange = function(_, value) seen[#seen + 1] = value end,
+		})
+		local first, second = control.segments[1], control.segments[2]
+		assert.same({ first.left, first.width }, { Indicator(control) })
+		Click(control, 2)
+		assert.same({ second.left, second.width }, { Indicator(control) })
+		assert.equals("sell", control:GetValue())
+		Click(control, 2)
+		assert.same({ "sell" }, seen)
+		control:SetValue("buy")
+		assert.same({ first.left, first.width }, { Indicator(control) })
+		assert.same({ "sell" }, seen)
+	end)
+
+	it("splits its width equally and colours the chosen segment's text", function()
+		local _, UI = Setup()
+		local theme = UI.theme
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS, value = "sell", width = 240 })
+		local widths = {}
+		for index = 1, 3 do widths[index] = control.segments[index].width end
+		assert.is_true(math.abs(widths[1] - widths[3]) < 1)
+		assert.same(theme.colors.heading, State(control.segments[2].text).textColor)
+		assert.same(theme.colors.textMuted, State(control.segments[1].text).textColor)
+		assert.same(theme.colors.textDisabled, State(control.segments[3].text).textColor)
+		assert.same(theme.colors.borderDisabled, State(control.box.corners.tl).vertexColor)
+	end)
+
+	it("ignores clicks on a disabled option and while disabled", function()
+		local _, UI = Setup()
+		local changes = 0
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS, value = "buy", onChange = function() changes = changes + 1 end })
+		Click(control, 3)
+		assert.equals("buy", control:GetValue())
+		control:SetEnabled(false)
+		Click(control, 2)
+		assert.equals("buy", control:GetValue())
+		assert.equals(0, changes)
+		assert.same(UI.theme.colors.textDisabled, State(control.segments[1].text).textColor)
+	end)
+
+	it("keeps the indicator inside the rail when the spring overshoots", function()
+		local _, UI = Setup()
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS, value = "buy", width = 240 })
+		control:PlaceIndicator(-12, 300)
+		local left, width = Indicator(control)
+		assert.is_true(math.abs(left - control.inset) < 1)
+		assert.is_true(left + width <= 240 - control.inset + 0.5)
+	end)
+
+	it("hides the indicator without a value, and fits its width to the labels", function()
+		local _, UI = Setup()
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS })
+		assert.is_false(State(control.indicator).shown)
+		assert.is_true(control:GetWidth() >= 3 * 40)
+		control:SetOptions({ { value = "a", label = "A" } })
+		assert.is_false(State(control.segments[2]).shown)
+	end)
+
+	it("places the indicator through Polymorph where motion is on", function()
+		local FUI, UI = Setup()
+		FUI.motion = true
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS, value = "sell", width = 240 })
+		local second = control.segments[2]
+		assert.same({ second.left, second.width }, { Indicator(control) })
+		control:Apply()
+		assert.same({ second.left, second.width }, { Indicator(control) })
+	end)
+end)
+
+describe("ScrollArea #components", function()
+	local function Area(UI, items, opts)
+		local area = UI:ScrollArea(UIParent, opts or { width = 200, height = 100 })
+		local list = UI:List(area:GetContent(), { items = items, width = 180 })
+		area:Fit(list)
+		return area, list
+	end
+
+	local function Items(count)
+		local items = {}
+		for index = 1, count do items[index] = "Item " .. index end
+		return items
+	end
+
+	it("fits the content to a widget and scrolls it with the wheel, within the range", function()
+		local _, UI = Setup()
+		local area, list = Area(UI, Items(20))
+		assert.equals(list:GetHeight(), area:GetContentHeight())
+		assert.equals(list:GetHeight() - 100, area:GetRange())
+		local step = area:Step()
+		area.scroll:RunScript("OnMouseWheel", -1)
+		assert.equals(step, area.scroll:GetVerticalScroll())
+		for _ = 1, 50 do area.scroll:RunScript("OnMouseWheel", -1) end
+		assert.equals(area:GetRange(), area.scroll:GetVerticalScroll())
+		area.bar:RunScript("OnMouseWheel", 100)
+		assert.equals(0, area.scroll:GetVerticalScroll())
+	end)
+
+	it("shows the bar only while the content is taller, and narrows the content for it", function()
+		local _, UI = Setup()
+		local short = Area(UI, Items(2))
+		assert.is_false(State(short.bar).shown)
+		assert.equals(200, short:GetContent():GetWidth())
+		local long = Area(UI, Items(20))
+		assert.is_true(State(long.bar).shown)
+		assert.equals(200 - 8, long:GetContent():GetWidth())
+		assert.same(UI.theme.colors.border, State(long.thumb.fill).vertexColor)
+		long.thumb:RunScript("OnEnter")
+		assert.same(UI.theme.colors.borderHover, State(long.thumb.fill).vertexColor)
+	end)
+
+	it("moves the thumb with the offset and clamps when the content shrinks", function()
+		local _, UI = Setup()
+		local area = Area(UI, Items(20))
+		area:ScrollTo(area:GetRange())
+		local track, thumb = area.bar:GetHeight(), area.thumb:GetHeight()
+		assert.is_true(math.abs(-State(area.thumb).points[1][5] - (track - thumb)) < 0.01)
+		area:SetContentHeight(150)
+		assert.equals(50, area.scroll:GetVerticalScroll())
+		area:SetContentHeight(40)
+		assert.equals(0, area.scroll:GetVerticalScroll())
+	end)
+
+	it("scrolls just enough to show a part of the content", function()
+		local _, UI = Setup()
+		local area = UI:ScrollArea(UIParent, { width = 200, height = 100 })
+		area:SetContentHeight(500)
+		area:ScrollIntoView(180, 20)
+		assert.equals(100, area:GetScroll())
+		area:ScrollIntoView(150, 20)
+		assert.equals(100, area:GetScroll())
+		area:ScrollIntoView(40, 20)
+		assert.equals(40, area:GetScroll())
+	end)
+end)
+
+describe("Select scrolling #components", function()
+	local function Options(count)
+		local options = {}
+		for index = 1, count do options[index] = { value = index, label = "Option " .. index } end
+		return options
+	end
+
+	it("shows maxRows rows and scrolls the rest, opening on the chosen row", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, { options = Options(30), value = 20, maxRows = 6 })
+		select:Open()
+		local inset = select.popupBox:GetInset() + 2
+		assert.equals(6 * 22 + 2 * inset, select.popup:GetHeight())
+		assert.equals(30 * 22, select.area:GetContentHeight())
+		assert.equals(select.area:GetContent(), select.rows[30]:GetParent())
+		assert.equals(20 * 22 - 6 * 22, select.area:GetScroll())
+		select:Close()
+		select:SetValue(1)
+		select:Open()
+		assert.equals(0, select.area:GetScroll())
+	end)
+
+	it("keeps a short list its own height, with no bar", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, { options = Options(3) })
+		select:Open()
+		assert.equals(3 * 22 + 2 * (select.popupBox:GetInset() + 2), select.popup:GetHeight())
+		assert.is_false(State(select.area.bar).shown)
+	end)
+end)
+
+describe("Modal motion #components", function()
+	it("slides in, and counts as closed while it fades out", function()
+		local FUI, UI = Setup()
+		FUI.motion = true
+		local closed = 0
+		local modal = UI:Modal(UIParent, { title = "Note", text = "Hi", primary = { text = "OK" }, onClose = function() closed = closed + 1 end })
+		modal:Open()
+		local frame = modal:GetFrame()
+		assert.is_true(State(frame).shown)
+		assert.is_true(LibStub("Polymorph-1.0")(frame):isMoving())
+		modal:Close()
+		modal:Close()
+		assert.is_false(modal:IsOpen())
+		assert.equals(1, closed)
+		modal:Open()
+		assert.is_true(modal:IsOpen())
+	end)
+end)
+
+describe("SplitPanel #components", function()
+	local function Split(UI, opts)
+		opts = opts or {}
+		opts.width, opts.height = opts.width or 600, opts.height or 300
+		opts.panes = opts.panes or {
+			{ key = "nav", size = 150, min = 100, max = 200 },
+			{ key = "main", min = 200 },
+			{ key = "info", size = 150, min = 120 },
+		}
+		return UI:SplitPanel(UIParent, opts)
+	end
+
+	-- Sizes land on whole pixels (0.71 units on the mocked 1080p screen).
+	local function Near(expected, actual)
+		assert.is_true(math.abs(expected - actual) < 0.75, ("expected about %s, got %s"):format(expected, actual))
+	end
+
+	local function Widths(split)
+		local widths = {}
+		for index, pane in ipairs(split.panes) do widths[index] = pane:GetWidth() end
+		return widths
+	end
+
+	-- Drags rail `index` by dx with the mocked cursor.
+	local function Drag(split, index, dx)
+		local cursor = Helpers.Mock.cursor
+		local divider = split.dividers[index]
+		cursor.x, cursor.y = 100, 100
+		divider:RunScript("OnMouseDown", "LeftButton")
+		cursor.x = 100 + dx
+		divider:RunScript("OnUpdate", 0.016)
+		divider:RunScript("OnMouseUp", "LeftButton")
+	end
+
+	it("gives the fixed panes their sizes and the flex pane the rest", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		local widths = Widths(split)
+		Near(150, widths[1])
+		Near(150, widths[3])
+		assert.is_true(math.abs(widths[2] - split:Room() + 300) < 1)
+		assert.equals(split.panes[2], split:GetPane("main"):GetParent())
+	end)
+
+	it("drags only the two panes beside a rail, within their bounds", function()
+		local _, UI = Setup()
+		local seen = {}
+		local split = Split(UI, { onResize = function(_, sizes) seen[#seen + 1] = sizes end })
+		local before = Widths(split)
+		Drag(split, 2, -40)
+		local after = Widths(split)
+		assert.equals(before[1], after[1])
+		Near(190, after[3])
+		Near(before[2] - 40, after[2])
+		Near(190, seen[1].info)
+		Near(150, seen[1].nav)
+		Drag(split, 1, 500)
+		Near(200, Widths(split)[1])
+		Drag(split, 1, -500)
+		Near(100, Widths(split)[1])
+		local count = #seen
+		Drag(split, 1, 0)
+		assert.equals(count, #seen)
+	end)
+
+	it("resizes only the flex pane with the box, until it reaches its min", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		split:SetSize(700, 300)
+		Near(150, Widths(split)[1])
+		Near(150, Widths(split)[3])
+		split:SetSize(450, 300)
+		local widths = Widths(split)
+		Near(200, widths[2])
+		assert.is_true(widths[1] < 150 or widths[3] < 150)
+		assert.is_true(widths[1] >= 99.5 and widths[3] >= 119.5)
+	end)
+
+	it("restores saved sizes, clamped, and resets to its defaults", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		split:SetSizes({ nav = 999, info = 130 })
+		assert.same({ nav = 200, info = 130 }, split:GetSizes())
+		split.dividers[1]:RunScript("OnDoubleClick")
+		assert.same({ nav = 150, info = 150 }, split:GetSizes())
+	end)
+
+	it("lights a rail and its grip under the mouse and while dragged", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		local divider = split.dividers[1]
+		local strip = divider.rail.textures.strip
+		assert.same(UI.theme.colors.border, State(strip).vertexColor)
+		divider:RunScript("OnEnter")
+		assert.same(UI.theme.colors.borderHover, State(strip).vertexColor)
+		assert.same(UI.theme.colors.borderHover, State(divider.grip).vertexColor)
+		divider:RunScript("OnMouseDown", "LeftButton")
+		assert.same(UI.theme.colors.accent, State(divider.grip).vertexColor)
+		divider:RunScript("OnMouseUp", "LeftButton")
+		divider:RunScript("OnLeave")
+		assert.same(UI.theme.colors.border, State(divider.grip).vertexColor)
+	end)
+
+	it("splits a pane again out to the lines around it, with no box of its own", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		local side = split:Split("info", {
+			orientation = "vertical", panes = { { key = "top", min = 60 }, { key = "bottom", size = 100 } },
+		})
+		local lead, trail = split:Edges()
+		local pane = split.panes[3]
+		assert.equals(pane:GetWidth() + lead + trail, side:GetWidth())
+		assert.equals(pane:GetHeight() + lead + trail, side:GetHeight())
+		assert.is_false(side.box.shown ~= false)
+		Near(100, side.panes[2]:GetHeight())
+	end)
+end)
+
+describe("SplitPanel min size #components", function()
+	it("adds up its panes' mins, a pane split again at its inner min, and bounds a window by it", function()
+		local _, UI = Setup()
+		local window = UI:Panel(UIParent, { width = 700, height = 400, title = "W", resizable = true })
+		local split = UI:SplitPanel(window:GetFrame(), {
+			border = false, width = 700, height = 368,
+			panes = { { key = "a", size = 150, min = 100 }, { key = "b", min = 200 }, { key = "c", size = 150, min = 60 } },
+		})
+		split:Split("c", { orientation = "horizontal", panes = { { key = "x", min = 80 }, { key = "y", size = 80, min = 70 } } })
+		local lead, trail = split:Edges()
+		local _, texel = split.box:GetMetrics()
+		local inner = 80 + 70 + texel
+		local width = split:GetMinSize()
+		assert.is_true(math.abs(width - (100 + 200 + inner + 2 * texel + lead + trail)) < 0.01)
+		assert.equals(inner, (split:Bounds(3)))
+		rawset(window:GetFrame(), "GetResizeBounds", function() return 240, 500, 1200, 900 end)
+		split:Bound(window:GetFrame())
+		local bounds = Calls(window:GetFrame(), "SetResizeBounds")
+		local last = bounds[#bounds]
+		assert.is_true(math.abs(last[2] - (width + 0)) < 0.01)
+		assert.same({ 500, 1200, 900 }, { last[3], last[4], last[5] })
+	end)
+end)
+
+describe("Tabs #components", function()
+	it("opens the chosen tab into the header rail and moves it on a click", function()
+		local _, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 500, height = 300, title = "Window" })
+		local seen = {}
+		local tabs = UI:Tabs(panel, {
+			tabs = { { value = "a", label = "Alpha" }, { value = "b", label = "Beta" } }, value = "a",
+			onChange = function(_, value) seen[#seen + 1] = value end,
+		})
+		local first, second = tabs.tabs[1], tabs.tabs[2]
+		assert.is_false(panel.rail.hidden ~= true)
+		assert.equals(first, tabs.leftRail.opts.to[1])
+		assert.equals(first:GetHeight(), second:GetHeight())
+		assert.is_false(State(first.tees[1].texture).shown)
+		assert.is_true(State(second.tees[2].texture).shown)
+		assert.same(UI.theme.colors.heading, State(first.text).textColor)
+		second:RunScript("OnClick", "LeftButton")
+		second:RunScript("OnClick", "LeftButton")
+		assert.same({ "b" }, seen)
+		assert.equals(second, tabs.rightRail.opts.from[1])
+		assert.is_true(State(first.tees[1].texture).shown)
+		assert.is_false(State(second.tees[1].texture).shown)
+		tabs:SetValue("a")
+		assert.same({ "b" }, seen)
+		assert.equals("a", tabs:GetValue())
 	end)
 end)

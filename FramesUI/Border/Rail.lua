@@ -12,7 +12,7 @@ segment separators, a tab's link to its header.
 		to = { frame, "TOPRIGHT", 0, -28 },     -- its right end, top edge
 		ends = "tee",                           -- or { "tee", "fade" }
 		shadow = "inner",
-		shine = true,                           -- a horizontal rail's brighter line, as a box's shiny top
+		shine = true,                           -- a brighter line, for a rail that is a top edge itself
 	})
 
 A horizontal rail spans from the top-left corner of its first end piece to
@@ -237,6 +237,11 @@ function Piece:Apply()
 		Pieces.PlaceShadow(self.shadow, self.texture, texel)
 		self.shadow:SetVertexColor(0, 0, 0, 1)
 	end
+end
+
+function Piece:SetShown(shown)
+	self.texture:SetShown(shown)
+	if self.shadow then self.shadow:SetShown(shown) end
 end
 
 function Piece:Release()
