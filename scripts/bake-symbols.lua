@@ -97,6 +97,19 @@ local function Reader(values)
 	end
 end
 
+-- Coverage one texel from (x, y) towards the top-left (-1) or the
+-- bottom-right (1), read between texels: a neighbour at (x + 1, y + 1) is
+-- 1.4 texels away, and would draw a diagonal edge two texels deep.
+local DIAGONAL = math.sqrt(0.5)
+local function Toward(At, x, y, side)
+	local sx, sy = x + side * DIAGONAL, y + side * DIAGONAL
+	local x0, y0 = math.floor(sx), math.floor(sy)
+	local fx, fy = sx - x0, sy - y0
+	local top = At(x0, y0) * (1 - fx) + At(x0 + 1, y0) * fx
+	local bottom = At(x0, y0 + 1) * (1 - fx) + At(x0 + 1, y0 + 1) * fx
+	return top * (1 - fy) + bottom * fy
+end
+
 -- The shadow's coverage: the mask one texel down and right, grown by one
 -- texel and softened by a 3x3 blur.
 local function ShadowMask(At)
@@ -144,8 +157,8 @@ local function Finish(mask, finish)
 		for x = 0, CELL - 1 do
 			local cover = At(x, y)
 			local color = Mix(top, bottom, Clamp((y + finish.tilt * x - low) / math.max(1, high - low)))
-			color = Mix(color, light, math.max(0, cover - At(x - 1, y - 1)) * finish.lightAlpha)
-			color = Mix(color, edge, math.max(0, cover - At(x + 1, y + 1)) * finish.edgeAlpha)
+			color = Mix(color, light, math.max(0, cover - Toward(At, x, y, -1)) * finish.lightAlpha)
+			color = Mix(color, edge, math.max(0, cover - Toward(At, x, y, 1)) * finish.edgeAlpha)
 			local shadow = Shadow(x, y) * finish.shadow
 			local alpha = cover + shadow * (1 - cover)
 			-- The shadow is black: over it, the symbol keeps its share.
