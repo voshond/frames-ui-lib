@@ -19,6 +19,13 @@ local State = FUI.State
 local Widget = FUI.Class:Extend("Widget")
 FUI.Widget = Widget
 
+--[[
+How far above its frame a widget's own frames may reach: its box's overlay
+(10 up), thumbs, knobs and segments over it (12), a pinned header and its
+rail (20 and 10 more). Boxes around a widget stay above that much.
+]]
+Widget.REACH = 32
+
 function Widget:Extend(className)
 	local class = FUI.Class.Extend(self, className)
 	FUI.Widgets[className] = class
@@ -32,8 +39,8 @@ function Widget:New(context, parent, opts)
 	widget:OnCreate(parent, widget.opts)
 	context:Register(widget)
 	widget:Apply()
-	-- The borders of boxes around it stay above it.
-	FUI.Pieces.RaiseAbove(widget.frame)
+	-- The borders of boxes around it stay above it and what it lifts.
+	FUI.Pieces.RaiseAbove(widget.frame, Widget.REACH)
 	return widget
 end
 

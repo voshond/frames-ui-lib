@@ -1930,3 +1930,53 @@ describe("Form control widths #components", function()
 		assert.equals(column, toggle.label:GetFrame():GetWidth())
 	end)
 end)
+
+describe("Border levels at scale #components", function()
+	-- Counts GetChildren calls while `build` runs.
+	local function CountChildrenCalls(build)
+		local Methods = Helpers.Mock.Methods
+		local original, count = Methods.GetChildren, 0
+		Methods.GetChildren = function(...)
+			count = count + 1
+			return original(...)
+		end
+		local ok, result = pcall(build)
+		Methods.GetChildren = original
+		assert(ok, result)
+		return count, result
+	end
+
+	it("builds 500 bordered widgets under one box without walking any frame's children", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		holder:SetSize(400, 400)
+		local box = UI:Box(holder, { fill = "background", shadow = "inner" })
+		local content = CreateFrame("Frame", nil, holder)
+		local count, widgets = CountChildrenCalls(function()
+			local made = {}
+			for index = 1, 500 do
+				local kind = ({ "Button", "Checkbox", "Input", "Toggle" })[index % 4 + 1]
+				made[index] = UI[kind](UI, content, { text = "Item", label = "Item" })
+				made[index]:Apply()
+			end
+			return made
+		end)
+		assert.equals(0, count)
+		-- The holder's lines still draw over every widget's own lines.
+		local overlay = box.corners.tl:GetParent()
+		for _, widget in ipairs({ widgets[1], widgets[250], widgets[500] }) do
+			assert.is_true(overlay:GetFrameLevel() > widget.box.corners.tl:GetParent():GetFrameLevel())
+		end
+	end)
+
+	it("puts a box made after its content above that content", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		local inner = UI:Button(holder, { text = "Made first" })
+		local count, box = CountChildrenCalls(function()
+			return UI:Box(holder, { fill = "background" })
+		end)
+		assert.equals(0, count)
+		assert.is_true(box.corners.tl:GetParent():GetFrameLevel() > inner.box.corners.tl:GetParent():GetFrameLevel())
+	end)
+end)

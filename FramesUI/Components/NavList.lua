@@ -288,7 +288,7 @@ function NavList:Pin(offset, first)
 	if self.pin:GetFrameLevel() ~= level then
 		self.pin:SetFrameLevel(level)
 		-- The lines of boxes around the list stay above the pinned header.
-		FUI.Pieces.RaiseAbove(self.pin)
+		FUI.Pieces.RaiseAbove(self.pin, FUI.Pieces.OVERLAY_LEVELS + 2)
 	end
 	local nextHeader = self.nextHeader[header]
 	local push = nextHeader and math.max(0, offset + height - (nextHeader - 1) * height) or 0
