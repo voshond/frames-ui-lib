@@ -1655,3 +1655,79 @@ describe("SearchBox scopes and keys #components", function()
 		assert.is_true(scope.state.disabled)
 	end)
 end)
+
+describe("Select previews #components", function()
+	local FRIZ, MORPHEUS = "Fonts\\FRIZQT__.TTF", "Fonts\\MORPHEUS.TTF"
+	local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
+
+	local function Font(region) return State(region).font[1] end
+
+	-- The x of the last shadow offset set on a font string.
+	local function ShadowX(region)
+		local x
+		for _, call in ipairs(region.__calls) do
+			if call[1] == "SetShadowOffset" then x = call[2] end
+		end
+		return x
+	end
+
+	it("draws an option's label in its font, in the list and in the button", function()
+		local FUI, UI = Setup()
+		local body, size = UI:Font("body")
+		local select = UI:Select(UIParent, {
+			value = "friz",
+			options = {
+				{ value = "friz", label = "Friz Quadrata", font = FRIZ },
+				{ value = "morpheus", label = "Morpheus", font = MORPHEUS },
+				{ value = "plain", label = "Theme font" },
+				{ value = "broken", label = "Missing", font = "" },
+			},
+		})
+		assert.equals(FRIZ, Font(select.text))
+		select:Open()
+		assert.equals(FRIZ, Font(select.rows[1].text))
+		assert.equals(MORPHEUS, Font(select.rows[2].text))
+		assert.equals(size, State(select.rows[2].text).font[2])
+		assert.equals(body, Font(select.rows[3].text))
+		-- A font the client can't load falls back to the theme's.
+		assert.equals(body, Font(select.rows[4].text))
+		select.rows[3]:RunScript("OnClick", "LeftButton")
+		assert.equals(body, Font(select.text))
+	end)
+
+	it("draws a texture strip behind an option's label, and reuses rows without one", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, {
+			value = "bar",
+			options = { { value = "bar", label = "Blizzard", texture = BAR, textureColor = "accent" }, { value = "none", label = "None" } },
+		})
+		assert.is_true(State(select.preview).shown)
+		assert.equals(BAR, State(select.preview).texture)
+		select:Open()
+		local row = select.rows[1]
+		assert.is_true(State(row.preview).shown)
+		assert.equals(BAR, State(row.preview).texture)
+		assert.same(UI.theme.colors.accent, State(row.preview).vertexColor)
+		assert.equals("BORDER", State(row.preview).layer)
+		assert.is_false(State(select.rows[2].preview).shown)
+		-- Readable on the art: a black shadow under the label, none without.
+		assert.equals(1, ShadowX(row.text))
+		assert.equals(0, ShadowX(select.rows[2].text))
+		select:Close()
+		select:SetOptions({ { value = "plain", label = "Plain" } })
+		select:SetValue("plain")
+		assert.is_false(State(select.preview).shown)
+		select:Open()
+		assert.is_false(State(select.rows[1].preview).shown)
+	end)
+
+	it("shows no preview on the button while several options are chosen", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, {
+			multiple = true, values = { a = true, b = true },
+			options = { { value = "a", label = "A", texture = BAR }, { value = "b", label = "B", font = FRIZ } },
+		})
+		assert.is_false(State(select.preview).shown)
+		assert.equals(UI:Font("body"), Font(select.text))
+	end)
+end)

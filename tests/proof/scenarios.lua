@@ -92,6 +92,19 @@ local function ScopeOpen()
 	return window
 end
 
+-- The Settings page with a media Select's list open (1: fonts, 2: textures).
+local function MediaOpen(index)
+	return function()
+		local ns = Helpers.LoadGallery()
+		ns.Gallery:Show("settings")
+		local select = ns.Gallery.mediaSelects[index]
+		select:Open()
+		local window = ns.Gallery.window:GetFrame()
+		select.catcher:SetParent(window)
+		return window
+	end
+end
+
 -- One side tab example of the Sketch page, in a theme preset.
 local function SideTab(state, preset)
 	return function()
@@ -128,6 +141,8 @@ return {
 	-- Four proof pixels per screen pixel, to see the corner over the header.
 	{ name = "navlist-in-box", build = NavInBox, options = { pad = 12, scale = 4 * SCALE } },
 	{ name = "gallery-settings-scope-open", build = ScopeOpen, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-fonts-open", build = MediaOpen(1), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-textures-open", build = MediaOpen(2), options = { pad = 24, scale = SCALE } },
 	-- Four proof pixels per screen pixel, to check the join texel by texel.
 	{ name = "side-tab-open", build = SideTab("open"), options = { pad = 24, scale = 4 * SCALE } },
 	{ name = "side-tab-closed", build = SideTab("closed"), options = { pad = 24, scale = 4 * SCALE } },

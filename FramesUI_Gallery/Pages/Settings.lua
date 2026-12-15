@@ -159,6 +159,30 @@ local function Fields(UI, page, x)
 	end
 	ns.Gallery.fields = fields
 	ns.Gallery.scopedSearch = fields[#fields]
+	return y
+end
+
+-- Game media, checked against wow-ui-source's forever branch.
+local FONTS = {
+	{ value = "friz", label = "Friz Quadrata", font = "Fonts\\FRIZQT__.TTF" },
+	{ value = "morpheus", label = "Morpheus", font = "Fonts\\MORPHEUS.TTF" },
+	{ value = "arialn", label = "Arial Narrow", font = "Fonts\\ARIALN.TTF" },
+	{ value = "roboto", label = "Roboto Condensed" },
+}
+local TEXTURES = {
+	{ value = "blizzard", label = "Blizzard", texture = "Interface\\TargetingFrame\\UI-StatusBar" },
+	{ value = "skills", label = "Skills bar", texture = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar", textureColor = { 0.2, 0.6, 0.25, 1 } },
+	{ value = "dialog", label = "Dialog background", texture = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark" },
+	{ value = "rock", label = "Rock", texture = "Interface\\FrameGeneral\\UI-Background-Rock" },
+}
+
+-- Selects that preview what they pick: fonts and statusbar or background art.
+local function Media(UI, page, x, y)
+	local fonts = UI:Select(page, { width = 180, label = "Font", options = FONTS, value = "morpheus" })
+	fonts:SetPoint("TOPLEFT", x, -y)
+	local textures = UI:Select(page, { width = 180, label = "Bar texture", options = TEXTURES, value = "blizzard" })
+	textures:SetPoint("TOPLEFT", x, -(y + fonts:GetHeight() + 14))
+	ns.Gallery.mediaSelects = { fonts, textures }
 end
 
 local function Build(UI, page)
@@ -166,7 +190,8 @@ local function Build(UI, page)
 	Sliders(UI, page, NAV_WIDTH + 24)
 	local swatches = Swatches(UI, page, NAV_WIDTH + 24 + COLUMN + 20)
 	Toggles(UI, page, NAV_WIDTH + 24 + COLUMN + 20, swatches + 10)
-	Fields(UI, page, NAV_WIDTH + 24 + 2 * COLUMN + 10)
+	local fields = Fields(UI, page, NAV_WIDTH + 24 + 2 * COLUMN + 10)
+	Media(UI, page, NAV_WIDTH + 24 + 2 * COLUMN + 10, fields)
 end
 
 ns.Gallery:AddPage("settings", "Settings", Build)
