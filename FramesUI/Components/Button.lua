@@ -15,6 +15,7 @@ A push button in the tooltip border.
 		tooltip = "Posts the selected auctions", tooltipText = "...",
 	})
 
+corners and open shape its box (see Box; button.box:SetShape changes it).
 States: hover, pressed, selected (SetSelected: a toggle or the current
 page), disabled (SetEnabled). The border casts a soft inner shadow
 (inset = false turns it off); bevel = true shades the fill lighter at the
@@ -35,7 +36,7 @@ function Button:OnCreate(parent, opts)
 	self.frame = frame
 	frame:RegisterForClicks("LeftButtonUp")
 	self.box = self.context:Box(frame, {
-		corners = opts.corners, fill = "surface", shadow = false,
+		corners = opts.corners, open = opts.open, fill = "surface", shadow = false,
 		shine = opts.shine ~= false, halo = opts.halo or "outer",
 		inset = opts.inset ~= false, bevel = opts.bevel,
 	})

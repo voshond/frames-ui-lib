@@ -12,7 +12,8 @@ frame inside the padding.
 	local content = panel:GetContent()
 
 opts: title, header (header height; 32 with a title), fill (token,
-"panel"), shadow ("outer"), corners ("chamfer"), padding (spacing token
+"panel"), shadow ("outer"), corners ("chamfer"), edgeStart (see Box: where
+a wall starts, under a side tab), padding (spacing token
 or number, "lg"), shine (the shiny top on the box; false turns it off.
 The header rail inside is a regular line), closable (a close button: in the header, or cut into
 the top-right corner without one (CornerClose); onClose replaces hiding the
@@ -34,6 +35,7 @@ function Panel:OnCreate(parent, opts)
 	if opts.width and opts.height then frame:SetSize(opts.width, opts.height) end
 	self.box = self.context:Box(frame, {
 		corners = opts.corners,
+		edgeStart = opts.edgeStart,
 		fill = opts.fill == nil and "panel" or opts.fill,
 		shadow = opts.shadow == nil and "outer" or opts.shadow,
 		shine = opts.shine ~= false,

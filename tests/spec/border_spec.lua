@@ -25,6 +25,18 @@ end
 -- One texel on the mock's 1080 pixel tall screen: one physical pixel.
 local TEXEL = 768 / 1080
 
+-- The atlas piece a line texture shows.
+local function PieceName(FUI, texture)
+	local coords = State(texture).texCoords
+	local rails = FUI.Atlas.rails
+	for name, cell in pairs(rails.pieces) do
+		if math.abs(coords[1] - (cell[1] * 16 + 1) / rails.width) < 1e-9
+			and math.abs(coords[3] - (cell[2] * 16 + 1) / rails.height) < 1e-9 then
+			return name
+		end
+	end
+end
+
 describe("Border boxes #border", function()
 	it("draws every piece from the generated atlas, none from Blizzard's file", function()
 		local FUI, UI, frame = Setup()
@@ -121,6 +133,104 @@ describe("Border boxes #border", function()
 		assert.equals("strip.v3", Name(upright.textures.strip))
 	end)
 
+	it("turns a side tab's edges along the wall it joins, under an open side", function()
+		local FUI, UI, frame = Setup()
+		local tab = UI:Box(frame, {
+			corners = { tl = "through", bl = "joinChamfer" }, open = { left = true }, shine = true, shadow = "outer",
+		})
+		local size, inset = 14 * TEXEL, 3 * TEXEL
+		assert.is_false(State(tab.corners.tl).shown)
+		assert.equals("join.se.chamfer", PieceName(FUI, tab.corners.bl))
+		assert.equals("join.se.chamfer", tab.outline["corner.bl"].name)
+		assert.is_true(State(tab.shadows["corner.bl"]).shown)
+		assert.is_nil(tab.outline["corner.tl"])
+		-- The top line runs through the corner cell to the frame's edge; the
+		-- bottom one starts at the join's cell.
+		Near(0, State(tab.edges.top).points[1][4], "top start")
+		Near(size, State(tab.edges.bottom).points[1][4], "bottom start")
+		assert.is_false(State(tab.edges.left).shown)
+		-- The fill meets the joined box's fill, one inset short of its edge.
+		Near(size - inset, State(tab.fill).points[1][4], "fill left")
+
+		local right = UI:Box(frame, { corners = { tr = "join", br = "join" }, open = { right = true }, shine = true })
+		assert.equals("join.left.shine", PieceName(FUI, right.corners.tr))
+		assert.equals("join.sw", PieceName(FUI, right.corners.br))
+		local up = UI:Box(frame, { corners = { tl = "joinChamfer" }, open = { left = true } })
+		assert.equals("join.right.chamfer", PieceName(FUI, up.corners.tl))
+	end)
+
+	it("runs a closed edge through a corner to the frame's edge", function()
+		local FUI, UI, frame = Setup()
+		local tab = UI:Box(frame, { corners = { tl = "through", bl = "through" }, open = { left = true } })
+		tab:SetGlow(true)
+		for _, corner in ipairs({ "tl", "bl" }) do
+			assert.is_false(State(tab.corners[corner]).shown, corner)
+			assert.is_nil(tab.outline["corner." .. corner], corner)
+		end
+		assert.equals("chamfer.tr", PieceName(FUI, tab.corners.tr))
+		Near(0, State(tab.edges.top).points[1][4], "top start")
+		Near(0, State(tab.edges.bottom).points[1][4], "bottom start")
+		Near(-14 * TEXEL, State(tab.edges.top).points[2][4], "top end")
+		-- Nothing joined: the fill runs to the open edge.
+		Near(0, State(tab.fill).points[1][4], "fill left")
+		Near(3 * TEXEL, State(tab.fill).points[1][5] * -1, "fill top")
+	end)
+
+	it("refuses joins and through corners with no open edge to turn along", function()
+		local _, UI, frame = Setup()
+		assert.has_error(function() UI:Box(frame, { corners = { tl = "join" } }) end)
+		assert.has_error(function() UI:Box(frame, { corners = { tr = "join" }, open = { left = true } }) end)
+		assert.has_error(function() UI:Box(frame, { corners = { tl = "through" } }) end)
+		assert.has_error(function() UI:Box(frame, { corners = { tl = "through" }, open = { top = true, left = true } }) end)
+		-- A bottom join with no open side still turns into a rail.
+		assert.has_no_error(function() UI:Box(frame, { corners = { bl = "join" } }) end)
+	end)
+
+	it("starts an edge lower down for the side tab that takes its place", function()
+		local _, UI, frame = Setup()
+		local panel = UI:Box(frame, { corners = { tr = false }, edgeStart = { right = 64 }, shadow = "outer" })
+		local size = 14 * TEXEL
+		assert.is_false(State(panel.corners.tr).shown)
+		assert.same({ "TOPLEFT", frame, "TOPRIGHT", -size }, { unpack(State(panel.edges.right).points[1], 1, 4) })
+		Near(-64, State(panel.edges.right).points[1][5], "right start")
+		Near(size, State(panel.edges.right).points[2][5], "right end")
+		-- The top edge stops where the tab's cell starts.
+		Near(-size, State(panel.edges.top).points[2][4], "top end")
+		-- The fill keeps its inset on the right: the tab's fill meets it.
+		Near(-3 * TEXEL, State(panel.fill).points[2][4], "fill right")
+	end)
+
+	it("restyles in place when its shape changes", function()
+		local FUI, UI, frame = Setup()
+		local closed = { corners = { tl = "through", bl = "through" }, open = { left = true } }
+		local tab = UI:Box(frame, {
+			corners = closed.corners, open = closed.open, shadow = "outer", inset = true, shine = true,
+		})
+		tab:SetGlow(true)
+		assert.is_false(State(tab.corners.bl).shown)
+		tab:SetShape({ corners = { tl = "through", bl = "joinChamfer" }, open = { left = true } })
+		assert.is_true(State(tab.corners.bl).shown)
+		assert.equals("join.se.chamfer", PieceName(FUI, tab.corners.bl))
+		assert.is_true(State(tab.shadows["corner.bl"]).shown)
+		assert.is_true(State(tab.glows["corner.bl"]).shown)
+		assert.is_true(State(tab.insets["corner.bl"]).shown)
+		Near(14 * TEXEL, State(tab.edges.bottom).points[1][4], "bottom start")
+		tab:SetShape(closed)
+		assert.is_false(State(tab.corners.bl).shown)
+		assert.is_false(State(tab.shadows["corner.bl"]).shown)
+		assert.is_false(State(tab.glows["corner.bl"]).shown)
+		assert.is_false(State(tab.insets["corner.bl"]).shown)
+		Near(0, State(tab.edges.bottom).points[1][4], "bottom start")
+		-- Back to the default shape: every corner chamfered, every edge drawn.
+		tab:SetShape({})
+		assert.equals("chamfer.bl", PieceName(FUI, tab.corners.bl))
+		assert.is_true(State(tab.edges.left).shown)
+		tab:SetShown(false)
+		tab:SetShape(closed)
+		assert.is_false(State(tab.edges.top).shown)
+		assert.is_false(State(tab.fill).shown)
+	end)
+
 	it("stops a shadow at the cell's edge where the line runs on, and pads it elsewhere", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { shadow = "outer" })
@@ -178,17 +288,6 @@ describe("Border rails #border", function()
 		opts.to = opts.to or (opts.axis == "h" and { frame, "TOPRIGHT", 0, -20 } or { frame, "BOTTOMLEFT", 40, 0 })
 		local rail = UI:Rail(frame, opts)
 		return rail, rail.textures.fromPiece, rail.textures.toPiece, rail.textures.strip
-	end
-
-	local function PieceName(FUI, texture)
-		local coords = State(texture).texCoords
-		local rails = FUI.Atlas.rails
-		for name, cell in pairs(rails.pieces) do
-			if math.abs(coords[1] - (cell[1] * 16 + 1) / rails.width) < 1e-9
-				and math.abs(coords[3] - (cell[2] * 16 + 1) / rails.height) < 1e-9 then
-				return name
-			end
-		end
 	end
 
 	it("meets left and right walls in tees", function()
