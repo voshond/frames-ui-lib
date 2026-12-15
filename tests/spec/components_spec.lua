@@ -2091,3 +2091,55 @@ describe("Light #components", function()
 		assert.has_error(function() FUI.Pieces.SetBloom(UIParent:CreateTexture(), "up") end)
 	end)
 end)
+
+describe("Input view #components", function()
+	local function CursorResets(edit)
+		local count = 0
+		for _, call in ipairs(edit.__calls) do
+			if call[1] == "SetCursorPosition" and call[2] == 0 then count = count + 1 end
+		end
+		return count
+	end
+
+	it("puts text set while hidden and 0 wide back in view once shown and sized", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		holder:Hide()
+		local input = UI:Input(holder, { width = 0 })
+		local edit = input.edit
+		input:SetText("1.25")
+		local before = CursorResets(edit)
+		assert.is_true(before >= 1)
+		holder:Show()
+		edit:RunScript("OnShow")
+		assert.is_true(CursorResets(edit) > before)
+		local shown = CursorResets(edit)
+		input:SetWidth(120)
+		edit:RunScript("OnSizeChanged", 100, 20)
+		assert.is_true(CursorResets(edit) > shown)
+		assert.equals("1.25", input:GetText())
+	end)
+
+	it("leaves the cursor alone while the user edits", function()
+		local _, UI = Setup()
+		local input = UI:Input(UIParent, {})
+		input.edit:RunScript("OnEditFocusGained")
+		local before = CursorResets(input.edit)
+		input:SetText("typing")
+		input.edit:RunScript("OnSizeChanged", 100, 20)
+		assert.equals(before, CursorResets(input.edit))
+	end)
+
+	it("shows a slider's centred value set before it had a width", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		holder:Hide()
+		local slider = UI:Slider(holder, { min = 0, max = 2, step = 0.05, value = 1 })
+		slider:SetValue(1.5)
+		local edit = slider.field.edit
+		local before = CursorResets(edit)
+		edit:RunScript("OnShow")
+		assert.is_true(CursorResets(edit) > before)
+		assert.equals("1.50", slider.field:GetText())
+	end)
+end)
