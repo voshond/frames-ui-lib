@@ -3,7 +3,7 @@ local _, ns = ...
 --[[
 The design sketch the library started from, built with its pieces: loose
 rails with T junctions on the left, and a window on the right whose active
-tab grows out of the header rail, a segmented control sitting on that rail,
+tab grows out of the header rail, a segment button sitting on that rail,
 a divider with soft ends, and two buttons.
 ]]
 local RAIL_Y = 64
@@ -64,19 +64,12 @@ local function Window(UI, page)
 		ends = { "none", "tee" }, shadow = "inner", shine = true,
 	})
 
-	-- A segmented control on the rail: a box split by a rail with tees.
-	local segments = CreateFrame("Frame", nil, window)
-	segments:SetSize(150, 32)
-	segments:SetPoint("BOTTOMLEFT", window, "TOPLEFT", 186, -RAIL_Y)
-	UI:Box(segments, { fill = "surface", shadow = "inner", shine = true })
-	UI:Rail(segments, {
-		axis = "v", from = { segments, "TOPLEFT", 44, 0 }, to = { segments, "BOTTOMLEFT", 44, 0 },
-		ends = "tee", bases = { 3, 12 },
+	-- A segment button on the rail.
+	local segments = UI:SegmentButton(window, {
+		size = "lg", value = "second",
+		options = { { value = "first", label = "A" }, { value = "second", label = "Second" } },
 	})
-	local first = UI:Text(segments, { text = "A", style = "label", justify = "CENTER", width = 44 })
-	first:SetPoint("LEFT", segments, "LEFT", 2, 0)
-	local second = UI:Text(segments, { text = "Second", style = "label", justify = "CENTER", width = 100 })
-	second:SetPoint("LEFT", segments, "LEFT", 48, 0)
+	segments:SetPoint("BOTTOMLEFT", window, "TOPLEFT", 186, -RAIL_Y)
 
 	local body = UI:Paragraph(window, {
 		width = 420,
