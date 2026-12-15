@@ -141,9 +141,23 @@ Theme.defaults = {
 		hover = { fill = "hover", text = "heading" },
 		selected = { fill = "selected", text = "heading" },
 	},
+	-- A SegmentButton: its rail, the indicator on the chosen segment, and the
+	-- segments' text by state.
+	segment = {
+		rail = { fill = "background", border = "borderDisabled" },
+		indicator = { fill = "selected", border = "accent", glow = "accent" },
+		normal = { text = "textMuted" },
+		hover = { text = "heading" },
+		selected = { text = "heading" },
+		disabled = { text = "textDisabled" },
+	},
+	-- A ScrollArea's bar: its thumb, and the thumb under the mouse or dragged.
+	scroll = { thumb = "border", thumbHover = "borderHover" },
 	-- The glow around selected and focused controls (its reach is in the art).
 	glow = { opacity = 0.55 },
-	motion = { duration = 0.12 },
+	-- duration: colour fades and scrolls. slide: the spring a SegmentButton's
+	-- indicator moves on (Polymorph's "stiff", a little overshoot).
+	motion = { duration = 0.12, slide = { stiffness = 210, damping = 20 } },
 }
 
 -- Presets: the grey of the addons' tooltip borders, and Golddigger's bronze.
