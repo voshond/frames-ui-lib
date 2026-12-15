@@ -10,7 +10,9 @@ Several addons may embed different copies. LibStub keeps the newest; each of
 this library's files returns at once when its copy lost (__building is only
 set while the winning copy loads).
 ]]
-local MAJOR, MINOR = "FramesUI-1.0", 1
+-- Raise MINOR with every change an embedding addon can see: with equal
+-- minors the first copy loaded wins, however old it is.
+local MAJOR, MINOR = "FramesUI-1.0", 2
 local FUI = LibStub:NewLibrary(MAJOR, MINOR)
 if not FUI then return end
 

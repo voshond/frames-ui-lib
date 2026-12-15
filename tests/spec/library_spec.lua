@@ -48,6 +48,19 @@ describe("FramesUI-1.0 library #library", function()
 		assert.is_not_nil(LibStub("Polymorph-1.0", true))
 	end)
 
+	it("takes over from an older copy another addon loaded first", function()
+		local FUI = Helpers.LoadLibrary()
+		local minor = FUI.MINOR
+		LibStub.minors["FramesUI-1.0"] = minor - 1
+		FUI.Widgets = {}
+		Loader.LoadToc("tests/fixtures/Host/Host.toc", "Other")
+		assert.equals(FUI, LibStub("FramesUI-1.0"))
+		assert.equals(minor, LibStub.minors["FramesUI-1.0"])
+		assert.is_not_nil(FUI.Widgets.TextBox)
+		assert.is_not_nil(FUI.Widgets.SplitPanel)
+		assert.is_nil(FUI.__building)
+	end)
+
 	it("finds its art next to its own files", function()
 		local ns = Helpers.LoadGallery()
 		local FUI = LibStub("FramesUI-1.0")
