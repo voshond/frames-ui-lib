@@ -1448,6 +1448,45 @@ describe("NavList #components", function()
 		assert.is_true(nav:IsCollapsed("1.5"))
 	end)
 
+	it("takes headers without an id, and never chooses or collapses an item without one", function()
+		local _, UI = Setup()
+		local seen = {}
+		local items = {
+			{ text = "Unit Frames", header = true },
+			{ id = "player", text = "Player" },
+			{ text = "No id" },
+			{ text = "Deeper", depth = 1 },
+			{ text = "Profiles", header = true },
+			{ id = "current", text = "Current", collapsed = true },
+			{ id = "import", text = "Import", depth = 1 },
+		}
+		local nav
+		assert.has_no_error(function()
+			nav = UI:NavList(UIParent, { items = items, height = 300, onSelect = function(_, id) seen[#seen + 1] = id end })
+		end)
+		assert.equals("Unit Frames", State(RowOf(nav, nil).text).text)
+		-- Without a value, the row without an id isn't the chosen one.
+		local plain
+		for _, row in ipairs(nav.rows) do
+			if row.item and row.item.text == "No id" then plain = row end
+		end
+		assert.is_false(State(plain.marker).shown)
+		assert.is_false(State(plain.toggle).shown)
+		plain:RunScript("OnClick", "LeftButton")
+		assert.is_nil(nav:GetValue())
+		assert.same({}, seen)
+		assert.is_nil(nav:IndexOf(nil))
+		-- The ones with ids still work.
+		assert.is_nil(nav:IndexOf("import"))
+		nav:Select("import")
+		assert.is_false(nav:IsCollapsed("current"))
+		assert.has_no_error(function()
+			nav:SetCollapsed(nil, true)
+			nav:Select(nil)
+			nav:SetItems(items)
+		end)
+	end)
+
 	it("takes new items, and keeps a short list's rows without a bar", function()
 		local _, UI = Setup()
 		local nav = UI:NavList(UIParent, { items = Items(12), value = "1.1", height = 200 })

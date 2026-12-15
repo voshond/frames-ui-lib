@@ -29,7 +29,10 @@ An item with deeper items under it (up to the next item of its depth or
 less) has a chevron on the right of its row: a click on it collapses or
 expands them, and calls onToggle; a click on the row still chooses it.
 collapsed = true on an item is its start state; SetCollapsed calls
-nothing. Select expands the parents of an item they hide. The chosen row has
+nothing. Select expands the parents of an item they hide.
+
+id is optional on headers. An item without one shows, but can't be
+chosen or collapsed. The chosen row has
 the selected fill and an accent bar; the row under the mouse shows the
 wash. A list taller than the frame scrolls in a ScrollArea with its bar.
 Only the rows in view exist and they are reused as the list scrolls, so a
@@ -109,7 +112,7 @@ end
 function NavList:SetItemsRaw(items)
 	self.items = items or {}
 	for _, item in ipairs(self.items) do
-		if self.collapsed[item.id] == nil then self.collapsed[item.id] = item.collapsed == true end
+		if item.id ~= nil and self.collapsed[item.id] == nil then self.collapsed[item.id] = item.collapsed == true end
 	end
 end
 
@@ -120,7 +123,8 @@ function NavList:Collect()
 	local items, hideBelow = self.items, nil
 	for index, item in ipairs(items) do
 		local depth, following = item.depth or 0, items[index + 1]
-		if not item.header and following and not following.header and (following.depth or 0) > depth then
+		-- Only an item with an id can keep a collapsed state.
+		if not item.header and item.id ~= nil and following and not following.header and (following.depth or 0) > depth then
 			self.parents[item] = true
 		end
 		if item.header or (hideBelow and depth <= hideBelow) then hideBelow = nil end
@@ -219,7 +223,7 @@ function NavList:Bind(row, item)
 	if changed or row.parent ~= parent then
 		row.parent = parent
 		row.text:SetFont(self.context:Font(item.header and "h3" or "body"))
-		row.text:SetText(item.text or tostring(item.id))
+		row.text:SetText(item.text or (item.id ~= nil and tostring(item.id)) or "")
 		row.text:ClearAllPoints()
 		row.text:SetPoint("LEFT", row, "LEFT", PADDING + (item.depth or 0) * INDENT, 0)
 		if parent then
@@ -294,7 +298,7 @@ function NavList:StyleRow(row)
 	local item = row.item
 	if not item then return end
 	local context, styles = self.context, self.context.theme.nav
-	local selected = not item.header and item.id == self.value
+	local selected = not item.header and item.id ~= nil and item.id == self.value
 	local style = (item.header and styles.header)
 		or (selected and styles.selected)
 		or (self.state.disabled and styles.disabled)
@@ -325,7 +329,7 @@ end
 -- The row an item shows on, or nil while a collapsed item hides it.
 function NavList:IndexOf(id)
 	for index, item in ipairs(self.shown) do
-		if not item.header and item.id == id then return index end
+		if not item.header and item.id ~= nil and item.id == id then return index end
 	end
 end
 
@@ -343,7 +347,7 @@ end
 
 -- A row was clicked.
 function NavList:Pick(item)
-	if not item or item.header or self.state.disabled then return end
+	if not item or item.header or item.id == nil or self.state.disabled then return end
 	local changed = item.id ~= self.value
 	self.value = item.id
 	self:StyleRows()
@@ -363,7 +367,7 @@ end
 function NavList:Expand(id)
 	local index
 	for position, item in ipairs(self.items) do
-		if item.id == id and not item.header then index = position; break end
+		if id ~= nil and item.id == id and not item.header then index = position; break end
 	end
 	if not index then return false end
 	local expanded, depth = false, self.items[index].depth or 0
@@ -390,6 +394,7 @@ end
 
 -- Collapses or expands the items under `id`, without calling onToggle.
 function NavList:SetCollapsed(id, collapsed)
+	if id == nil then return end
 	self.collapsed[id] = collapsed == true
 	self:Layout()
 end
