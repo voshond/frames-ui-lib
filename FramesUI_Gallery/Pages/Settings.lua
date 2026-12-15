@@ -1,8 +1,8 @@
 local _, ns = ...
 
 --[[
-A settings window's parts: a NavList sidebar of categories, sliders and
-colour swatches. Some states are forced with SetState so the page shows
+A settings window's parts: a NavList sidebar of categories, sliders,
+colour swatches and toggles. Some states are forced with SetState so the page shows
 them all at once.
 ]]
 local NAV_WIDTH, NAV_HEIGHT, COLUMN = 200, 470, 240
@@ -106,10 +106,33 @@ local function Swatches(UI, page, x)
 	end
 end
 
+local function Toggles(UI, page, x, y)
+	Section(UI, page, "Toggles", x, y)
+	local specs = {
+		{ label = "Show glow", value = true },
+		{ label = "Hide in combat", value = false },
+		{ label = "Hover", value = true, state = "hover" },
+		{ label = "Locked (disabled)", value = true, state = "disabled" },
+		{ label = "Off (disabled)", value = false, state = "disabled" },
+	}
+	ns.Gallery.toggles = {}
+	for index, spec in ipairs(specs) do
+		local toggle = UI:Toggle(page, spec)
+		toggle:SetPoint("TOPLEFT", x, -(y + 24 + (index - 1) * 32))
+		if spec.state == "disabled" then
+			toggle:SetEnabled(false)
+		elseif spec.state then
+			toggle:SetState(spec.state, true)
+		end
+		ns.Gallery.toggles[index] = toggle
+	end
+end
+
 local function Build(UI, page)
 	Sidebar(UI, page)
 	Sliders(UI, page, NAV_WIDTH + 24)
 	Swatches(UI, page, NAV_WIDTH + 24 + COLUMN + 40)
+	Toggles(UI, page, NAV_WIDTH + 24 + COLUMN + 40, 260)
 end
 
 ns.Gallery:AddPage("settings", "Settings", Build)

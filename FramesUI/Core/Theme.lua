@@ -50,6 +50,11 @@ Theme.defaults = {
 		closeFill = { 0.24, 0.25, 0.28, 1 },
 		closeFillHover = { 0.32, 0.33, 0.37, 1 },
 		danger = { 1, 0.35, 0.3, 1 },
+		-- A Toggle's track: green when on, red when off.
+		toggleOn = { 0.2, 0.52, 0.27, 1 },
+		toggleOnHover = { 0.25, 0.61, 0.32, 1 },
+		toggleOff = { 0.5, 0.18, 0.16, 1 },
+		toggleOffHover = { 0.6, 0.23, 0.2, 1 },
 		-- The mouseover wash over a fill (unit-frames' default is 0.12).
 		hover = { 1, 1, 1, 0.08 },
 		-- A darker band over a fill: a scroll bar's gutter, a list's section
@@ -180,6 +185,17 @@ Theme.defaults = {
 		hover = { fill = "surfaceHover", border = "borderStrong" },
 		pressed = { fill = "surfacePressed", border = "accent", glow = "accent" },
 		disabled = { fill = "surface", border = "borderDisabled" },
+	},
+	-- A Toggle: its track by value and state, and its knob by state.
+	toggle = {
+		on = { normal = { fill = "toggleOn", border = "border" }, hover = { fill = "toggleOnHover", border = "borderHover" } },
+		off = { normal = { fill = "toggleOff", border = "border" }, hover = { fill = "toggleOffHover", border = "borderHover" } },
+		disabled = { fill = "surface", border = "borderDisabled" },
+		knob = {
+			normal = { fill = "surface", border = "borderHover" },
+			hover = { fill = "surfaceHover", border = "borderStrong" },
+			disabled = { fill = "surface", border = "borderDisabled" },
+		},
 	},
 	-- A ColorSwatch: the two tones of the checks under its colour, and its
 	-- border by state (focused: the colour picker is open for it).
