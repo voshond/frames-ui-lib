@@ -2,7 +2,8 @@
 The symbols scripts/bake-symbols.lua bakes into FramesUI/Art/Symbols.tga.
 
 Sources are Material Symbols Rounded, weight 700, filled (Apache 2.0). A
-symbol's name is its Material name (fonts.google.com/icons). The bake
+symbol's name is its Material name (fonts.google.com/icons). Other SVGs go
+into symbols/svg/ by hand, under a name Material doesn't use. The bake
 downloads a missing source into symbols/svg/; commit it with the art.
 
 grow thickens a symbol by that many texels of the bake (a cell is 40
@@ -70,5 +71,8 @@ return {
 		{ "trophy" },
 		{ "swords" },
 		{ "shield" },
+		-- The open and close chevron of platform-fe's feedback ribbon.
+		{ "ribbon_chevron_left", grow = 1 },
+		{ "ribbon_chevron_right", grow = 1 },
 	},
 }

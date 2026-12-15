@@ -8,7 +8,8 @@ every finish, in CELL x CELL cells of Symbols.tga, and their cells in
 Symbols.lua.
 
 A symbol is drawn twice the size it shows at, like Blizzard's -2x atlases:
-its 24-unit design grid spans VIEW texels, in the middle of a CELL texel
+its 24-unit design grid spans VIEW texels (a symbol that isn't square
+fits into VIEW x VIEW and keeps its shape), in the middle of a CELL texel
 cell, so a cell drawn at 20 pixels shows a glyph of about 16, the size of
 Blizzard's yellow glyphs.
 
@@ -56,7 +57,7 @@ local function Mask(symbol)
 	local name = symbol[1]
 	local grow = (symbol.grow or 0) * SUPER
 	local command = string.format(
-		"rsvg-convert -w %d -h %d '%s' | magick png:- -alpha extract %s"
+		"rsvg-convert -a -w %d -h %d '%s' | magick png:- -alpha extract %s"
 			.. " -background black -gravity center -extent %dx%d -filter Box -resize %dx%d -depth 8 gray:-",
 		VIEW * SUPER, VIEW * SUPER, Source(name),
 		grow > 0 and string.format("-morphology Dilate Disk:%g", grow) or "",
