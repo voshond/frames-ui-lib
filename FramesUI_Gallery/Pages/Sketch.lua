@@ -51,17 +51,17 @@ local function Window(UI, page)
 	tab:SetSize(150, RAIL_Y + size - 16)
 	UI:Box(tab, {
 		corners = { tl = "chamfer", tr = "chamfer", bl = "joinChamfer", br = "joinChamfer" },
-		open = { bottom = true }, fill = "panel", shadow = "inner", shine = true, joinShine = true,
+		open = { bottom = true }, fill = "panel", shadow = "inner", shine = true,
 	})
 	local tabText = UI:Text(tab, { text = "Overview", style = "h3" })
 	tabText:SetPoint("CENTER", tab, "CENTER", 0, size / 2 - 2)
 	UI:Rail(window, {
 		axis = "h", from = { window, "TOPLEFT", 0, -RAIL_Y }, to = { tab, "BOTTOMLEFT", 0, size },
-		ends = { "tee", "none" }, shadow = "inner", shine = true,
+		ends = { "tee", "none" }, shadow = "inner",
 	})
 	UI:Rail(window, {
 		axis = "h", from = { tab, "BOTTOMRIGHT", 0, size }, to = { window, "TOPRIGHT", 0, -RAIL_Y },
-		ends = { "none", "tee" }, shadow = "inner", shine = true,
+		ends = { "none", "tee" }, shadow = "inner",
 	})
 
 	-- A segment button on the rail.

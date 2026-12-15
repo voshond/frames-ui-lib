@@ -45,7 +45,7 @@ local function Build(UI, page)
 	})
 	intro:SetPoint("TOPLEFT", heading:GetFrame(), "BOTTOMLEFT", 0, -6)
 
-	local captions = { "BackdropTemplate", "FramesUI box", "Sharp corners", "Shiny rail, tees, shadow" }
+	local captions = { "BackdropTemplate", "FramesUI box", "Sharp corners", "Rail, tees, shadow" }
 	for index, caption in ipairs(captions) do
 		local text = UI:Text(page, { text = caption, style = "h3" })
 		text:SetPoint("TOPLEFT", 90 + (index - 1) * COLUMN, -72)
@@ -61,7 +61,7 @@ local function Build(UI, page)
 		headed:SetPoint("TOPLEFT", 90 + 3 * COLUMN, top)
 		UI:Rail(headed, {
 			axis = "h", from = { headed, "TOPLEFT", 0, -24 }, to = { headed, "TOPRIGHT", 0, -24 },
-			ends = "tee", shadow = "inner", size = size, shine = true,
+			ends = "tee", shadow = "inner", size = size,
 		})
 		UI:Rail(headed, {
 			axis = "v", from = { headed, "TOPLEFT", 60, -24 }, to = { headed, "BOTTOMLEFT", 60, 0 },

@@ -64,8 +64,10 @@ edges, which show as steps and stripes once pieces meet, so the library
 doesn't use them.
 
 - Like the tooltip border, a box can have a shiny top (`shine = true`): its top
-  edge and top corners in 247 grey. Panels and buttons have it by default. A
-  horizontal rail takes `shine = true` too (a panel's header rail has it).
+  edge and top corners in 247 grey. Panels and buttons have it by default.
+  Only the outermost top line shines: rails inside a box (a panel's header
+  rail, a SplitPanel's rails) are regular. A horizontal rail still takes
+  `shine = true` for a line that is a top edge itself.
 - A tab's bottom corners are `"join"` (sharp) or `"joinChamfer"` (the chamfer's
   cut): the wall turns outwards into the header rail.
 - `halo = "outer"` keeps the line's black halo outside the box only. Buttons
