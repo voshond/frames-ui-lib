@@ -10,6 +10,7 @@ the rail: their walls meet it in T junctions. Each tab fits its label.
 		tabs = { { value = "items", label = "Items" }, { value = "gold", label = "Gold" } },
 		value = "items",
 		right = 160,                             -- from the panel's right edge, or left = 16
+		size = "md",                             -- as tall as a button of this size (theme.controls)
 		onChange = function(tabs, value) end,
 	})
 	tabs:SetValue("gold"); tabs:GetValue()
@@ -22,7 +23,7 @@ local Pixel = FUI.Pixel
 
 local Tabs = FUI.Widget:Extend("Tabs")
 
-local PADDING, GAP, TOP = 12, 4, 6
+local PADDING, GAP = 12, 4
 
 function Tabs:OnCreate(panel, opts)
 	assert(panel.header, "FramesUI: Tabs need a panel with a header")
@@ -87,7 +88,13 @@ function Tabs:OnApply(theme)
 	local size, texel = FUI.Pieces.Metrics(host, theme.border.size)
 	local header = panel.headerHeight
 	-- From under the panel's top line to the bottom of the rail's row.
-	local height = header + size - TOP
+	--[[
+	As tall as a button above the rail: a button's lines are its cell's
+	fourth and thirteenth texels, 5 texels less than its height apart, and
+	a tab runs down to the bottom of the rail's row.
+	]]
+	local button = theme.controls[self.opts.size or "md"]
+	local height = Pixel.Snap(host, button - 5 * texel) + size
 	local x = 0
 	for _, tab in ipairs(self.tabs) do
 		tab.text:SetFont(self.context:Font("body"))
@@ -99,10 +106,12 @@ function Tabs:OnApply(theme)
 	end
 	self.frame:SetSize(math.max(0, x - GAP), height)
 	self.frame:ClearAllPoints()
+	-- Standing on the rail's row.
+	local bottom = -(header + size)
 	if self.opts.right then
-		self.frame:SetPoint("TOPRIGHT", host, "TOPRIGHT", -self.opts.right, -TOP)
+		self.frame:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -self.opts.right, bottom)
 	else
-		self.frame:SetPoint("TOPLEFT", host, "TOPLEFT", self.opts.left or 16, -TOP)
+		self.frame:SetPoint("BOTTOMLEFT", host, "TOPLEFT", self.opts.left or 16, bottom)
 	end
 	self.size, self.texel, self.height = size, texel, height
 	self:Layout()

@@ -115,7 +115,7 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values` |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
-| Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, onChange })` on a Panel's header rail |
+| Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)` |
 | ScrollArea | `UI:ScrollArea(parent, { width, height })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)` |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
