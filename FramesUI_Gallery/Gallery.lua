@@ -14,7 +14,7 @@ local Gallery = { pages = {}, order = {} }
 ns.Gallery = Gallery
 
 local WIDTH, HEIGHT = 900, 620
-local PRESETS = { "grey", "gold" }
+local PRESETS = { "grey", "gold", "bagsmith" }
 
 -- Runs apply now and again on every theme change, for page art that is
 -- coloured by hand rather than through a widget.

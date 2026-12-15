@@ -17,10 +17,11 @@ describe("Gallery addon #gallery", function()
 		assert.is_false(gallery.window:IsShown())
 	end)
 
-	it("switches every page between the grey and gold themes", function()
+	it("switches every page between the grey, gold and bagsmith themes", function()
 		local ns = Helpers.LoadGallery()
 		for _, key in ipairs(ns.Gallery.order) do ns.Gallery:Show(key) end
 		assert.has_no_error(function() ns.UI:SetTheme({ preset = "gold" }) end)
+		assert.has_no_error(function() ns.UI:SetTheme({ preset = "bagsmith" }) end)
 		assert.has_no_error(function() ns.UI:SetTheme({ preset = "grey" }) end)
 	end)
 end)

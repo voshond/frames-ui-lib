@@ -351,11 +351,13 @@ describe("Layers, bevels and inner shadows #components", function()
 end)
 
 describe("Theme and texture details #components", function()
-	it("gives the gold theme its own colours for every token the components use", function()
+	it("gives the gold and bagsmith themes their own colours for every token the components use", function()
 		local FUI = Setup()
-		local gold = FUI.Theme.presets.gold.colors
-		for _, token in ipairs({ "accentBorder", "closeFill", "closeFillHover", "accent", "border", "surface" }) do
-			assert.is_not_nil(gold[token], token)
+		for _, preset in ipairs({ "gold", "bagsmith" }) do
+			local colors = FUI.Theme.presets[preset].colors
+			for _, token in ipairs({ "accentBorder", "closeFill", "closeFillHover", "accent", "border", "surface" }) do
+				assert.is_not_nil(colors[token], preset .. " " .. token)
+			end
 		end
 	end)
 

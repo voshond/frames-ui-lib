@@ -168,7 +168,8 @@ Theme.defaults = {
 	motion = { duration = 0.12, slide = { stiffness = 210, damping = 20 } },
 }
 
--- Presets: the grey of the addons' tooltip borders, and Golddigger's bronze.
+-- Presets: the grey of the addons' tooltip borders, Golddigger's bronze, and
+-- BagSmith's modern skin (warm charcoal, one amber accent).
 Theme.presets = {
 	grey = {},
 	gold = {
@@ -195,6 +196,36 @@ Theme.presets = {
 			accentBorder = { 1, 0.95, 0.8, 1 },
 			closeFill = { 0.26, 0.22, 0.15, 1 },
 			closeFillHover = { 0.35, 0.3, 0.2, 1 },
+		},
+	},
+	-- BagSmith's palette (Core/Skins.lua): its bg is the panel, its chip the
+	-- surface, its line the quiet border. Chosen controls take its active
+	-- button fill with the amber border, as its buttons do.
+	bagsmith = {
+		colors = {
+			background = { 0.075, 0.07, 0.06, 0.985 },
+			panel = { 0.1, 0.095, 0.08, 0.985 },
+			surface = { 0.15, 0.145, 0.13, 1 },
+			surfaceHover = { 0.21, 0.205, 0.19, 1 },
+			surfacePressed = { 0.11, 0.105, 0.09, 1 },
+			selected = { 0.23, 0.22, 0.19, 1 },
+			border = { 0.36, 0.33, 0.28, 1 },
+			borderHover = { 0.52, 0.48, 0.41, 1 },
+			borderStrong = { 0.93, 0.91, 0.88, 1 },
+			borderDisabled = { 0.23, 0.22, 0.2, 1 },
+			text = { 0.84, 0.83, 0.79, 1 },
+			textMuted = { 0.56, 0.55, 0.51, 1 },
+			textDisabled = { 0.38, 0.37, 0.34, 1 },
+			heading = { 0.93, 0.91, 0.88, 1 },
+			accent = { 0.98, 0.78, 0.46, 1 },
+			accentHover = { 1, 0.85, 0.6, 1 },
+			accentPressed = { 0.85, 0.65, 0.36, 1 },
+			accentMuted = { 0.98, 0.78, 0.46, 0.25 },
+			onAccent = { 0.12, 0.09, 0.05, 1 },
+			accentBorder = { 1, 0.93, 0.8, 1 },
+			closeFill = { 0.23, 0.22, 0.19, 1 },
+			closeFillHover = { 0.29, 0.28, 0.24, 1 },
+			hover = { 1, 1, 1, 0.1 },
 		},
 	},
 }
