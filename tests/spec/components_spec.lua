@@ -1233,6 +1233,34 @@ describe("ColorSwatch #components", function()
 		assert.same({ { 0, 1, 1, 0.4 }, { 0, 0, 1, 0.4 } }, second)
 	end)
 
+	it("closes the picker it owns, keeping its colour and calling nothing", function()
+		local _, UI = Setup()
+		local seen, other = {}, {}
+		local swatch = Swatch(UI, { color = { 1, 0, 0, 1 } }, seen)
+		local bystander = Swatch(UI, { color = { 0, 0, 1, 1 } }, other)
+		swatch:GetFrame():RunScript("OnClick", "LeftButton")
+		ColorPickerFrame:SetColorRGB(0, 1, 0)
+		-- Not the owner: nothing happens.
+		bystander:Close()
+		assert.is_true(ColorPickerFrame:IsShown())
+		swatch:Close()
+		assert.is_false(ColorPickerFrame:IsShown())
+		assert.same({ 0, 1, 0, 1 }, swatch:GetColor())
+		assert.is_false(swatch.state.focused == true)
+		assert.same(UI.theme.colors.border, State(swatch.box.corners.tl).vertexColor)
+		-- The picker's callbacks reach it no more, Cancel included.
+		ColorPickerFrame:SetColorRGB(1, 1, 1)
+		ColorPickerFrame:Cancel()
+		assert.same({ 0, 1, 0, 1 }, swatch:GetColor())
+		assert.same({ { 0, 1, 0, 1 } }, seen)
+		assert.has_no_error(function() swatch:Close() end)
+		-- It opens again as usual.
+		swatch:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_true(ColorPickerFrame:IsShown())
+		assert.is_true(swatch.state.focused)
+		assert.same({}, other)
+	end)
+
 	it("keeps its alpha without an opacity slider, and sets colours without onChange", function()
 		local _, UI = Setup()
 		local seen = {}

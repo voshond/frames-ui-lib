@@ -19,7 +19,10 @@ picker's changes call onChange while it is open, and its Cancel puts the
 colour from before back (calling onChange again). One swatch owns the
 picker at a time: opening it for another keeps the first one's colour.
 While its picker is open the swatch's border takes the accent and a glow.
-SetColor never calls onChange. Colours: theme.swatch.
+SetColor never calls onChange. Close() puts the picker away for good when
+this swatch owns it (on a page switch, so it never writes into another
+page): the colour stays as it is, and nothing is called. Colours:
+theme.swatch.
 ]]
 local State = FUI.State
 
@@ -191,11 +194,22 @@ function ColorSwatch:GetColor()
 	return Copy(self.color)
 end
 
+--[[
+Hides the picker if this swatch owns it, keeping the current colour: no
+cancelFunc, no onChange. The swatch lets go of the accent and of the
+picker, so its callbacks change nothing after. Does nothing otherwise.
+]]
+function ColorSwatch:Close()
+	if owner ~= self then return end
+	-- Let go first: hiding runs the picker's OnHide, and nothing should answer.
+	owner = nil
+	self.before = nil
+	if ColorPickerFrame:IsShown() then ColorPickerFrame:Hide() end
+	self:SetState("focused", false)
+end
+
 function ColorSwatch:OnRelease()
-	if owner == self then
-		owner = nil
-		if ColorPickerFrame:IsShown() then ColorPickerFrame:Hide() end
-	end
+	self:Close()
 	self.box:Release()
 	self:ReleaseFormText()
 	self.opts.onChange = nil
