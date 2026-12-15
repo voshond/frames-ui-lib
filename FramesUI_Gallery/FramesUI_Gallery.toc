@@ -10,4 +10,5 @@ Gallery.lua
 Pages\Pieces.lua
 Pages\Compare.lua
 Pages\Components.lua
+Pages\Windows.lua
 Pages\Sketch.lua
