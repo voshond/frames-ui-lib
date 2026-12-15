@@ -830,3 +830,121 @@ describe("Modal motion #components", function()
 		assert.is_true(modal:IsOpen())
 	end)
 end)
+
+describe("SplitPanel #components", function()
+	local function Split(UI, opts)
+		opts = opts or {}
+		opts.width, opts.height = opts.width or 600, opts.height or 300
+		opts.panes = opts.panes or {
+			{ key = "nav", size = 150, min = 100, max = 200 },
+			{ key = "main", min = 200 },
+			{ key = "info", size = 150, min = 120 },
+		}
+		return UI:SplitPanel(UIParent, opts)
+	end
+
+	-- Sizes land on whole pixels (0.71 units on the mocked 1080p screen).
+	local function Near(expected, actual)
+		assert.is_true(math.abs(expected - actual) < 0.75, ("expected about %s, got %s"):format(expected, actual))
+	end
+
+	local function Widths(split)
+		local widths = {}
+		for index, pane in ipairs(split.panes) do widths[index] = pane:GetWidth() end
+		return widths
+	end
+
+	-- Drags rail `index` by dx with the mocked cursor.
+	local function Drag(split, index, dx)
+		local cursor = Helpers.Mock.cursor
+		local divider = split.dividers[index]
+		cursor.x, cursor.y = 100, 100
+		divider:RunScript("OnMouseDown", "LeftButton")
+		cursor.x = 100 + dx
+		divider:RunScript("OnUpdate", 0.016)
+		divider:RunScript("OnMouseUp", "LeftButton")
+	end
+
+	it("gives the fixed panes their sizes and the flex pane the rest", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		local widths = Widths(split)
+		Near(150, widths[1])
+		Near(150, widths[3])
+		assert.is_true(math.abs(widths[2] - split:Room() + 300) < 1)
+		assert.equals(split.panes[2], split:GetPane("main"):GetParent())
+	end)
+
+	it("drags only the two panes beside a rail, within their bounds", function()
+		local _, UI = Setup()
+		local seen = {}
+		local split = Split(UI, { onResize = function(_, sizes) seen[#seen + 1] = sizes end })
+		local before = Widths(split)
+		Drag(split, 2, -40)
+		local after = Widths(split)
+		assert.equals(before[1], after[1])
+		Near(190, after[3])
+		Near(before[2] - 40, after[2])
+		Near(190, seen[1].info)
+		Near(150, seen[1].nav)
+		Drag(split, 1, 500)
+		Near(200, Widths(split)[1])
+		Drag(split, 1, -500)
+		Near(100, Widths(split)[1])
+		local count = #seen
+		Drag(split, 1, 0)
+		assert.equals(count, #seen)
+	end)
+
+	it("resizes only the flex pane with the box, until it reaches its min", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		split:SetSize(700, 300)
+		Near(150, Widths(split)[1])
+		Near(150, Widths(split)[3])
+		split:SetSize(450, 300)
+		local widths = Widths(split)
+		Near(200, widths[2])
+		assert.is_true(widths[1] < 150 or widths[3] < 150)
+		assert.is_true(widths[1] >= 99.5 and widths[3] >= 119.5)
+	end)
+
+	it("restores saved sizes, clamped, and resets to its defaults", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		split:SetSizes({ nav = 999, info = 130 })
+		assert.same({ nav = 200, info = 130 }, split:GetSizes())
+		split.dividers[1]:RunScript("OnDoubleClick")
+		assert.same({ nav = 150, info = 150 }, split:GetSizes())
+	end)
+
+	it("lights a rail and its grip under the mouse and while dragged", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		local divider = split.dividers[1]
+		local strip = divider.rail.textures.strip
+		assert.same(UI.theme.colors.border, State(strip).vertexColor)
+		divider:RunScript("OnEnter")
+		assert.same(UI.theme.colors.borderHover, State(strip).vertexColor)
+		assert.same(UI.theme.colors.borderHover, State(divider.grip).vertexColor)
+		divider:RunScript("OnMouseDown", "LeftButton")
+		assert.same(UI.theme.colors.accent, State(divider.grip).vertexColor)
+		divider:RunScript("OnMouseUp", "LeftButton")
+		divider:RunScript("OnLeave")
+		assert.same(UI.theme.colors.border, State(divider.grip).vertexColor)
+	end)
+
+	it("splits a pane again out to the lines around it, with no box of its own", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		local side = split:Split("info", {
+			orientation = "vertical", panes = { { key = "top", min = 60 }, { key = "bottom", size = 100 } },
+		})
+		local lead, trail = split:Edges()
+		local pane = split.panes[3]
+		assert.equals(pane:GetWidth() + lead + trail, side:GetWidth())
+		assert.equals(pane:GetHeight() + lead + trail, side:GetHeight())
+		assert.is_false(side.box.shown ~= false)
+		Near(100, side.panes[2]:GetHeight())
+	end)
+end)
