@@ -78,6 +78,8 @@ return {
 	{ name = "gallery-layout-gold", build = Page("layout", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch", build = Page("sketch"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch-gold", build = Page("sketch", "gold"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-symbols", build = Page("symbols"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-symbols-gold", build = Page("symbols", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components-gold", build = Page("components", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components-bagsmith", build = Page("components", "bagsmith"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-windows-bagsmith", build = Page("windows", "bagsmith"), options = { pad = 24, scale = SCALE } },

@@ -21,10 +21,23 @@ Mock.Extend("FramesUI", {
 	end,
 })
 
--- The library alone, loaded as an addon named `host` would embed it.
-function Helpers.LoadLibrary()
+-- C_Texture.GetAtlasInfo knows the atlases the library and the gallery use
+-- (tests/proof/atlases.lua), as the client does.
+local ATLASES = dofile("tests/proof/atlases.lua").atlases
+
+local function Install()
 	Mock.Install()
 	Mock.InstallUI()
+	for name, atlas in pairs(ATLASES) do
+		Mock.atlasInfo[name] = {
+			width = atlas.width, height = atlas.height, uv = { atlas.left, atlas.right, atlas.top, atlas.bottom },
+		}
+	end
+end
+
+-- The library alone, loaded as an addon named `host` would embed it.
+function Helpers.LoadLibrary()
+	Install()
 	Loader.LoadToc("tests/fixtures/Host/Host.toc", "Host")
 	local FUI = LibStub("FramesUI-1.0")
 	FUI.motion = false
@@ -34,8 +47,7 @@ end
 -- The gallery addon with its embedded library. Returns its namespace
 -- ({ UI, Gallery }).
 function Helpers.LoadGallery()
-	Mock.Install()
-	Mock.InstallUI()
+	Install()
 	local ns = Loader.LoadToc("FramesUI_Gallery/FramesUI_Gallery.toc", "FramesUI_Gallery")
 	LibStub("FramesUI-1.0").motion = false
 	return ns

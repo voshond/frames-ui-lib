@@ -3,7 +3,7 @@ local addonName, ns = ...
 --[[
 The FramesUI gallery: every border piece and component, in game. /fui
 opens it; /fui <page> opens a page (pieces, compare, components, windows,
-layout, sketch).
+layout, sketch, symbols).
 Pages build the first time they show.
 ]]
 local FUI = LibStub("FramesUI-1.0")

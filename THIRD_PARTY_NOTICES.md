@@ -11,6 +11,13 @@
 Open Font License 1.1 (`FramesUI/Fonts/RobotoCondensed-OFL.txt`), copied from
 unit-frames.
 
+`FramesUI/Art/Symbols.tga` is baked from Material Symbols Rounded (weight 700,
+filled) by Google, under the Apache License 2.0
+(`FramesUI/Art/MaterialSymbols-LICENSE.txt`). The source SVGs are in
+`symbols/svg/`, from `@material-symbols/svg-700` 0.51.0
+(https://github.com/marella/material-symbols). `scripts/bake-symbols.lua`
+adds a gradient, edges and a shadow to them.
+
 No Blizzard art is in this repository or used by the library. The border
 copies the line profile of `Interface\Tooltips\UI-Tooltip-Border` with
 generated art. The proof renderer downloads Blizzard art for the gallery's

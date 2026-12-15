@@ -16,11 +16,13 @@ FramesUI/            the library; the only folder an addon embeds
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
   Art/               generated art (Rails.tga, Shadows.tga, Fill.tga, Icons.tga, Atlas.lua)
+                     and baked symbols (Symbols.tga, Symbols.lua)
   Fonts/             Roboto Condensed Regular, Medium and Bold (OFL)
   Border/            boxes, rails and loose pieces
   Components/        widgets
 FramesUI_Gallery/    demo addon: /fui shows every piece and component
-scripts/             generate-art.lua, install.sh, proof.sh, run-tests.sh
+symbols/             manifest.lua and the SVG sources of the baked symbols
+scripts/             generate-art.lua, bake-symbols.lua, install.sh, proof.sh, run-tests.sh
 tests/               specs and proof scenarios (wow-ui-testing)
 ```
 
@@ -130,7 +132,7 @@ option.
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
-| Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
+| Icon | `UI:Icon(parent, { texture, size, count, borderColor })`, or `{ symbol, finish, color, border = false }` for a baked symbol |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values` |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
@@ -228,12 +230,41 @@ typing keeps the cursor in view.
 The check, chevron, close, search, grip, resize and bullet glyphs come from
 `Art/Icons.tga` (`FUI.Pieces.SetIcon(texture, name)`).
 
+## Symbols
+
+Symbols are icons baked into game art: `scripts/bake-symbols.lua` takes the
+SVGs listed in `symbols/manifest.lua` (Material Symbols Rounded 700, filled)
+and gives them the finish of Blizzard's yellow glyphs
+(`common-dropdown-icon-*`): a yellow to orange gradient, a light top-left
+edge, a dark bottom-right edge and a hard one-texel shadow. Each symbol is
+baked in every finish: `gold`, and `plain` (white, for a theme colour).
+
+```lua
+UI:Icon(parent, { symbol = "settings", size = 20, border = false })
+UI:Icon(parent, { symbol = "settings", finish = "plain", color = "text", border = false })
+UI:IconButton(parent, { symbol = "delete", tooltip = "Delete" })
+FUI.Pieces.SetSymbol(texture, "paid", "gold")
+```
+
+A symbol's native size is 20 pixels. Its cell is baked at four times that
+(80 texels), so round ends stay round when it is drawn larger, and it is
+drawn with trilinear filtering. The glyph fills about 0.8 of the cell; the
+rest is room for the shadow. `/fui symbols` shows every symbol beside Blizzard's glyphs.
+
+To add one, put its Material name (fonts.google.com/icons, the Rounded
+style) in the manifest and run the bake. It downloads the SVG into
+`symbols/svg/`; commit it with the new art. `grow` thickens thin symbols
+(chevrons, plus, check) to the weight of Blizzard's glyphs. The finishes are
+data in the manifest too. The bake needs `rsvg-convert`, ImageMagick and
+`curl`.
+
 Planned next: pills, sidebars, icon grids, sliders and tooltips.
 
 ## Development
 
 ```sh
 luajit scripts/generate-art.lua    # rebuild the border art after changing the generator
+luajit scripts/bake-symbols.lua    # bake the symbols after changing symbols/manifest.lua
 scripts/run-tests.sh               # specs (fetches wow-ui-testing into .wut/)
 scripts/proof.sh                   # renders the gallery pages to .proof/index.html
 scripts/install.sh --host arch     # installs FramesUI_Gallery into the Forever client on arch
