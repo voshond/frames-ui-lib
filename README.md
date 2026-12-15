@@ -113,6 +113,7 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values` |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
+| SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)` |
 | ScrollArea | `UI:ScrollArea(parent, { width, height })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)` |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
@@ -167,6 +168,23 @@ a page. The content is as wide as the area, less the bar while it shows.
 of Checkboxes or any other content scrolls. A ScrollArea draws no border,
 because a scroll frame clips the border's overlay too: put a Box on a frame
 around it, as the gallery's Windows page does.
+
+A SplitPanel puts panes side by side (or top to bottom with `orientation =
+"vertical"`) with a rail between each pair, which the user drags. A rail
+lights up under the mouse (theme `split`) and takes the accent colour while
+dragged, and a short bar on its middle marks the grip. A drag resizes only
+the two panes beside it, each within its `min` and `max`. The pane without
+a `size` takes the rest, so resizing the window only resizes that pane. A
+double click on a rail puts the default sizes back. `onResize` gives the
+sizes by key after a drag, ready for SavedVariables and `:SetSizes`.
+
+A SplitPanel draws its own box, and its rails meet the box's walls in T
+junctions. With `border = false` it draws none, and its rails tee into
+lines that are already there: anchor it to a Panel's frame below the header
+(`TOPLEFT` at `0, -header`), and the rails meet the header rail and the
+walls. `split:Split(key, opts)` splits a pane again the same way, so a
+column of panes inside a pane meets the outer rails. The gallery's Layout
+page has both.
 
 A Select shows up to `maxRows` rows (8) and scrolls the rest, and it opens
 with the first chosen row in view. A TextBox scrolls in a ScrollArea: the
