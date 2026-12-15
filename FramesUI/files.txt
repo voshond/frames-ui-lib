@@ -31,4 +31,5 @@ Components/Modal.lua
 Components/SplitPanel.lua
 Components/Tabs.lua
 Components/Slider.lua
+Components/ColorSwatch.lua
 Core/Finish.lua

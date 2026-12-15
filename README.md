@@ -137,6 +137,7 @@ option.
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values` |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
 | Slider | `UI:Slider(parent, { label, min, max, step, value, width, format, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetRange(min, max)`, `:SetEnabled(b)`; a value field (Enter commits, Escape reverts) over a track that drags, clicks and takes the wheel |
+| ColorSwatch | `UI:ColorSwatch(parent, { label, color = { r, g, b, a }, hasAlpha, tooltip, onChange })`, then `:SetColor(c)`, `:GetColor()`, `:SetEnabled(b)`; a click opens Blizzard's ColorPickerFrame (live changes, Cancel restores, one owner at a time) |
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)` |
 | ScrollArea | `UI:ScrollArea(parent, { width, height })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)` |

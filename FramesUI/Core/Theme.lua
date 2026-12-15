@@ -175,6 +175,16 @@ Theme.defaults = {
 		pressed = { fill = "surfacePressed", border = "accent", glow = "accent" },
 		disabled = { fill = "surface", border = "borderDisabled" },
 	},
+	-- A ColorSwatch: the two tones of the checks under its colour, and its
+	-- border by state (focused: the colour picker is open for it).
+	swatch = {
+		backing = { "textMuted", "textDisabled" },
+		normal = { border = "border" },
+		hover = { border = "borderHover" },
+		pressed = { border = "borderHover" },
+		focused = { border = "accent", glow = "accent" },
+		disabled = { border = "borderDisabled" },
+	},
 	-- A SplitPanel's rails and their grips: at rest, under the mouse, dragged.
 	split = { normal = "border", hover = "borderHover", dragging = "accent" },
 	-- A ScrollArea's bar: its thumb, and the thumb under the mouse or dragged.
