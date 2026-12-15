@@ -173,10 +173,13 @@ A SplitPanel puts panes side by side (or top to bottom with `orientation =
 "vertical"`) with a rail between each pair, which the user drags. A rail
 lights up under the mouse (theme `split`) and takes the accent colour while
 dragged, and a short bar on its middle marks the grip. A drag resizes only
-the two panes beside it, each within its `min` and `max`. The pane without
+the two panes beside it, each within its `min` and `max` (a width in a
+horizontal split, a height in a vertical one). The pane without
 a `size` takes the rest, so resizing the window only resizes that pane. A
 double click on a rail puts the default sizes back. `onResize` gives the
 sizes by key after a drag, ready for SavedVariables and `:SetSizes`.
+`split:GetMinSize()` adds up the panes' mins, and `split:Bound(window)` keeps
+a resizable window from shrinking below it, so no pane is ever crushed.
 
 A SplitPanel draws its own box, and its rails meet the box's walls in T
 junctions. With `border = false` it draws none, and its rails tee into

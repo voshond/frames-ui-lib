@@ -24,7 +24,6 @@ end
 local function Build(UI, page)
 	local window = UI:Panel(page, {
 		width = WIDTH, height = HEIGHT, title = "Characters", movable = true, resizable = true,
-		minWidth = 560, minHeight = 280,
 	})
 	window:SetPoint("TOPLEFT")
 	-- Over the window below its header: the rails meet its header rail and walls.
@@ -57,6 +56,8 @@ local function Build(UI, page)
 	})
 	Title(UI, side:GetPane("info"), "Details")
 	UI:Paragraph(side:GetPane("info"), { text = "Level 60 shaman, Orgrimmar.", width = 180 }):SetPoint("TOPLEFT", 0, -24)
+	-- The window stops shrinking where the panes reach their mins.
+	split:Bound(frame)
 	Title(UI, side:GetPane("log"), "Log")
 	UI:List(side:GetPane("log"), { style = "number", items = { "Posted 20 bars", "Sold 4", "Cancelled 2" }, width = 180 })
 		:SetPoint("TOPLEFT", 0, -24)

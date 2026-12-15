@@ -948,3 +948,27 @@ describe("SplitPanel #components", function()
 		Near(100, side.panes[2]:GetHeight())
 	end)
 end)
+
+describe("SplitPanel min size #components", function()
+	it("adds up its panes' mins, a pane split again at its inner min, and bounds a window by it", function()
+		local _, UI = Setup()
+		local window = UI:Panel(UIParent, { width = 700, height = 400, title = "W", resizable = true })
+		local split = UI:SplitPanel(window:GetFrame(), {
+			border = false, width = 700, height = 368,
+			panes = { { key = "a", size = 150, min = 100 }, { key = "b", min = 200 }, { key = "c", size = 150, min = 60 } },
+		})
+		split:Split("c", { orientation = "horizontal", panes = { { key = "x", min = 80 }, { key = "y", size = 80, min = 70 } } })
+		local lead, trail = split:Edges()
+		local _, texel = split.box:GetMetrics()
+		local inner = 80 + 70 + texel
+		local width = split:GetMinSize()
+		assert.is_true(math.abs(width - (100 + 200 + inner + 2 * texel + lead + trail)) < 0.01)
+		assert.equals(inner, (split:Bounds(3)))
+		rawset(window:GetFrame(), "GetResizeBounds", function() return 240, 500, 1200, 900 end)
+		split:Bound(window:GetFrame())
+		local bounds = Calls(window:GetFrame(), "SetResizeBounds")
+		local last = bounds[#bounds]
+		assert.is_true(math.abs(last[2] - (width + 0)) < 0.01)
+		assert.same({ 500, 1200, 900 }, { last[3], last[4], last[5] })
+	end)
+end)

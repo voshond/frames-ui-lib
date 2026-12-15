@@ -19,11 +19,13 @@ Panes side by side in a bordered box, split by rails the user drags.
 	local nav = split:GetPane("nav")           -- a frame inside the pane's padding
 	local side = split:Split("info", { orientation = "vertical", panes = { ... } })
 	split:SetSizes(saved)                      -- sizes from onResize, for SavedVariables
+	split:Bound(window:GetFrame())             -- the window can't shrink below the panes' mins
 
 Each rail meets the box's walls in T junctions. It lights up under the
 mouse and takes the accent colour while dragged, and a short bar on its
 middle marks the grip. A drag moves the two panes beside the rail, each
-within its min and max. The pane without a size takes what the others
+within its min and max: a width in a horizontal split, a height in a
+vertical one (40 by default). The pane without a size takes what the others
 leave (the last pane when all have one), so resizing the box only resizes
 it. A double click on a rail puts the default sizes back, on the slide
 spring. Colours: theme.split.
@@ -133,9 +135,49 @@ function SplitPanel:Room()
 	return length - lead - trail - (#self.panes - 1) * texel
 end
 
+-- A pane's min and max along the split. A pane split again is at least
+-- as long as its inner split's min.
 function SplitPanel:Bounds(index)
-	local spec = self.panes[index].spec
-	return spec.min or MIN_PANE, spec.max or math.huge
+	local pane = self.panes[index]
+	local low = pane.spec.min or MIN_PANE
+	if pane.split then
+		local lead, trail = self:Edges()
+		local width, height = pane.split:GetMinSize()
+		low = math.max(low, (self.horizontal and width or height) - lead - trail)
+	end
+	return low, pane.spec.max or math.huge
+end
+
+-- The smallest width and height the split takes: every pane at its min,
+-- with the walls and the rails' lines.
+function SplitPanel:GetMinSize()
+	local _, texel = self.box:GetMetrics()
+	local lead, trail = self:Edges()
+	local along, across = (#self.panes - 1) * texel, 0
+	for index, pane in ipairs(self.panes) do
+		along = along + (self:Bounds(index))
+		if pane.split then
+			local width, height = pane.split:GetMinSize()
+			across = math.max(across, (self.horizontal and height or width) - lead - trail)
+		end
+	end
+	along, across = along + lead + trail, across + lead + trail
+	if self.horizontal then return along, across end
+	return across, along
+end
+
+--[[
+Keeps `target`, the resizable frame around the split (a Panel's frame),
+from being sized smaller than the split's min plus what the target has
+around the split. Bounds already larger, and max bounds, stay.
+]]
+function SplitPanel:Bound(target)
+	local width, height = self:GetMinSize()
+	local frame = self.frame
+	width = width + (target:GetWidth() or 0) - (frame:GetWidth() or 0)
+	height = height + (target:GetHeight() or 0) - (frame:GetHeight() or 0)
+	local minWidth, minHeight, maxWidth, maxHeight = target:GetResizeBounds()
+	target:SetResizeBounds(math.max(minWidth or 0, width), math.max(minHeight or 0, height), maxWidth, maxHeight)
 end
 
 -- Every pane's length: the fixed ones as set, the flex pane the rest. When
