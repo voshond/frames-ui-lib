@@ -613,3 +613,206 @@ describe("Wrapped text #components", function()
 		assert.is_true(math.abs(modal:GetHeight() - oneLine - (60 - 13)) < 1)
 	end)
 end)
+
+describe("SegmentButton #components", function()
+	local OPTIONS = {
+		{ value = "buy", label = "Buy" }, { value = "sell", label = "Sell" }, { value = "post", label = "Post", disabled = true },
+	}
+
+	local function Click(control, index)
+		control.segments[index]:RunScript("OnClick", "LeftButton")
+	end
+
+	local function Indicator(control)
+		local point = State(control.indicator).points[1]
+		return point[4], control.indicator:GetWidth()
+	end
+
+	it("puts the indicator on the chosen segment and moves it on a click", function()
+		local _, UI = Setup()
+		local seen = {}
+		local control = UI:SegmentButton(UIParent, {
+			options = OPTIONS, value = "buy", width = 240, onChange = function(_, value) seen[#seen + 1] = value end,
+		})
+		local first, second = control.segments[1], control.segments[2]
+		assert.same({ first.left, first.width }, { Indicator(control) })
+		Click(control, 2)
+		assert.same({ second.left, second.width }, { Indicator(control) })
+		assert.equals("sell", control:GetValue())
+		Click(control, 2)
+		assert.same({ "sell" }, seen)
+		control:SetValue("buy")
+		assert.same({ first.left, first.width }, { Indicator(control) })
+		assert.same({ "sell" }, seen)
+	end)
+
+	it("splits its width equally and colours the chosen segment's text", function()
+		local _, UI = Setup()
+		local theme = UI.theme
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS, value = "sell", width = 240 })
+		local widths = {}
+		for index = 1, 3 do widths[index] = control.segments[index].width end
+		assert.is_true(math.abs(widths[1] - widths[3]) < 1)
+		assert.same(theme.colors.heading, State(control.segments[2].text).textColor)
+		assert.same(theme.colors.textMuted, State(control.segments[1].text).textColor)
+		assert.same(theme.colors.textDisabled, State(control.segments[3].text).textColor)
+		assert.same(theme.colors.borderDisabled, State(control.box.corners.tl).vertexColor)
+	end)
+
+	it("ignores clicks on a disabled option and while disabled", function()
+		local _, UI = Setup()
+		local changes = 0
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS, value = "buy", onChange = function() changes = changes + 1 end })
+		Click(control, 3)
+		assert.equals("buy", control:GetValue())
+		control:SetEnabled(false)
+		Click(control, 2)
+		assert.equals("buy", control:GetValue())
+		assert.equals(0, changes)
+		assert.same(UI.theme.colors.textDisabled, State(control.segments[1].text).textColor)
+	end)
+
+	it("keeps the indicator inside the rail when the spring overshoots", function()
+		local _, UI = Setup()
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS, value = "buy", width = 240 })
+		control:PlaceIndicator(-12, 300)
+		local left, width = Indicator(control)
+		assert.is_true(math.abs(left - control.inset) < 1)
+		assert.is_true(left + width <= 240 - control.inset + 0.5)
+	end)
+
+	it("hides the indicator without a value, and fits its width to the labels", function()
+		local _, UI = Setup()
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS })
+		assert.is_false(State(control.indicator).shown)
+		assert.is_true(control:GetWidth() >= 3 * 40)
+		control:SetOptions({ { value = "a", label = "A" } })
+		assert.is_false(State(control.segments[2]).shown)
+	end)
+
+	it("places the indicator through Polymorph where motion is on", function()
+		local FUI, UI = Setup()
+		FUI.motion = true
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS, value = "sell", width = 240 })
+		local second = control.segments[2]
+		assert.same({ second.left, second.width }, { Indicator(control) })
+		control:Apply()
+		assert.same({ second.left, second.width }, { Indicator(control) })
+	end)
+end)
+
+describe("ScrollArea #components", function()
+	local function Area(UI, items, opts)
+		local area = UI:ScrollArea(UIParent, opts or { width = 200, height = 100 })
+		local list = UI:List(area:GetContent(), { items = items, width = 180 })
+		area:Fit(list)
+		return area, list
+	end
+
+	local function Items(count)
+		local items = {}
+		for index = 1, count do items[index] = "Item " .. index end
+		return items
+	end
+
+	it("fits the content to a widget and scrolls it with the wheel, within the range", function()
+		local _, UI = Setup()
+		local area, list = Area(UI, Items(20))
+		assert.equals(list:GetHeight(), area:GetContentHeight())
+		assert.equals(list:GetHeight() - 100, area:GetRange())
+		local step = area:Step()
+		area.scroll:RunScript("OnMouseWheel", -1)
+		assert.equals(step, area.scroll:GetVerticalScroll())
+		for _ = 1, 50 do area.scroll:RunScript("OnMouseWheel", -1) end
+		assert.equals(area:GetRange(), area.scroll:GetVerticalScroll())
+		area.bar:RunScript("OnMouseWheel", 100)
+		assert.equals(0, area.scroll:GetVerticalScroll())
+	end)
+
+	it("shows the bar only while the content is taller, and narrows the content for it", function()
+		local _, UI = Setup()
+		local short = Area(UI, Items(2))
+		assert.is_false(State(short.bar).shown)
+		assert.equals(200, short:GetContent():GetWidth())
+		local long = Area(UI, Items(20))
+		assert.is_true(State(long.bar).shown)
+		assert.equals(200 - 8, long:GetContent():GetWidth())
+		assert.same(UI.theme.colors.border, State(long.thumb.fill).vertexColor)
+		long.thumb:RunScript("OnEnter")
+		assert.same(UI.theme.colors.borderHover, State(long.thumb.fill).vertexColor)
+	end)
+
+	it("moves the thumb with the offset and clamps when the content shrinks", function()
+		local _, UI = Setup()
+		local area = Area(UI, Items(20))
+		area:ScrollTo(area:GetRange())
+		local track, thumb = area.bar:GetHeight(), area.thumb:GetHeight()
+		assert.is_true(math.abs(-State(area.thumb).points[1][5] - (track - thumb)) < 0.01)
+		area:SetContentHeight(150)
+		assert.equals(50, area.scroll:GetVerticalScroll())
+		area:SetContentHeight(40)
+		assert.equals(0, area.scroll:GetVerticalScroll())
+	end)
+
+	it("scrolls just enough to show a part of the content", function()
+		local _, UI = Setup()
+		local area = UI:ScrollArea(UIParent, { width = 200, height = 100 })
+		area:SetContentHeight(500)
+		area:ScrollIntoView(180, 20)
+		assert.equals(100, area:GetScroll())
+		area:ScrollIntoView(150, 20)
+		assert.equals(100, area:GetScroll())
+		area:ScrollIntoView(40, 20)
+		assert.equals(40, area:GetScroll())
+	end)
+end)
+
+describe("Select scrolling #components", function()
+	local function Options(count)
+		local options = {}
+		for index = 1, count do options[index] = { value = index, label = "Option " .. index } end
+		return options
+	end
+
+	it("shows maxRows rows and scrolls the rest, opening on the chosen row", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, { options = Options(30), value = 20, maxRows = 6 })
+		select:Open()
+		local inset = select.popupBox:GetInset() + 2
+		assert.equals(6 * 22 + 2 * inset, select.popup:GetHeight())
+		assert.equals(30 * 22, select.area:GetContentHeight())
+		assert.equals(select.area:GetContent(), select.rows[30]:GetParent())
+		assert.equals(20 * 22 - 6 * 22, select.area:GetScroll())
+		select:Close()
+		select:SetValue(1)
+		select:Open()
+		assert.equals(0, select.area:GetScroll())
+	end)
+
+	it("keeps a short list its own height, with no bar", function()
+		local _, UI = Setup()
+		local select = UI:Select(UIParent, { options = Options(3) })
+		select:Open()
+		assert.equals(3 * 22 + 2 * (select.popupBox:GetInset() + 2), select.popup:GetHeight())
+		assert.is_false(State(select.area.bar).shown)
+	end)
+end)
+
+describe("Modal motion #components", function()
+	it("slides in, and counts as closed while it fades out", function()
+		local FUI, UI = Setup()
+		FUI.motion = true
+		local closed = 0
+		local modal = UI:Modal(UIParent, { title = "Note", text = "Hi", primary = { text = "OK" }, onClose = function() closed = closed + 1 end })
+		modal:Open()
+		local frame = modal:GetFrame()
+		assert.is_true(State(frame).shown)
+		assert.is_true(LibStub("Polymorph-1.0")(frame):isMoving())
+		modal:Close()
+		modal:Close()
+		assert.is_false(modal:IsOpen())
+		assert.equals(1, closed)
+		modal:Open()
+		assert.is_true(modal:IsOpen())
+	end)
+end)
