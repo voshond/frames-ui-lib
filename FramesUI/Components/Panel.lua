@@ -13,7 +13,8 @@ frame inside the padding.
 
 opts: title, header (header height; 32 with a title), fill (token,
 "panel"), shadow ("outer"), corners ("chamfer"), edgeStart (see Box: where
-a wall starts, under a side tab), padding (spacing token
+a wall starts, under a side tab), railEnds (the header rail's ends, "tee";
+see Rail: { "tee", "cap" } stops it short of a wall a side tab took), padding (spacing token
 or number, "lg"), shine (the shiny top on the box; false turns it off.
 The header rail inside is a regular line), closable (a close button: in the header, or cut into
 the top-right corner without one (CornerClose); onClose replaces hiding the
@@ -48,7 +49,7 @@ function Panel:OnCreate(parent, opts)
 			axis = "h",
 			from = { frame, "TOPLEFT", 0, -self.headerHeight },
 			to = { frame, "TOPRIGHT", 0, -self.headerHeight },
-			ends = "tee",
+			ends = opts.railEnds or "tee",
 			shadow = "inner",
 			border = opts.border,
 		})

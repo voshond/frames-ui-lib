@@ -15,7 +15,8 @@ A push button in the tooltip border.
 		tooltip = "Posts the selected auctions", tooltipText = "...",
 	})
 
-corners and open shape its box (see Box; button.box:SetShape changes it).
+corners and open shape its box (see Box; button.box:SetShape changes it),
+shadow gives it one ("inner" or "outer"), as a side tab on a panel needs.
 States: hover, pressed, selected (SetSelected: a toggle or the current
 page), disabled (SetEnabled). The border casts a soft inner shadow
 (inset = false turns it off); bevel = true shades the fill lighter at the
@@ -36,7 +37,7 @@ function Button:OnCreate(parent, opts)
 	self.frame = frame
 	frame:RegisterForClicks("LeftButtonUp")
 	self.box = self.context:Box(frame, {
-		corners = opts.corners, open = opts.open, fill = "surface", shadow = false,
+		corners = opts.corners, open = opts.open, fill = "surface", shadow = opts.shadow or false,
 		shine = opts.shine ~= false, halo = opts.halo or "outer",
 		inset = opts.inset ~= false, bevel = opts.bevel,
 	})
