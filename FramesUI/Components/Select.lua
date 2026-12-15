@@ -26,6 +26,10 @@ row toggles. A click anywhere else closes it. An option can carry an icon
 (texture path or file ID) and disabled = true. The list shows up to
 maxRows rows (8) and scrolls past that; it opens with the first chosen row
 in view.
+
+For a Select inside another control (a SearchBox's scope): bare = true
+draws no border or fill of its own, only the text, the chevron and the
+hover wash; anchor = frame hangs the list under that frame, as wide as it.
 ]]
 local Motion = FUI.Motion
 local Pieces = FUI.Pieces
@@ -42,6 +46,8 @@ function Select:OnCreate(parent, opts)
 	self.box = self.context:Box(frame, {
 		corners = opts.corners, fill = "background", shadow = false, halo = "outer", inset = true, shine = true,
 	})
+	-- Hidden, its fill still places the wash.
+	if opts.bare then self.box:SetShown(false) end
 	self.wash = FUI.Highlight.Wash(self.box)
 	self.text = frame:CreateFontString(nil, "OVERLAY")
 	self.text:SetFont(self.context:Font("body"))
@@ -161,7 +167,7 @@ function Select:Row(index)
 end
 
 function Select:LayoutPopup()
-	local popup, frame = self.popup, self.control
+	local popup, frame = self.popup, self.opts.anchor or self.control
 	local inset = self.popupBox:GetInset() + 2
 	local shown = math.min(#self.options, self.opts.maxRows or MAX_ROWS)
 	popup:ClearAllPoints()

@@ -12,11 +12,16 @@ A single-line text field.
 		onChange = function(input, text, userInput) end,   -- every edit
 		onSubmit = function(input, text) end,              -- Enter
 		maxLetters = 40, numeric = false,
+		-- Keys for the host (a list of results under the field):
+		onArrow = function(input, key) end,                -- "UP", "DOWN", "LEFT", "RIGHT"
+		onEnter = function(input, text) end,               -- return false: the field keeps focus
+		onEscape = function(input) end,                    -- return false: no clearing or leaving
 	})
 	input:SetText("Thrall"); input:GetText(); input:SetFocus()
 
 The border takes the accent colour and a glow while the field has focus
-(theme.input). Escape leaves the field. With a label or a description the
+(theme.input). Enter and Escape leave the field, unless onEnter or onEscape
+returns false. With a label or a description the
 widget's frame holds them around the field (self.control), as tall as all
 three (see Widget's form text).
 ]]
@@ -53,10 +58,18 @@ function Input:OnCreate(parent, opts)
 	edit:SetScript("OnLeave", function() self:SetState("hover", false) end)
 	edit:SetScript("OnEditFocusGained", function() self:SetState("focused", true) end)
 	edit:SetScript("OnEditFocusLost", function() self:SetState("focused", false) end)
-	edit:SetScript("OnEscapePressed", function() self:OnEscape() end)
+	edit:SetScript("OnEscapePressed", function()
+		if self.opts.onEscape and self.opts.onEscape(self) == false then return end
+		self:OnEscape()
+	end)
 	edit:SetScript("OnEnterPressed", function()
-		if self.opts.onSubmit then self.opts.onSubmit(self, edit:GetText()) end
+		local text = edit:GetText()
+		if self.opts.onSubmit then self.opts.onSubmit(self, text) end
+		if self.opts.onEnter and self.opts.onEnter(self, text) == false then return end
 		edit:ClearFocus()
+	end)
+	edit:SetScript("OnArrowPressed", function(_, key)
+		if self.opts.onArrow then self.opts.onArrow(self, key) end
 	end)
 	edit:SetScript("OnTextChanged", function(_, userInput)
 		self:OnTextChanged(edit:GetText(), userInput)
@@ -145,15 +158,29 @@ function Input:OnRelease()
 	self.box:Release()
 	self:ReleaseFormText()
 	self.opts.onChange, self.opts.onSubmit = nil, nil
+	self.opts.onArrow, self.opts.onEnter, self.opts.onEscape = nil, nil, nil
 end
 
 --[[
-A search field: a magnifier, the text, and a button that clears it.
+A search field: a magnifier, the text, and a button that clears it; with
+scopes, a picker for what to search in its right end.
 
-	UI:SearchBox(parent, { width = 220, onChange = function(box, text) end })
+	local search = UI:SearchBox(parent, {
+		width = 260, placeholder = "Search",
+		scopes = { { value = "all", label = "All" }, { value = "names", label = "Names" } },
+		scope = "all",
+		onChange = function(box, text) end,
+		onScopeChange = function(box, scope) end,
+		onArrow = function(box, key) end, onEnter = function(box, text) end, onEscape = function(box) end,
+	})
+	search:GetText(); search:SetText("ore"); search:SetScope("names"); search:GetScope()
 
 placeholder defaults to "Search". Escape clears the text first, then
-leaves the field.
+leaves the field (onEscape returning false skips both). The scope picker is
+part of the field: a compact Select trigger behind a divider, with no
+border of its own, and its list (the same as a Select's) hangs under the
+whole field. SetScope calls nothing; onScopeChange fires for the user's
+picks.
 ]]
 local SearchBox = Input:Extend("SearchBox")
 
@@ -173,15 +200,48 @@ function SearchBox:OnCreate(parent, opts)
 	self.clear:SetScript("OnEnter", function() self.clearHover = true; self:ApplyState() end)
 	self.clear:SetScript("OnLeave", function() self.clearHover = false; self:ApplyState() end)
 	self.clear:SetShown((opts.text or "") ~= "")
+	if opts.scopes then self:CreateScope(opts) end
+end
+
+-- The scope picker in the field's right end, behind a divider.
+function SearchBox:CreateScope(opts)
+	local control = self.control
+	self.scope = self.context:Select(control, {
+		bare = true, anchor = control, options = opts.scopes,
+		value = opts.scope == nil and opts.scopes[1] and opts.scopes[1].value or opts.scope,
+		onChange = function(_, scope)
+			if self.opts.onScopeChange then self.opts.onScopeChange(self, scope) end
+		end,
+	})
+	local trigger = self.scope.control
+	self.dividerFrom, self.dividerTo = { trigger, "TOPLEFT", 0, 0 }, { trigger, "BOTTOMLEFT", 0, 0 }
+	self.divider = self.context:Rail(control, { axis = "v", from = self.dividerFrom, to = self.dividerTo, ends = "none" })
 end
 
 function SearchBox:IconSize()
 	return self.control:GetHeight() - 2 * (self.box:GetInset() + 3)
 end
 
+-- The scope trigger's width: its widest label, the chevron and the padding
+-- a Select keeps around them.
+function SearchBox:ScopeWidth()
+	local scope = self.scope
+	local widest = 0
+	for _, option in ipairs(scope.options) do
+		scope.text:SetText(option.label or tostring(option.value))
+		widest = math.max(widest, FUI.Widget.TextWidth(scope.text))
+	end
+	scope:UpdateText()
+	local inset = scope.box:GetInset()
+	local chevron = self.control:GetHeight() - 2 * (inset + 3)
+	return math.ceil(widest + chevron + 2 * (inset + 6))
+end
+
 function SearchBox:Insets()
 	local size = self:IconSize()
-	return size + 2, size + 2
+	if not self.scope then return size + 2, size + 2 end
+	self.scopeWidth = self:ScopeWidth()
+	return size + 2, self.scopeWidth + size + 6
 end
 
 function SearchBox:OnApply(theme)
@@ -192,7 +252,31 @@ function SearchBox:OnApply(theme)
 	self.glass:SetPoint("LEFT", self.control, "LEFT", pad, 0)
 	self.clear:SetSize(size, size)
 	self.clear:ClearAllPoints()
-	self.clear:SetPoint("RIGHT", self.control, "RIGHT", -pad, 0)
+	if not self.scope then
+		self.clear:SetPoint("RIGHT", self.control, "RIGHT", -pad, 0)
+		return
+	end
+	local scope, control = self.scope, self.control
+	scope.opts.width, scope.opts.height = self.scopeWidth, control:GetHeight()
+	scope:Apply()
+	scope:ClearAllPoints()
+	scope:SetPoint("RIGHT", control, "RIGHT", 0, 0)
+	-- The divider's line (its cell's fourth texel) on the trigger's left edge.
+	local _, texel = self.divider:GetMetrics()
+	local inset = self.box:GetInset()
+	self.dividerFrom[3], self.dividerFrom[4] = -3.5 * texel, -inset
+	self.dividerTo[3], self.dividerTo[4] = -3.5 * texel, inset
+	self.divider:Apply()
+	self.clear:SetPoint("RIGHT", scope:GetFrame(), "LEFT", -4, 0)
+end
+
+-- Sets the scope without calling onScopeChange.
+function SearchBox:SetScope(scope)
+	if self.scope then self.scope:SetValue(scope) end
+end
+
+function SearchBox:GetScope()
+	return self.scope and self.scope:GetValue()
 end
 
 function SearchBox:ApplyState()
@@ -205,6 +289,20 @@ end
 function SearchBox:OnTextChanged(text, userInput)
 	self.clear:SetShown(text ~= "")
 	Input.OnTextChanged(self, text, userInput)
+end
+
+function SearchBox:SetEnabled(enabled)
+	Input.SetEnabled(self, enabled)
+	if self.scope then self.scope:SetEnabled(enabled) end
+end
+
+function SearchBox:OnRelease()
+	Input.OnRelease(self)
+	if self.scope then
+		self.scope:Release()
+		self.divider:Release()
+	end
+	self.opts.onScopeChange = nil
 end
 
 function SearchBox:OnEscape()

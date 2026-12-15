@@ -133,8 +133,8 @@ option.
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })`, or `{ symbol, finish, color, border = false }` for a baked symbol |
-| Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
-| Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values` |
+| Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit, onArrow, onEnter, onEscape })` (onEnter/onEscape returning false keep the field as it is), `UI:SearchBox(parent, { width, placeholder, scopes = { { value, label } }, scope, onChange, onScopeChange })`, then `:SetScope(v)`, `:GetScope()`; the scope picker is a compact Select in the field's right end, behind a divider |
+| Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values`; `bare = true` (no border of its own) and `anchor = frame` (the list hangs under it) for a Select inside another control |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
 | Slider | `UI:Slider(parent, { label, min, max, step, value, width, format, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetRange(min, max)`, `:SetEnabled(b)`; a value field (Enter commits, Escape reverts) over a track that drags, clicks and takes the wheel |
 | ColorSwatch | `UI:ColorSwatch(parent, { label, color = { r, g, b, a }, hasAlpha, tooltip, onChange })`, then `:SetColor(c)`, `:GetColor()`, `:SetEnabled(b)`; a click opens Blizzard's ColorPickerFrame (live changes, Cancel restores, one owner at a time) |

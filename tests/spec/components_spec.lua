@@ -1581,3 +1581,77 @@ describe("Form text #components", function()
 		assert.equals(track + 4 + FUI.Widget.TextHeight(slider.description:GetFrame()), slider:GetHeight())
 	end)
 end)
+
+describe("SearchBox scopes and keys #components", function()
+	local SCOPES = { { value = "all", label = "All" }, { value = "names", label = "Names" }, { value = "notes", label = "Notes" } }
+
+	local function Calls(region, name)
+		local count = 0
+		for _, call in ipairs(region.__calls) do
+			if call[1] == name then count = count + 1 end
+		end
+		return count
+	end
+
+	it("hands arrows, Enter and Escape to the host", function()
+		local _, UI = Setup()
+		local arrows, entered, escaped = {}, {}, 0
+		local box = UI:SearchBox(UIParent, {
+			onArrow = function(_, key) arrows[#arrows + 1] = key end,
+			onEnter = function(_, text) entered[#entered + 1] = text; return false end,
+			onEscape = function() escaped = escaped + 1; return false end,
+		})
+		local edit = box.edit
+		edit:RunScript("OnArrowPressed", "DOWN")
+		edit:RunScript("OnArrowPressed", "UP")
+		assert.same({ "DOWN", "UP" }, arrows)
+		box:SetText("ore")
+		edit:RunScript("OnEnterPressed")
+		assert.same({ "ore" }, entered)
+		assert.equals(0, Calls(edit, "ClearFocus"))
+		edit:RunScript("OnEscapePressed")
+		assert.equals(1, escaped)
+		assert.equals("ore", box:GetText())
+	end)
+
+	it("leaves the field on Enter and clears it on Escape without the callbacks", function()
+		local _, UI = Setup()
+		local box = UI:SearchBox(UIParent, { text = "ore" })
+		box.edit:RunScript("OnEnterPressed")
+		assert.equals(1, Calls(box.edit, "ClearFocus"))
+		box.edit:RunScript("OnEscapePressed")
+		assert.equals("", box:GetText())
+	end)
+
+	it("picks a scope from a trigger in its right end, behind a divider", function()
+		local _, UI = Setup()
+		local seen = {}
+		local box = UI:SearchBox(UIParent, {
+			width = 260, scopes = SCOPES, onScopeChange = function(_, scope) seen[#seen + 1] = scope end,
+		})
+		local scope, control = box.scope, box.control
+		assert.equals("all", box:GetScope())
+		assert.equals(control, scope.control:GetParent())
+		assert.same({ "RIGHT", control, "RIGHT", 0, 0 }, State(scope.control).points[1])
+		assert.equals(control:GetHeight(), scope.control:GetHeight())
+		-- No border of its own: the field's is the only one.
+		assert.is_false(State(scope.box.corners.tl).shown)
+		assert.is_true(State(box.divider.textures.strip).shown)
+		-- The text stops before the clear button, which stops before the trigger.
+		assert.same({ "RIGHT", scope.control, "LEFT", -4, 0 }, State(box.clear).points[1])
+		assert.is_true(-State(box.edit).points[2][4] >= scope.control:GetWidth())
+		scope.control:RunScript("OnClick", "LeftButton")
+		assert.is_true(scope:IsOpen())
+		assert.equals(control, State(scope.popup).points[1][2])
+		assert.equals(260, scope.popup:GetWidth())
+		scope.rows[2]:RunScript("OnClick", "LeftButton")
+		assert.equals("names", box:GetScope())
+		assert.same({ "names" }, seen)
+		box:SetScope("notes")
+		assert.equals("notes", box:GetScope())
+		assert.equals("Notes", State(scope.text).text)
+		assert.same({ "names" }, seen)
+		box:SetEnabled(false)
+		assert.is_true(scope.state.disabled)
+	end)
+end)

@@ -81,6 +81,17 @@ local function NavInBox()
 	return ns.Gallery.nav:GetFrame():GetParent()
 end
 
+-- The Settings page with the scoped SearchBox's list open.
+local function ScopeOpen()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("settings")
+	local scope = ns.Gallery.scopedSearch.scope
+	scope:Open()
+	local window = ns.Gallery.window:GetFrame()
+	scope.catcher:SetParent(window)
+	return window
+end
+
 -- One side tab example of the Sketch page, in a theme preset.
 local function SideTab(state, preset)
 	return function()
@@ -116,6 +127,7 @@ return {
 	{ name = "gallery-settings-pinned", build = SettingsPinned, options = { pad = 24, scale = SCALE } },
 	-- Four proof pixels per screen pixel, to see the corner over the header.
 	{ name = "navlist-in-box", build = NavInBox, options = { pad = 12, scale = 4 * SCALE } },
+	{ name = "gallery-settings-scope-open", build = ScopeOpen, options = { pad = 24, scale = SCALE } },
 	-- Four proof pixels per screen pixel, to check the join texel by texel.
 	{ name = "side-tab-open", build = SideTab("open"), options = { pad = 24, scale = 4 * SCALE } },
 	{ name = "side-tab-closed", build = SideTab("closed"), options = { pad = 24, scale = 4 * SCALE } },

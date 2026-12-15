@@ -147,6 +147,10 @@ local function Fields(UI, page, x)
 			options = { { value = "top", label = "Top" }, { value = "bottom", label = "Bottom" } },
 		}),
 		UI:Checkbox(page, { label = "Lock frames", description = "They can't be dragged while locked.", width = width, checked = true }),
+		UI:SearchBox(page, {
+			width = width, label = "Find a setting", text = "glow", scope = "frames",
+			scopes = { { value = "all", label = "All" }, { value = "frames", label = "Frames" }, { value = "auras", label = "Auras" } },
+		}),
 	}
 	local y = 60
 	for _, field in ipairs(fields) do
@@ -154,6 +158,7 @@ local function Fields(UI, page, x)
 		y = y + field:GetHeight() + 14
 	end
 	ns.Gallery.fields = fields
+	ns.Gallery.scopedSearch = fields[#fields]
 end
 
 local function Build(UI, page)
