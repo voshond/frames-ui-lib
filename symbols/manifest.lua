@@ -70,6 +70,8 @@ return {
 		{ "trophy" },
 		{ "swords" },
 		{ "shield" },
+		-- A scroll bar's thumb, sliced into ends and a middle that stretches.
+		{ "scroll_thumb" },
 		-- The open and close chevron of platform-fe's feedback ribbon.
 		{ "ribbon_chevron_left", grow = 0.5 },
 		{ "ribbon_chevron_right", grow = 0.5 },

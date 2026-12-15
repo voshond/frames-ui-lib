@@ -52,6 +52,9 @@ Theme.defaults = {
 		danger = { 1, 0.35, 0.3, 1 },
 		-- The mouseover wash over a fill (unit-frames' default is 0.12).
 		hover = { 1, 1, 1, 0.08 },
+		-- A darker band over a fill: a scroll bar's gutter, a list's section
+		-- headers.
+		sunken = { 0, 0, 0, 0.28 },
 		transparent = { 0, 0, 0, 0 },
 	},
 	fonts = {
@@ -199,8 +202,12 @@ Theme.defaults = {
 	},
 	-- A SplitPanel's rails and their grips: at rest, under the mouse, dragged.
 	split = { normal = "border", hover = "borderHover", dragging = "accent" },
-	-- A ScrollArea's bar: its thumb, and the thumb under the mouse or dragged.
-	scroll = { thumb = "border", thumbHover = "borderHover" },
+	-- A ScrollArea's bar: its gutter, the rail the thumb runs on, the thumb
+	-- (under the mouse or dragged: thumbHover), and the arrows at its ends.
+	scroll = {
+		gutter = "sunken", rail = "borderDisabled", thumb = "border", thumbHover = "borderHover",
+		stepper = { normal = "textMuted", hover = "heading", pressed = "accent", disabled = "textDisabled" },
+	},
 	-- The glow around selected and focused controls (its reach is in the art).
 	glow = { opacity = 0.55 },
 	-- duration: colour fades and scrolls. slide: the spring a SegmentButton's
