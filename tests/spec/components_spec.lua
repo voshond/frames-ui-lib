@@ -466,3 +466,45 @@ describe("TextBox #components", function()
 		assert.equals(0, box.scroll:GetVerticalScroll())
 	end)
 end)
+
+describe("Lists #components", function()
+	it("numbers its items, lines the numbers up and hangs wrapped lines under the text", function()
+		local _, UI = Setup()
+		local items = {}
+		for index = 1, 10 do items[index] = "Item " .. index end
+		local list = UI:List(UIParent, { style = "number", items = items, width = 200 })
+		local first, last = list.rows[1], list.rows[10]
+		assert.equals("1.", State(first.number).text)
+		assert.equals("10.", State(last.number).text)
+		assert.same({ "SetJustifyH", "RIGHT" }, Calls(first.number, "SetJustifyH")[1])
+		assert.equals(State(first.number).width, State(last.number).width)
+		assert.equals(State(first.text.frame).points[1][4], State(last.text.frame).points[1][4])
+		assert.same({ "SetWordWrap", true }, Calls(first.text.frame, "SetWordWrap")[1])
+		assert.same(UI.theme.colors.textMuted, State(first.number).textColor)
+		assert.is_true(list:GetHeight() > 0)
+	end)
+
+	it("draws bullets from the glyph art", function()
+		local FUI, UI = Setup()
+		local list = UI:List(UIParent, { style = "bullet", items = { "One", "Two" } })
+		assert.equals(FUI:Media("Icons"), State(list.rows[1].bullet).texture)
+		assert.same(UI.theme.colors.textMuted, State(list.rows[2].bullet).vertexColor)
+	end)
+
+	it("makes a checkbox of each item of a check list and reports changes", function()
+		local _, UI = Setup()
+		local seen = {}
+		local list = UI:List(UIParent, {
+			style = "check", width = 220, items = { "Herbs", { text = "Potions", checked = true } },
+			onChange = function(_, index, checked) seen = { index, checked } end,
+		})
+		assert.is_false(list:IsChecked(1))
+		assert.is_true(list:IsChecked(2))
+		list.rows[1].check:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.same({ 1, true }, seen)
+		assert.equals(220, list.rows[1].check:GetWidth())
+		list:SetItems({ "Ore" })
+		assert.equals(1, #list.rows)
+		assert.is_false(list:IsChecked(1))
+	end)
+end)

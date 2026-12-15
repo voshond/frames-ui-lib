@@ -11,7 +11,8 @@ A checkbox with a label; the whole row is clickable.
 	})
 
 The box lights up on hover and darkens while pressed (theme.checkbox). The
-tick is Blizzard's own, the addon list's checkmark-minimal.
+tick is Blizzard's own, the addon list's checkmark-minimal. With width, the
+label wraps beside the box and the row grows to fit it (check Lists).
 ]]
 local State = FUI.State
 
@@ -36,7 +37,9 @@ function Checkbox:OnCreate(parent, opts)
 	self.check = self.boxFrame:CreateTexture(nil, "OVERLAY")
 	self.check:SetAtlas("checkmark-minimal")
 	if opts.label then
-		self.label = self.context:Text(frame, { text = opts.label, style = "label" })
+		self.label = self.context:Text(frame, {
+			text = opts.label, style = "label", wrap = opts.width ~= nil, justifyV = opts.width and "TOP" or nil,
+		})
 	end
 	State.Track(self, frame)
 	frame:SetScript("OnClick", function()
@@ -50,20 +53,30 @@ function Checkbox:OnApply(theme)
 	local size = math.max(theme.controls.check, 2 * self.box:GetMetrics())
 	self.boxFrame:SetSize(size, size)
 	self.boxFrame:ClearAllPoints()
-	self.boxFrame:SetPoint("LEFT", self.frame, "LEFT")
+	local point = self.opts.width and "TOPLEFT" or "LEFT"
+	self.boxFrame:SetPoint(point, self.frame, point)
 	-- Inside the line, with a little room to the walls.
 	local tick = size - 2 * (self.box:GetInset() + 1)
 	self.check:SetSize(tick, tick)
 	self.check:ClearAllPoints()
 	self.check:SetPoint("CENTER", self.boxFrame, "CENTER", TICK_OFFSET_X * tick, TICK_OFFSET_Y * tick)
 	FUI.Highlight.PlaceWash(self.wash, self.box)
-	local width = size
-	if self.label then
+	local width, height = size, size
+	if self.label and self.opts.width then
+		-- The first line centred on the box, the others below it.
+		local _, fontSize = self.context:Font("label")
+		local top = (size - fontSize) / 2
+		self.label:SetWidth(self.opts.width - size - LABEL_GAP)
+		self.label:ClearAllPoints()
+		self.label:SetPoint("TOPLEFT", self.boxFrame, "TOPRIGHT", LABEL_GAP, -top)
+		width = self.opts.width
+		height = math.max(size, top + FUI.Widget.TextHeight(self.label:GetFrame()))
+	elseif self.label then
 		self.label:ClearAllPoints()
 		self.label:SetPoint("LEFT", self.boxFrame, "RIGHT", LABEL_GAP, 0)
 		width = width + LABEL_GAP + self.label:GetStringWidth()
 	end
-	self.frame:SetSize(width, size)
+	self.frame:SetSize(width, height)
 end
 
 function Checkbox:ApplyState()

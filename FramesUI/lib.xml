@@ -23,5 +23,6 @@
 	<Script file="Components\Input.lua"/>
 	<Script file="Components\Select.lua"/>
 	<Script file="Components\Handle.lua"/>
+	<Script file="Components\List.lua"/>
 	<Script file="Core\Finish.lua"/>
 </Ui>
