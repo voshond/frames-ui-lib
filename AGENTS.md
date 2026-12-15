@@ -22,6 +22,11 @@
 - Never commit Blizzard art. All border art, shadows and the glow come from
   `scripts/generate-art.lua`. After changing it, run it and commit the new
   `FramesUI/Art/` files; the art spec compares them byte for byte.
+- Symbols come from `scripts/bake-symbols.lua` and `symbols/manifest.lua`.
+  After changing either, run the bake and commit `FramesUI/Art/Symbols.*` and
+  any new `symbols/svg/` sources. The spec checks the art against the
+  manifest, not byte for byte: rsvg-convert and ImageMagick versions move
+  texels.
 - Border sizes are nominal: draw with `Pieces.Metrics` / `Box:GetMetrics()`,
   which round each texel to whole physical pixels. Never use
   `theme.border.size` as a drawn size.

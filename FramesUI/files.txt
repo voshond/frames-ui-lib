@@ -9,6 +9,7 @@ Core/Pixel.lua
 Core/State.lua
 Core/Motion.lua
 Art/Atlas.lua
+Art/Symbols.lua
 Border/Pieces.lua
 Border/Box.lua
 Border/Rail.lua
