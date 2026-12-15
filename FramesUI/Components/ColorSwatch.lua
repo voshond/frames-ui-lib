@@ -64,7 +64,8 @@ function ColorSwatch:OnCreate(parent, opts)
 		corners = opts.corners, fill = "background", shadow = false, halo = "outer", inset = true,
 	})
 	self.checks = {}
-	self.fill = self.swatch:CreateTexture(nil, "ARTWORK", nil, 1)
+	-- Over the checks by layer, which are made later.
+	self.fill = self.swatch:CreateTexture(nil, "ARTWORK")
 	self.fill:SetAllPoints(self.box.fill)
 	if opts.label then self.label = self.context:Text(frame, { text = opts.label, style = "label" }) end
 	State.Track(self, frame)
@@ -79,7 +80,7 @@ end
 function ColorSwatch:Check(index)
 	local check = self.checks[index]
 	if not check then
-		check = self.swatch:CreateTexture(nil, "ARTWORK", nil, 0)
+		check = self.swatch:CreateTexture(nil, "BORDER")
 		check:SetColorTexture(1, 1, 1, 1)
 		self.checks[index] = check
 	end
