@@ -112,6 +112,10 @@ a divider from these parts. See `FramesUI/Border/Box.lua` and
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor })` |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit })`, `UI:SearchBox(parent, { width, onChange })` |
 | Select | `UI:Select(parent, { options, value, onChange })`, or `multiple = true` with `values` |
+| TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
+| List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
+| Modal | `UI:Modal(UIParent, { title, text, primary = { text, onClick }, secondary, onClose })`, then `:Open()` |
+| DragHandle, ResizeGrip | `UI:DragHandle(parent, { target })` moves `target`, `UI:ResizeGrip(parent, { target, minWidth, minHeight })` sizes it |
 
 Text uses Roboto Condensed, as unit-frames does: Bold for titles and headings,
 Medium for labels and buttons, Regular for body text. Theme `fonts.faces` takes
@@ -129,12 +133,29 @@ follows chamfers and sharp corners. A selected button glows in the accent colour
 `widget:SetGlow(true, token)` or `box:SetGlow(true, token)` puts it on any
 bordered widget.
 
-A Select's list has no scrolling yet, so keep its options few. The check,
-chevron, close and search glyphs come from `Art/Icons.tga`
-(`FUI.Pieces.SetIcon(texture, name)`).
+Panels move and resize: `movable = true` drags the panel by its header (or
+by the whole panel without one), and `resizable = true` adds a ResizeGrip in
+the bottom-right corner, bounded by `minWidth`, `minHeight`, `maxWidth` and
+`maxHeight`. `onResize` runs on every size change.
 
-Planned next: pills, tabs, segmented controls, windows, sidebars, scroll
-lists, icon grids, sliders, tooltips and dialogs.
+A Modal is a panel in the DIALOG strata with a close button and a bottom
+section that holds its buttons on the right, the primary one last. The
+section has its own fill (theme `modal.footer`) and no rail. A button's click
+closes the modal unless its `onClick` returns false, and Escape closes it.
+It doesn't dim the screen.
+
+List items wrap at the list's width under their text, not under the number
+or bullet. A check list's rows are Checkboxes; a Checkbox with a `width`
+wraps its label.
+
+A Select's list has no scrolling yet, so keep its options few. A TextBox
+scrolls with the mouse wheel and follows the cursor, but has no scroll bar.
+
+The check, chevron, close, search, grip, resize and bullet glyphs come from
+`Art/Icons.tga` (`FUI.Pieces.SetIcon(texture, name)`).
+
+Planned next: pills, tabs, segmented controls, sidebars, scroll lists, icon
+grids, sliders and tooltips.
 
 ## Development
 
