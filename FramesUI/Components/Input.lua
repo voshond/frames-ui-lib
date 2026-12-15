@@ -31,7 +31,7 @@ function Input:OnCreate(parent, opts)
 	self.box = self.context:Box(frame, {
 		corners = opts.corners, fill = "background", shadow = false, halo = "outer", inset = true,
 	})
-	local edit = CreateFrame("EditBox", nil, frame)
+	local edit = self:CreateEditBox(frame)
 	self.edit = edit
 	edit:SetAutoFocus(false)
 	edit:SetFont(self.context:Font("body"))
@@ -59,6 +59,11 @@ function Input:OnCreate(parent, opts)
 		self:OnTextChanged(edit:GetText(), userInput)
 	end)
 	if opts.disabled then edit:Disable() end
+end
+
+-- The EditBox, on the frame or in a scroll frame (TextBox).
+function Input:CreateEditBox(frame)
+	return CreateFrame("EditBox", nil, frame)
 end
 
 function Input:OnEscape()
@@ -201,5 +206,84 @@ function SearchBox:OnEscape()
 		self:SetText("")
 	else
 		self.edit:ClearFocus()
+	end
+end
+
+--[[
+A text field of several lines that scrolls.
+
+	UI:TextBox(parent, {
+		width = 280, height = 120,
+		text = "", placeholder = "Notes",
+		maxLetters = 500,
+		onChange = function(box, text, userInput) end,
+	})
+
+Enter starts a new line and Escape leaves the field. The mouse wheel
+scrolls it, and typing scrolls to keep the cursor in view. It has no
+scroll bar yet. States and colours are the Input's (theme.input).
+]]
+local TextBox = Input:Extend("TextBox")
+
+local WHEEL_LINES = 3
+
+function TextBox:OnCreate(parent, opts)
+	Input.OnCreate(self, parent, opts)
+	-- A multi-line EditBox inserts the new line itself.
+	self.edit:SetScript("OnEnterPressed", nil)
+	self.placeholder:SetWordWrap(true)
+	self.placeholder:SetJustifyV("TOP")
+end
+
+function TextBox:CreateEditBox(frame)
+	local scroll = CreateFrame("ScrollFrame", nil, frame)
+	self.scroll = scroll
+	local edit = CreateFrame("EditBox", nil, scroll)
+	edit:SetMultiLine(true)
+	scroll:SetScrollChild(edit)
+	scroll:EnableMouseWheel(true)
+	scroll:SetScript("OnMouseWheel", function(_, delta)
+		local _, lineHeight = self.context:Font("body")
+		self:ScrollTo(scroll:GetVerticalScroll() - delta * WHEEL_LINES * lineHeight)
+	end)
+	scroll:SetScript("OnSizeChanged", function(_, width) edit:SetWidth(width) end)
+	edit:SetScript("OnCursorChanged", function(_, _, y, _, height) self:ScrollToCursor(-y, height) end)
+	return edit
+end
+
+function TextBox:OnApply(theme)
+	local frame = self.frame
+	frame:SetSize(self.opts.width or 240, self.opts.height or 96)
+	local pad = self.box:GetInset() + PADDING
+	self.scroll:ClearAllPoints()
+	self.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -pad)
+	self.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
+	self.edit:SetFont(self.context:Font("body"))
+	self.edit:SetWidth(frame:GetWidth() - 2 * pad)
+	self.placeholder:SetFont(self.context:Font("body"))
+	self.placeholder:ClearAllPoints()
+	self.placeholder:SetPoint("TOPLEFT", self.scroll, "TOPLEFT")
+	self.placeholder:SetPoint("TOPRIGHT", self.scroll, "TOPRIGHT")
+	self.placeholder:SetShown(self.edit:GetText() == "")
+end
+
+-- Scrolls to `offset` from the top, within the text's height.
+function TextBox:ScrollTo(offset)
+	local range = self.scroll:GetVerticalScrollRange() or 0
+	self.scroll:SetVerticalScroll(math.max(0, math.min(offset, range)))
+end
+
+--[[
+Scrolls just enough to show the cursor's line: top and height from the
+text's top. Not clamped to the scroll range, which the client updates a
+frame after a new line.
+]]
+function TextBox:ScrollToCursor(top, height)
+	local scroll = self.scroll
+	local offset, view = scroll:GetVerticalScroll(), scroll:GetHeight()
+	if top < offset then
+		scroll:SetVerticalScroll(top)
+	elseif top + height > offset + view then
+		scroll:SetVerticalScroll(top + height - view)
 	end
 end
