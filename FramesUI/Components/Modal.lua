@@ -50,6 +50,11 @@ function Modal:OnCreate(parent, opts)
 	end)
 	frame:SetPoint("CENTER")
 	frame:Hide()
+	-- Text in a hidden frame measures as one line; the height follows the
+	-- wrapped text once it shows.
+	frame:HookScript("OnShow", function()
+		if not self.released then self:Apply() end
+	end)
 
 	self.footer = CreateFrame("Frame", nil, frame)
 	self.footerFill = self.footer:CreateTexture(nil, "BACKGROUND")

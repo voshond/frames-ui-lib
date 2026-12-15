@@ -578,3 +578,38 @@ describe("Modal #components", function()
 		assert.is_true(math.abs(tall:GetHeight() - short:GetHeight() - 100) < 1)
 	end)
 end)
+
+describe("Wrapped text #components", function()
+	-- The mock lays every font string out on one line; this one reports
+	-- `lines` lines of 15 units, as the client does once it wraps.
+	local function Wrapped(fontString, lines)
+		rawset(fontString, "GetStringHeight", function() return lines * 15 end)
+	end
+
+	it("stacks list items by their wrapped height", function()
+		local _, UI = Setup()
+		local list = UI:List(UIParent, { style = "number", width = 160, spacing = 4, items = { "One", "Two", "Three" } })
+		Wrapped(list.rows[1].text:GetFrame(), 3)
+		list:Apply()
+		assert.equals(-(45 + 4), State(list.rows[2].text:GetFrame()).points[1][5])
+		assert.equals(-(45 + 4), State(list.rows[2].number).points[1][5])
+		assert.is_true(math.abs(list:GetHeight() - (45 + 4 + 2 * 13 + 4)) < 1)
+	end)
+
+	it("grows a check row with its wrapped label", function()
+		local _, UI = Setup()
+		local checkbox = UI:Checkbox(UIParent, { label = "A long label", width = 120 })
+		Wrapped(checkbox.label:GetFrame(), 3)
+		checkbox:Apply()
+		assert.is_true(checkbox:GetHeight() > 45)
+	end)
+
+	it("fits a modal's height to its wrapped text when it opens", function()
+		local _, UI = Setup()
+		local modal = UI:Modal(UIParent, { title = "Note", text = "Long text", primary = { text = "OK" } })
+		local oneLine = modal:GetHeight()
+		Wrapped(modal.paragraph:GetFrame(), 4)
+		modal:Open()
+		assert.is_true(math.abs(modal:GetHeight() - oneLine - (60 - 13)) < 1)
+	end)
+end)
