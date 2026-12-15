@@ -165,6 +165,16 @@ Theme.defaults = {
 		selected = { fill = "panel", border = "border", text = "heading" },
 		disabled = { fill = "background", border = "borderDisabled", text = "textDisabled" },
 	},
+	-- A Slider: its track (a segment rail), the filled part up to the thumb,
+	-- and the thumb by state.
+	slider = {
+		track = { fill = "background", border = "borderDisabled" },
+		fill = { normal = "accent", disabled = "borderDisabled" },
+		normal = { fill = "surface", border = "borderHover" },
+		hover = { fill = "surfaceHover", border = "borderStrong" },
+		pressed = { fill = "surfacePressed", border = "accent", glow = "accent" },
+		disabled = { fill = "surface", border = "borderDisabled" },
+	},
 	-- A SplitPanel's rails and their grips: at rest, under the mouse, dragged.
 	split = { normal = "border", hover = "borderHover", dragging = "accent" },
 	-- A ScrollArea's bar: its thumb, and the thumb under the mouse or dragged.

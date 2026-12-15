@@ -1029,3 +1029,115 @@ describe("Tabs #components", function()
 		assert.equals("a", tabs:GetValue())
 	end)
 end)
+
+describe("Slider #components", function()
+	local function Slider(UI, opts)
+		local slider = UI:Slider(UIParent, opts)
+		slider:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, -100)
+		return slider
+	end
+
+	-- Puts the cursor over the track, `ratio` of the thumb's travel along.
+	local function Cursor(slider, ratio)
+		local size = slider.thumb:GetWidth()
+		local travel = slider.track:GetWidth() - size
+		Helpers.Mock.cursor.x = slider.track:GetLeft() + size / 2 + ratio * travel
+	end
+
+	it("rounds to the step, keeps inside the range and calls onChange for the user's changes only", function()
+		local _, UI = Setup()
+		local seen = {}
+		local slider = Slider(UI, {
+			label = "Scale", min = 0, max = 10, step = 0.5, value = 3.2, onChange = function(_, value) seen[#seen + 1] = value end,
+		})
+		assert.equals(3, slider:GetValue())
+		assert.equals("3.0", slider.field:GetText())
+		slider:SetValue(12)
+		assert.equals(10, slider:GetValue())
+		slider.track:RunScript("OnMouseWheel", 1)
+		slider.track:RunScript("OnMouseWheel", -1)
+		assert.equals(9.5, slider:GetValue())
+		slider:SetRange(0, 4)
+		assert.equals(4, slider:GetValue())
+		assert.same({ 9.5 }, seen)
+	end)
+
+	it("commits a typed value on Enter and puts the value back on Escape", function()
+		local _, UI = Setup()
+		local seen = {}
+		local slider = Slider(UI, { min = 0, max = 10, step = 0.5, onChange = function(_, value) seen[#seen + 1] = value end })
+		local edit = slider.field.edit
+		edit:SetText("4.26")
+		edit:RunScript("OnEnterPressed")
+		assert.equals(4.5, slider:GetValue())
+		assert.equals("4.5", slider.field:GetText())
+		edit:SetText("7")
+		edit:RunScript("OnEditFocusGained")
+		edit:RunScript("OnEscapePressed")
+		edit:RunScript("OnEditFocusLost")
+		assert.equals(4.5, slider:GetValue())
+		assert.equals("4.5", slider.field:GetText())
+		edit:SetText("lots")
+		edit:RunScript("OnEnterPressed")
+		edit:SetText("99%")
+		edit:RunScript("OnEnterPressed")
+		assert.same({ 4.5, 10 }, seen)
+	end)
+
+	it("moves the thumb to a click on the track and follows a drag", function()
+		local _, UI = Setup()
+		local seen = {}
+		local slider = Slider(UI, { min = 0, max = 10, step = 1, width = 200, onChange = function(_, value) seen[#seen + 1] = value end })
+		local track = slider.track
+		Cursor(slider, 0.5)
+		track:RunScript("OnMouseDown", "LeftButton")
+		assert.equals(5, slider:GetValue())
+		assert.is_true(slider.state.pressed)
+		Cursor(slider, 1.4)
+		track:RunScript("OnUpdate", 0.016)
+		assert.equals(10, slider:GetValue())
+		track:RunScript("OnMouseUp", "LeftButton")
+		assert.is_false(slider.state.pressed)
+		assert.is_nil(track:GetScript("OnUpdate"))
+		assert.same({ 5, 10 }, seen)
+		-- At the end of the track, the fill runs to the thumb's middle.
+		local size = slider.thumb:GetWidth()
+		assert.is_true(math.abs(State(slider.thumb).points[1][4] - (200 - size)) < 1)
+		assert.is_true(math.abs(slider.bar:GetWidth() - (200 - size / 2 - slider.box:GetInset())) < 1)
+	end)
+
+	it("shows its value in the format and keeps a footprint of a field over a track", function()
+		local _, UI = Setup()
+		local percent = Slider(UI, { min = 0, max = 100, step = 5, value = 50, format = "%d%%" })
+		assert.equals("50%", percent.field:GetText())
+		local custom = Slider(UI, { value = 1, format = function(value) return value == 1 and "On" or "Off" end })
+		assert.equals("On", custom.field:GetText())
+		local field, track = percent.field:GetHeight(), percent.track:GetHeight()
+		assert.equals(48, percent.field:GetWidth())
+		assert.equals(2 * percent.box:GetMetrics(), track)
+		assert.equals(field + 4 + track, percent:GetHeight())
+		assert.equals(track, percent.thumb:GetHeight())
+	end)
+
+	it("ignores the track and the field while disabled, and takes the theme's colours", function()
+		local _, UI = Setup()
+		local colors = UI.theme.colors
+		local changes = 0
+		local slider = Slider(UI, { label = "Alpha", min = 0, max = 1, step = 0.1, value = 0.5, onChange = function() changes = changes + 1 end })
+		assert.same(colors.accent, State(slider.bar).vertexColor)
+		assert.same(colors.borderDisabled, State(slider.box.corners.tl).vertexColor)
+		slider.track:RunScript("OnEnter")
+		assert.same(colors.borderStrong, State(slider.thumbBox.corners.tl).vertexColor)
+		slider:SetEnabled(false)
+		Cursor(slider, 1)
+		slider.track:RunScript("OnMouseDown", "LeftButton")
+		slider.track:RunScript("OnMouseWheel", 1)
+		slider.field.edit:SetText("0.9")
+		slider.field.edit:RunScript("OnEnterPressed")
+		assert.equals(0.5, slider:GetValue())
+		assert.equals(0, changes)
+		assert.same(colors.borderDisabled, State(slider.bar).vertexColor)
+		assert.same(colors.textDisabled, State(slider.label:GetFrame()).textColor)
+		assert.is_true(slider.field.state.disabled)
+	end)
+end)

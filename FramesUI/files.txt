@@ -30,4 +30,5 @@ Components/List.lua
 Components/Modal.lua
 Components/SplitPanel.lua
 Components/Tabs.lua
+Components/Slider.lua
 Core/Finish.lua
