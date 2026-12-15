@@ -13,7 +13,9 @@ the right shows where it is while the content is taller than the area.
 
 opts: width, height, step (how far one wheel notch goes; three lines of
 body text), bar (false: no bar), content (a frame of your own to scroll,
-such as an EditBox; it gets the area's width and keeps its own height).
+such as an EditBox; it gets the area's width and keeps its own height),
+onScroll (function(area, offset), at every step of a scroll: for content
+that draws only what is in view).
 
 The content is as wide as the area, less the bar while it shows. Wheel
 steps and clicks on the bar's track ease where motion is on; dragging the
@@ -186,6 +188,7 @@ function ScrollArea:WriteOffset(offset)
 	offset = math.max(0, offset)
 	self.scroll:SetVerticalScroll(offset)
 	self:PlaceThumb(offset)
+	if self.opts.onScroll then self.opts.onScroll(self, offset) end
 end
 
 -- The thumb: as tall as the view's share of the content, as far down as
@@ -224,4 +227,5 @@ end
 
 function ScrollArea:OnRelease()
 	self:StopDrag()
+	self.opts.onScroll = nil
 end
