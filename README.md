@@ -149,7 +149,8 @@ as it fades in, and fades back down when it closes.
 
 List items wrap at the list's width under their text, not under the number
 or bullet. A check list's rows are Checkboxes; a Checkbox with a `width`
-wraps its label.
+wraps its label. Every style starts its text at the same place: numbers and
+bullets sit in a column as wide as a checkbox, with the checkbox's gap.
 
 A SegmentButton is a rail with a muted border (theme `segment.rail`) split
 into equal segments. An indicator in the accent colour sits on the chosen

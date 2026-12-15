@@ -484,6 +484,20 @@ describe("Lists #components", function()
 		assert.is_true(list:GetHeight() > 0)
 	end)
 
+	it("starts every style's text where a check list's labels start", function()
+		local FUI, UI = Setup()
+		local numbered = UI:List(UIParent, { style = "number", items = { "One", "Two" } })
+		local bullets = UI:List(UIParent, { style = "bullet", items = { "One" } })
+		local checks = UI:List(UIParent, { style = "check", width = 200, items = { "One" } })
+		local check = checks.rows[1].check
+		local label = State(check.label:GetFrame()).points[1]
+		assert.equals(check.boxFrame, label[2])
+		local start = check.boxFrame:GetWidth() + label[4]
+		assert.equals(start, FUI.Widgets.Checkbox.BoxSize(UI, check.boxFrame) + FUI.Widgets.Checkbox.LABEL_GAP)
+		assert.equals(start, State(numbered.rows[1].text:GetFrame()).points[1][4])
+		assert.equals(start, State(bullets.rows[1].text:GetFrame()).points[1][4])
+	end)
+
 	it("draws bullets from the glyph art", function()
 		local FUI, UI = Setup()
 		local list = UI:List(UIParent, { style = "bullet", items = { "One", "Two" } })
