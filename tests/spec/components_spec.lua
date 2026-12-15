@@ -508,3 +508,73 @@ describe("Lists #components", function()
 		assert.is_false(list:IsChecked(1))
 	end)
 end)
+
+describe("Modal #components", function()
+	local function Open(UI, opts)
+		local modal = UI:Modal(UIParent, opts)
+		modal:Open()
+		return modal
+	end
+
+	it("starts hidden in the dialog strata, with its buttons on the right", function()
+		local _, UI = Setup()
+		local modal = UI:Modal(UIParent, {
+			title = "Delete?", text = "Gone for good.", primary = { text = "Delete" }, secondary = { text = "Cancel" },
+		})
+		local frame = modal:GetFrame()
+		assert.is_false(modal:IsOpen())
+		assert.equals("DIALOG", State(frame).strata)
+		modal:Open()
+		assert.is_true(modal:IsOpen())
+		local primary, secondary = modal:GetButton("primary"), modal:GetButton("secondary")
+		assert.equals("primary", primary:GetVariant())
+		assert.equals("default", secondary:GetVariant())
+		assert.equals("BOTTOMRIGHT", State(primary:GetFrame()).points[1][1])
+		assert.equals(primary:GetFrame(), State(secondary:GetFrame()).points[1][2])
+		assert.is_not_nil(modal.close)
+	end)
+
+	it("draws the bottom section as a fill, with no rail line", function()
+		local FUI, UI = Setup()
+		local modal = Open(UI, { title = "Note", text = "Hi", primary = { text = "OK" } })
+		assert.same(UI.theme.colors.background, State(modal.footerFill).vertexColor)
+		local rails = {}
+		for _, member in ipairs(UI.order) do
+			if getmetatable(member) == FUI.Widgets.Rail then rails[#rails + 1] = member end
+		end
+		assert.same({ modal.rail }, rails)
+	end)
+
+	it("closes on a button, unless its onClick returns false, and on Escape", function()
+		local _, UI = Setup()
+		local closed, clicked = 0, 0
+		local modal = Open(UI, {
+			title = "Save?", onClose = function() closed = closed + 1 end,
+			primary = { text = "Save", onClick = function() clicked = clicked + 1; return false end },
+			secondary = { text = "Cancel" },
+		})
+		modal:GetButton("primary"):GetFrame():RunScript("OnClick", "LeftButton")
+		assert.equals(1, clicked)
+		assert.is_true(modal:IsOpen())
+		modal:GetButton("secondary"):GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_false(modal:IsOpen())
+		assert.equals(1, closed)
+		modal:Open()
+		modal:GetFrame():RunScript("OnKeyDown", "A")
+		assert.is_true(modal:IsOpen())
+		modal:GetFrame():RunScript("OnKeyDown", "ESCAPE")
+		assert.is_false(modal:IsOpen())
+		assert.equals(2, closed)
+		modal:Open()
+		modal.close:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.equals(3, closed)
+	end)
+
+	it("fits its height to the content and leaves out the close button on request", function()
+		local _, UI = Setup()
+		local short = Open(UI, { title = "A", contentHeight = 40, closable = false, primary = { text = "OK" } })
+		local tall = Open(UI, { title = "B", contentHeight = 140, primary = { text = "OK" } })
+		assert.is_nil(short.close)
+		assert.is_true(math.abs(tall:GetHeight() - short:GetHeight() - 100) < 1)
+	end)
+end)
