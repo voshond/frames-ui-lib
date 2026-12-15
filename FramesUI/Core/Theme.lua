@@ -35,6 +35,9 @@ Theme.defaults = {
 		textMuted = { 0.6, 0.6, 0.64, 1 },
 		textDisabled = { 0.42, 0.42, 0.45, 1 },
 		heading = { 1, 1, 1, 1 },
+		-- Category headers, in the gold of Blizzard's settings sidebar
+		-- (NORMAL_FONT_COLOR).
+		category = { 1, 0.82, 0, 1 },
 		accent = { 0.31, 0.64, 1, 1 },
 		accentHover = { 0.45, 0.73, 1, 1 },
 		accentPressed = { 0.24, 0.52, 0.86, 1 },
@@ -184,6 +187,15 @@ Theme.defaults = {
 		pressed = { border = "borderHover" },
 		focused = { border = "accent", glow = "accent" },
 		disabled = { border = "borderDisabled" },
+	},
+	-- Rows of a NavList: the chosen one has the selected fill and an accent
+	-- bar (marker), hover shows the wash, headers are category labels.
+	nav = {
+		normal = { fill = "transparent", text = "text" },
+		hover = { fill = "transparent", text = "heading" },
+		selected = { fill = "selected", text = "heading", marker = "accent" },
+		disabled = { fill = "transparent", text = "textDisabled" },
+		header = { fill = "transparent", text = "category" },
 	},
 	-- A SplitPanel's rails and their grips: at rest, under the mouse, dragged.
 	split = { normal = "border", hover = "borderHover", dragging = "accent" },

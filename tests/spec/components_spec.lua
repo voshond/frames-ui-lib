@@ -1234,3 +1234,96 @@ describe("ColorSwatch #components", function()
 		assert.same(UI.theme.colors.textDisabled, State(swatch.label:GetFrame()).textColor)
 	end)
 end)
+
+describe("NavList #components", function()
+	-- Category headers of ten entries each, the second level indented.
+	local function Items(categories)
+		local items = {}
+		for category = 1, categories do
+			items[#items + 1] = { id = "c" .. category, text = "Category " .. category, header = true }
+			for entry = 1, 10 do
+				items[#items + 1] = { id = category .. "." .. entry, text = "Entry " .. entry, depth = entry > 5 and 1 or 0 }
+			end
+		end
+		return items
+	end
+
+	local function RowOf(nav, id)
+		for _, row in ipairs(nav.rows) do
+			if row.item and row.item.id == id and State(row).shown then return row end
+		end
+	end
+
+	it("picks rows on a click, not headers, and calls onSelect for a new choice only", function()
+		local _, UI = Setup()
+		local seen = {}
+		local nav = UI:NavList(UIParent, {
+			items = Items(2), value = "1.1", height = 400, onSelect = function(_, id, item) seen[#seen + 1] = { id, item.text } end,
+		})
+		RowOf(nav, "1.3"):RunScript("OnClick", "LeftButton")
+		RowOf(nav, "1.3"):RunScript("OnClick", "LeftButton")
+		RowOf(nav, "c2"):RunScript("OnClick", "LeftButton")
+		assert.equals("1.3", nav:GetValue())
+		assert.same({ { "1.3", "Entry 3" } }, seen)
+		nav:Select("2.1")
+		assert.equals("2.1", nav:GetValue())
+		assert.equals(1, #seen)
+	end)
+
+	it("colours headers gold, indents by depth, and marks the chosen and hovered rows", function()
+		local _, UI = Setup()
+		local colors = UI.theme.colors
+		local nav = UI:NavList(UIParent, { items = Items(1), value = "1.2", height = 400 })
+		local header, chosen, other, deep = RowOf(nav, "c1"), RowOf(nav, "1.2"), RowOf(nav, "1.3"), RowOf(nav, "1.6")
+		assert.same(colors.category, State(header.text).textColor)
+		assert.same(colors.text, State(other.text).textColor)
+		assert.same(colors.selected, State(chosen.fill).vertexColor)
+		assert.same(colors.heading, State(chosen.text).textColor)
+		assert.is_true(State(chosen.marker).shown)
+		assert.same(colors.accent, State(chosen.marker).vertexColor)
+		assert.is_false(State(other.marker).shown)
+		assert.equals(State(other.text).points[1][4] + 12, State(deep.text).points[1][4])
+		other:RunScript("OnEnter")
+		assert.same(colors.hover, State(other.wash).vertexColor)
+		header:RunScript("OnEnter")
+		assert.equals(0, State(header.wash).vertexColor[4])
+	end)
+
+	it("makes rows only for the view and reuses them as it scrolls", function()
+		local _, UI = Setup()
+		local nav = UI:NavList(UIParent, { items = Items(12), height = 200, rowHeight = 20 })
+		assert.equals(132, #nav.items)
+		assert.equals(132 * 20, nav.area:GetContentHeight())
+		assert.is_true(State(nav.area.bar).shown)
+		assert.equals(11, #nav.rows)
+		nav.area:ScrollTo(1000, true)
+		assert.equals(11, #nav.rows)
+		assert.equals(nav.items[51], nav.rows[1].item)
+		assert.equals(-50 * 20, State(nav.rows[1]).points[1][5])
+		nav.area.scroll:RunScript("OnMouseWheel", -1)
+		assert.equals(nav.items[54], nav.rows[1].item)
+	end)
+
+	it("keeps the chosen row in view, from the start and on Select", function()
+		local _, UI = Setup()
+		local nav = UI:NavList(UIParent, { items = Items(12), value = "6.4", height = 200 })
+		local index = nav:IndexOf("6.4")
+		assert.equals(index * 20 - 200, nav.area:GetScroll())
+		nav:Select("1.1")
+		assert.equals(20, nav.area:GetScroll())
+		assert.is_not_nil(RowOf(nav, "1.1"))
+	end)
+
+	it("takes new items, and keeps a short list's rows without a bar", function()
+		local _, UI = Setup()
+		local nav = UI:NavList(UIParent, { items = Items(12), value = "1.1", height = 200 })
+		nav:SetItems({ { id = "a", text = "A" }, { id = "b", text = "B" } })
+		assert.is_false(State(nav.area.bar).shown)
+		assert.equals(40, nav.area:GetContentHeight())
+		assert.is_not_nil(RowOf(nav, "b"))
+		assert.is_false(State(nav.rows[3]).shown)
+		nav:SetSize(160, 400)
+		assert.equals(160, nav.area:GetWidth())
+		assert.equals(400, nav.area:GetHeight())
+	end)
+end)
