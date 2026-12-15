@@ -91,7 +91,7 @@ function Select:OnApply(theme)
 	local frame = self.control
 	local border = self.box:GetMetrics()
 	local height = math.max(self.opts.height or theme.controls[self.opts.size or "md"], 2 * border)
-	frame:SetSize(self.opts.width or 160, height)
+	frame:SetSize(self:LayoutWidth(160), height)
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	local pad = self.box:GetInset() + PADDING
 	local chevron = height - 2 * (self.box:GetInset() + 3)

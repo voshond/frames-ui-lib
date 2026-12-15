@@ -77,6 +77,7 @@ function ColorSwatch:OnCreate(parent, opts)
 		if not self.state.disabled then self:Open() end
 	end)
 	FUI.Widget.AttachTooltip(frame, opts.tooltip, opts.tooltipText)
+	self:FollowWidth()
 	if opts.disabled then frame:Disable() end
 end
 

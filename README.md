@@ -161,7 +161,9 @@ default). `:SetError(text)` (or `error = text`) turns the control's border to
 the danger colour and shows the text in red in place of the description;
 `:SetError(nil)` puts the description back. Disabled, a control greys out and
 its label and subtext dim but stay readable. Every widget is as tall as what
-it shows.
+it shows. `width` is only where a form control starts: sized from outside
+(`:SetWidth`, `:SetSize`, two anchors), its field, trigger, track and subtext
+follow the frame.
 
 Text uses Roboto Condensed, as unit-frames does: Bold for titles and headings,
 Medium for labels and buttons, Regular for body text. Theme `fonts.faces` takes

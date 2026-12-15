@@ -100,7 +100,7 @@ function Input:OnApply(theme)
 	local frame = self.control
 	local border = self.box:GetMetrics()
 	local height = math.max(self.opts.height or theme.controls[self.opts.size or "md"], 2 * border)
-	frame:SetSize(self.opts.width or 180, height)
+	frame:SetSize(self:LayoutWidth(180), height)
 	local pad = self.box:GetInset() + PADDING
 	local left, right = self:Insets()
 	self.edit:SetFont(self.context:Font("body"))
@@ -349,7 +349,7 @@ end
 
 function TextBox:OnApply(theme)
 	local frame = self.control
-	frame:SetSize(self.opts.width or 240, self.opts.height or 96)
+	frame:SetSize(self:LayoutWidth(240), self.opts.height or 96)
 	local pad = self.box:GetInset() + PADDING
 	self.area:ClearAllPoints()
 	self.area:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -pad)

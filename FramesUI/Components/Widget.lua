@@ -44,8 +44,32 @@ function Widget:OnRelease() end
 
 function Widget:Apply()
 	if self.released then return end
+	-- Its own resizes aren't someone sizing it (FollowWidth).
+	local applying = self.applying
+	self.applying = true
 	self:OnApply(self.context.theme)
 	self:ApplyState()
+	self.applying = applying
+end
+
+--[[
+Widths of form controls. opts.width is only the width a control starts at:
+once its frame is sized from outside (SetWidth, SetSize, two anchors), the
+control lays out at that width, and its field, trigger, track and subtext
+follow. The height still follows what it shows.
+]]
+function Widget:LayoutWidth(default)
+	return self.width or self.opts.width or default
+end
+
+-- Lays the widget out again whenever its frame's width changes from outside.
+function Widget:FollowWidth()
+	self.frame:HookScript("OnSizeChanged", function(_, width)
+		if self.released or self.applying or type(width) ~= "number" or width <= 0 then return end
+		if math.abs(width - (self:LayoutWidth(0))) < 0.01 then return end
+		self.width = width
+		self:Apply()
+	end)
 end
 
 -- Sets one state flag and restyles when it changed.
@@ -220,7 +244,9 @@ function Widget:WrapField(control)
 	if self.opts.form == false then return control end
 	local frame = CreateFrame("Frame", nil, control:GetParent())
 	control:SetParent(frame)
+	self.frame = frame
 	self:CreateFormText(frame, true, "formLabel")
+	self:FollowWidth()
 	return frame
 end
 
@@ -277,20 +303,22 @@ Widget.ROW_WIDTH = 240
 --[[
 Lays out a row control: `control` (its box, track or swatch) on the left,
 the label `gap` beside it, and the description under the label. Plain, the
-label is centred on the control. With opts.width (the label wraps) or a
-description, the label's first line is centred on the control and the
-rest stacks under it, in a column opts.width (or ROW_WIDTH) wide less the
-control. Sizes the widget's frame to all of it.
+label is centred on the control. With a width (opts.width, or the frame's
+once sized from outside: the label wraps) or a subtext, the label's first
+line is centred on the control and the rest stacks under it, in a column
+that width (or ROW_WIDTH) wide less the control. Sizes the widget's frame
+to all of it.
 ]]
 function Widget:LayoutRow(control, gap)
 	local frame = self.frame
 	local width, height = control:GetWidth() or 0, control:GetHeight() or 0
 	local subtext = self:SubtextText() ~= nil
-	local stacked = self.opts.width ~= nil or subtext
+	local fixed = self:LayoutWidth(nil)
+	local stacked = fixed ~= nil or subtext
 	local point = stacked and "TOPLEFT" or "LEFT"
 	control:ClearAllPoints()
 	control:SetPoint(point, frame, point, 0, 0)
-	local column = (self.opts.width or Widget.ROW_WIDTH) - width - gap
+	local column = (fixed or Widget.ROW_WIDTH) - width - gap
 	local frameWidth, frameHeight = width, height
 	if self.label and not stacked then
 		self.label:ClearAllPoints()
@@ -304,13 +332,14 @@ function Widget:LayoutRow(control, gap)
 			local top = (height - size) / 2
 			self.label:ClearAllPoints()
 			self.label:SetPoint("TOPLEFT", control, "TOPRIGHT", gap, -top)
-			if self.opts.width then self.label:SetWidth(column) end
+			self.label:GetFrame():SetWordWrap(fixed ~= nil)
+			if fixed then self.label:SetWidth(column) end
 			bottom = top + Widget.TextHeight(self.label:GetFrame())
 			textWidth = Widget.TextWidth(self.label:GetFrame())
 		end
 		bottom = bottom + self:LayoutDescription(frame, width + gap, bottom, column)
 		if subtext then textWidth = column end
-		frameWidth = self.opts.width or (width + gap + math.min(column, textWidth))
+		frameWidth = fixed or (width + gap + math.min(column, textWidth))
 		frameHeight = math.max(height, bottom)
 	end
 	frame:SetSize(frameWidth, frameHeight)

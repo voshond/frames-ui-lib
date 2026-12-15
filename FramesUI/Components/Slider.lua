@@ -82,6 +82,7 @@ function Slider:OnCreate(parent, opts)
 	track:SetScript("OnMouseWheel", function(_, delta) self:Wheel(delta) end)
 	FUI.Widget.AttachTooltip(frame, opts.tooltip, opts.tooltipText)
 	FUI.Widget.AttachTooltip(track, opts.tooltip, opts.tooltipText)
+	self:FollowWidth()
 end
 
 function Slider:OnApply(theme)
@@ -89,7 +90,7 @@ function Slider:OnApply(theme)
 	local fieldHeight = self.field:GetHeight()
 	-- As thin as a box gets: two border sizes; the thumb is as tall.
 	local trackHeight = 2 * (self.box:GetMetrics())
-	local width = self.opts.width or WIDTH
+	local width = self:LayoutWidth(WIDTH)
 	local height = fieldHeight + GAP + trackHeight
 	frame:SetSize(width, height + self:LayoutDescription(frame, 0, height, width))
 	self.field:ClearAllPoints()
