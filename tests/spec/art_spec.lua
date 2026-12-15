@@ -136,6 +136,41 @@ describe("Generated border art #art", function()
 		assert.equals(0, Alpha("glow", line + 4))
 	end)
 
+	it("turns a side tab's bottom line down into the wall it stands on", function()
+		-- join.se: from the east at the tab's bottom line (texel 12) down the
+		-- right wall (texel 12); join.sw mirrors it onto a left wall.
+		local se, sw = RailCell("join.se"), RailCell("join.sw")
+		for x = 12, 15 do assert.equals(255, select(2, se(x, 12)), "se across " .. x) end
+		for y = 12, 15 do assert.equals(255, select(2, se(12, y)), "se down " .. y) end
+		assert.equals(0, select(2, se(6, 6)))
+		for x = 0, 3 do assert.equals(255, select(2, sw(x, 12)), "sw across " .. x) end
+		for y = 12, 15 do assert.equals(255, select(2, sw(3, y)), "sw down " .. y) end
+		-- The chamfered one cuts the turn's outer corner like join.left.chamfer.
+		local cut = RailCell("join.se.chamfer")
+		assert.is_true(select(2, cut(12, 12)) < 255, "the turn's corner is cut off")
+		assert.equals(255, select(2, cut(13, 13)))
+		assert.equals(255, select(2, cut(15, 12)))
+		assert.equals(255, select(2, cut(12, 15)))
+	end)
+
+	it("glows a join only in the quarter outside both of its lines", function()
+		local atlas = LoadAtlas()
+		local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Shadows.tga"))
+		local span = atlas.cell + 2 * atlas.pad
+		local function Alpha(tier, name, x, y)
+			local cell = atlas.shadows.tiers[tier][name]
+			return select(2, pixel(cell[1] * span + atlas.pad + x, cell[2] * span + atlas.pad + y))
+		end
+		for _, name in ipairs({ "join.se", "join.se.chamfer" }) do
+			assert.is_true(Alpha("glow", name, 15, 15) > 0, name .. " outside")
+			assert.equals(0, Alpha("glow", name, 8, 8), name .. " inside the tab and the panel")
+			assert.equals(0, Alpha("glow", name, 15, 8), name .. " inside the tab")
+			assert.equals(0, Alpha("glow", name, 8, 15), name .. " inside the panel")
+			assert.is_true(Alpha("inset", name, 14, 10) > 0, name .. " inset inside")
+			assert.equals(0, Alpha("inset", name, 15, 15), name .. " no inset outside")
+		end
+	end)
+
 	it("draws power-of-two 32-bit top-left TGAs", function()
 		for _, file in ipairs({ "Rails.tga", "Shadows.tga" }) do
 			local bytes = Helpers.ReadFile("FramesUI/Art/" .. file)
@@ -182,7 +217,8 @@ describe("Generated border art #art", function()
 	it("lists every piece the border code names", function()
 		local atlas = LoadAtlas()
 		for _, name in ipairs({
-			"corner.tl", "corner.tr", "corner.bl", "corner.br", "join.left", "join.right",
+			"corner.tl", "corner.tr", "corner.bl", "corner.br", "join.left", "join.right", "join.se", "join.sw",
+			"join.se.chamfer", "join.sw.chamfer",
 			"end.e", "end.w", "end.s", "end.n", "fade.e", "fade.w", "fade.s", "fade.n",
 			"tee.h3.s", "tee.h3.n", "tee.h12.n", "tee.v3.e", "tee.v3.w", "tee.v12.w", "cross.h3", "cross.v3",
 		}) do

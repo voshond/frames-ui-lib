@@ -68,12 +68,13 @@ describe("Highlights #components", function()
 		assert.equals(0, State(button.wash).vertexColor[4])
 	end)
 
-	it("keeps the wash inside the border's inset", function()
+	it("keeps the wash on the fill, inside the border's inset", function()
 		local _, UI = Setup()
 		local button = UI:Button(UIParent, { text = "Go" })
+		assert.same({ "ALL", button.box.fill }, State(button.wash).points[1])
 		local inset = button.box:GetInset()
-		assert.equals(inset, State(button.wash).points[1][4])
-		assert.equals(-inset, State(button.wash).points[2][4])
+		assert.equals(inset, State(button.box.fill).points[1][4])
+		assert.equals(-inset, State(button.box.fill).points[2][4])
 	end)
 
 	it("glows around a selected button in the border's shape", function()
@@ -145,6 +146,29 @@ describe("Text, panels, dividers and icons #components", function()
 		assert.equals("outer", panel.box.opts.shadow)
 		assert.is_not_nil(panel:GetContent())
 		assert.equals("Settings", panel.title:GetText())
+	end)
+
+	it("makes room on a panel's right wall for a side tab", function()
+		local _, UI = Setup()
+		local panel = UI:Panel(UIParent, {
+			width = 300, height = 200, title = "Party", corners = { tr = false },
+			edgeStart = { right = 64 }, railEnds = { "tee", "cap" },
+		})
+		assert.equals(64, panel.box.opts.edgeStart.right)
+		assert.same({ "tee", "cap" }, panel.rail.opts.ends)
+		local tab = UI:Button(UIParent, {
+			width = 36, height = 64, variant = "tab", shadow = "outer", halo = "both",
+			corners = { tl = "through", bl = "joinChamfer" }, open = { left = true },
+		})
+		assert.equals("outer", tab.box.opts.shadow)
+		assert.is_true(tab.box.opts.open.left)
+		-- In the panel's colours in every state, so the two read as one shape.
+		for _, state in ipairs({ "hover", "pressed" }) do
+			tab:SetState(state, true)
+			assert.equals("panel", tab.box.fillToken, state)
+			assert.equals("border", tab.box.borderToken, state)
+		end
+		assert.is_false(UI:Button(UIParent, { text = "Go" }).box.opts.shadow)
 	end)
 
 	it("draws a divider as a fading rail with a shadow", function()

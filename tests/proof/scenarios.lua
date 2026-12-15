@@ -55,6 +55,16 @@ local function ModalOpen()
 	return window
 end
 
+-- One side tab example of the Sketch page, in a theme preset.
+local function SideTab(state, preset)
+	return function()
+		local ns = Helpers.LoadGallery()
+		if preset then ns.UI:SetTheme({ preset = preset }) end
+		ns.Gallery:Show("sketch")
+		return ns.Gallery.sideTabs[state]
+	end
+end
+
 return {
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
@@ -71,4 +81,9 @@ return {
 	{ name = "gallery-components-gold", build = Page("components", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components-bagsmith", build = Page("components", "bagsmith"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-windows-bagsmith", build = Page("windows", "bagsmith"), options = { pad = 24, scale = SCALE } },
+	-- Four proof pixels per screen pixel, to check the join texel by texel.
+	{ name = "side-tab-open", build = SideTab("open"), options = { pad = 24, scale = 4 * SCALE } },
+	{ name = "side-tab-closed", build = SideTab("closed"), options = { pad = 24, scale = 4 * SCALE } },
+	{ name = "side-tab-open-bagsmith", build = SideTab("open", "bagsmith"), options = { pad = 24, scale = 4 * SCALE } },
+	{ name = "side-tab-closed-bagsmith", build = SideTab("closed", "bagsmith"), options = { pad = 24, scale = 4 * SCALE } },
 }
