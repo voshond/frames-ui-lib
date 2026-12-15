@@ -81,6 +81,8 @@ local CHAMFER_INNER = { { 4.5, 5.5 }, { 5.5, 4.5 } }
 -- The same cut where a wall turns outwards into a rail.
 local JOIN = { { -FAR, 3.5 }, { 1.5, 3.5 }, { 3.5, 1.5 }, { 3.5, -FAR } }
 local JOIN_INNER = { { 1.5, 2.5 }, { 2.5, 1.5 } }
+-- How far a join's cut lies from the corner it fences off (see Outside).
+local JOIN_CUT = 5.5
 -- A rail turning from up into right (or left), cut the same way on the side
 -- of the square it fences off (a close button's corner).
 local TURN = { { 3.5, -FAR }, { 3.5, 1.5 }, { 5.5, 3.5 }, { FAR, 3.5 } }
@@ -103,10 +105,22 @@ local PIECES = {
 	{ name = "corner.bl", node = { 3, 12 }, arms = { N = true, E = true }, outside = { S = 12, W = 3 } },
 	{ name = "corner.br", node = { 12, 12 }, arms = { N = true, W = true }, outside = { S = 12, E = 12 } },
 	-- Inverted corners: a box wall turns into a rail outside it (a tab's
-	-- walls into the header rail).
-	{ name = "join.left", node = { 3, 3 }, arms = { W = true, N = true } },
-	{ name = "join.right", node = { 12, 3 }, arms = { E = true, N = true } },
-	{ name = "join.left.chamfer", polyline = JOIN, inner = JOIN_INNER, clip = { W = true, N = true } },
+	-- walls into the header rail). A side tab's top corners use them too:
+	-- its top line turns up into the wall it stands on (join.right into a
+	-- right wall, join.left into a left one).
+	{ name = "join.left", node = { 3, 3 }, arms = { W = true, N = true }, outside = { N = 3, W = 3, all = true } },
+	{ name = "join.right", node = { 12, 3 }, arms = { E = true, N = true }, outside = { N = 3, E = 12, all = true } },
+	{ name = "join.left.chamfer", polyline = JOIN, inner = JOIN_INNER, clip = { W = true, N = true },
+		outside = { N = 3, W = 3, all = true, cut = { 1, 1, JOIN_CUT } } },
+	-- A side tab's bottom line turning down into the wall it stands on:
+	-- from the east into a right wall (join.se), from the west into a left
+	-- wall (join.sw).
+	{ name = "join.se", node = { 12, 12 }, arms = { E = true, S = true }, outside = { S = 12, E = 12, all = true } },
+	{ name = "join.sw", node = { 3, 12 }, arms = { W = true, S = true }, outside = { S = 12, W = 3, all = true } },
+	{ name = "join.se.chamfer", polyline = Mirror(JOIN, true, true), inner = Mirror(JOIN_INNER, true, true),
+		clip = { E = true, S = true }, outside = { S = 12, E = 12, all = true, cut = { -1, -1, JOIN_CUT } } },
+	{ name = "join.sw.chamfer", polyline = Mirror(JOIN, false, true), inner = Mirror(JOIN_INNER, false, true),
+		clip = { W = true, S = true }, outside = { S = 12, W = 3, all = true, cut = { 1, -1, JOIN_CUT } } },
 	-- Turns of an inner rail: up into right or left, sharp or chamfered.
 	{ name = "turn.ne", node = { 3, 3 }, arms = { N = true, E = true } },
 	{ name = "turn.nw", node = { 3, 3 }, arms = { N = true, W = true } },
@@ -114,7 +128,7 @@ local PIECES = {
 	{ name = "turn.nw.chamfer", polyline = { { 3.5, -FAR }, { 3.5, 1.5 }, { 1.5, 3.5 }, { -FAR, 3.5 } },
 		inner = { { 2.5, 1.5 }, { 1.5, 2.5 } }, clip = { N = true, W = true } },
 	{ name = "join.right.chamfer", polyline = Mirror(JOIN, true, false), inner = Mirror(JOIN_INNER, true, false),
-		clip = { E = true, N = true } },
+		clip = { E = true, N = true }, outside = { N = 3, E = 12, all = true, cut = { -1, 1, JOIN_CUT } } },
 	-- Rail ends, named by the direction the rail continues in.
 	{ name = "end.e", node = { 3, 3 }, arms = { E = true } },
 	{ name = "end.w", node = { 12, 3 }, arms = { W = true } },
@@ -215,21 +229,32 @@ end
 --[[
 Whether a texel centre lies outside the box a piece belongs to: beyond one
 of its lines (N = 3: above the line at texel 3; S = 12: below texel 12),
-or beyond a chamfer's cut. cut gives the corner's inward directions. The
-line's own texels count as outside, so the glow starts at the line.
+or beyond a chamfer's cut. cut gives the corner's inward directions, and
+how far from that corner the cut lies (9.5 by default). The line's own
+texels count as outside, so the glow starts at the line.
+all: an inverted corner (a join). Its outside is the quarter beyond every
+line at once, and with a cut only the part the cut fences off.
 ]]
 local function Outside(outside, x, y)
-	if outside.N and y < outside.N + 1 then return true end
-	if outside.S and y > outside.S then return true end
-	if outside.W and x < outside.W + 1 then return true end
-	if outside.E and x > outside.E then return true end
-	local cut = outside.cut
+	local beyond = {
+		N = outside.N and y < outside.N + 1,
+		S = outside.S and y > outside.S,
+		W = outside.W and x < outside.W + 1,
+		E = outside.E and x > outside.E,
+	}
+	local cut, cutOff = outside.cut, false
 	if cut then
 		local cx = cut[1] > 0 and x or CELL - x
 		local cy = cut[2] > 0 and y or CELL - y
-		return cx + cy < 9.5
+		cutOff = cx + cy < (cut[3] or 9.5)
 	end
-	return false
+	if outside.all then
+		for side in pairs(beyond) do
+			if outside[side] and not beyond[side] then return false end
+		end
+		return not cut or cutOff
+	end
+	return beyond.N or beyond.S or beyond.W or beyond.E or cutOff
 end
 
 -- One texel of line art: alpha and premultiplied grey from the nearest
