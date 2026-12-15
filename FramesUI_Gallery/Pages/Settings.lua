@@ -45,8 +45,10 @@ local function Sidebar(UI, page)
 	local holder = CreateFrame("Frame", nil, page)
 	holder:SetSize(NAV_WIDTH, NAV_HEIGHT)
 	holder:SetPoint("TOPLEFT")
-	local box = UI:Box(holder, { fill = "background", shadow = false, halo = "outer", inset = true })
-	local pad = box:GetInset() + 4
+	-- As in unit-frames' Workbench: the list inset by the box's own inset,
+	-- so its headers reach under the box's chamfered corners.
+	local box = UI:Box(holder, { fill = "background", shadow = "inner" })
+	local pad = box:GetInset()
 	local nav = UI:NavList(holder, {
 		items = NavItems(), value = "Frames/Player", width = NAV_WIDTH - 2 * pad, height = NAV_HEIGHT - 2 * pad,
 		onSelect = function(_, _, item) title:SetText(item.text) end,

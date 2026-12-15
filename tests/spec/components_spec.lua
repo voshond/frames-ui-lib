@@ -1343,21 +1343,27 @@ describe("NavList #components", function()
 		assert.is_false(State(nav.sticky).shown)
 	end)
 
-	it("puts headers on a darker band with a rail, and pins the section's header to the top", function()
+	it("stands headers on a rail with a halo, and pins the section's header to the top", function()
 		local _, UI = Setup()
 		local colors = UI.theme.colors
 		local nav = UI:NavList(UIParent, { items = Items(12), height = 200, rowHeight = 20 })
 		local header = RowOf(nav, "c1")
-		assert.same(colors.sunken, State(header.fill).vertexColor)
+		assert.equals(0, State(header.fill).vertexColor[4])
 		assert.is_true(State(header.rail.textures.strip).shown)
 		assert.same(colors.border, State(header.rail.textures.strip).vertexColor)
+		-- The halo: the glow tier, added in the category's gold.
+		local halo = header.rail.textures.stripShadow
+		local gold, opacity = colors.category, UI.theme.glow.opacity
+		assert.equals("ADD", State(halo).blendMode)
+		assert.same({ gold[1], gold[2], gold[3], opacity }, State(halo).vertexColor)
 		assert.is_false(State(RowOf(nav, "1.1").rail.textures.strip).shown)
 		assert.is_false(State(nav.sticky).shown)
 		-- Section 2 starts at row 12 (top 220); at 250 its header has scrolled away.
 		nav.area:ScrollTo(250, true)
 		assert.is_true(State(nav.sticky).shown)
 		assert.equals("Category 2", State(nav.sticky.text).text)
-		assert.same(colors.background, State(nav.sticky.backing).vertexColor)
+		local background = colors.background
+		assert.same({ background[1], background[2], background[3], 1 }, State(nav.sticky.backing).vertexColor)
 		assert.equals(0, State(nav.sticky).points[1][5])
 		-- Section 3's header (top 440) pushes it up as it reaches the top.
 		nav.area:ScrollTo(430, true)
@@ -1367,6 +1373,27 @@ describe("NavList #components", function()
 		assert.is_false(State(nav.sticky).shown)
 		nav.area:ScrollTo(445, true)
 		assert.equals("Category 3", State(nav.sticky.text).text)
+	end)
+
+	it("keeps the lines of a box around it above its rows and pinned header", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		holder:SetSize(200, 220)
+		local box = UI:Box(holder, { fill = "background", shadow = "inner" })
+		local inset = box:GetInset()
+		local nav = UI:NavList(holder, { items = Items(12), width = 200 - 2 * inset, height = 220 - 2 * inset })
+		nav:SetPoint("TOPLEFT", inset, -inset)
+		nav.area:ScrollTo(250, true)
+		assert.is_true(State(nav.sticky).shown)
+		local overlay = box.corners.tl:GetParent()
+		local function Deepest(frame)
+			local deepest = frame:GetFrameLevel() or 0
+			for _, child in ipairs({ frame:GetChildren() }) do
+				if child ~= overlay and child:IsObjectType("Frame") then deepest = math.max(deepest, Deepest(child)) end
+			end
+			return deepest
+		end
+		assert.is_true(overlay:GetFrameLevel() > Deepest(holder))
 	end)
 
 	it("takes new items, and keeps a short list's rows without a bar", function()

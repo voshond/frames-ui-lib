@@ -72,6 +72,15 @@ local function SettingsPinned()
 	return ns.Gallery.window:GetFrame()
 end
 
+-- The Settings page's sidebar alone, pinned header under the box's corner:
+-- the box's lines must draw over it.
+local function NavInBox()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("settings")
+	ns.Gallery.nav.area:ScrollTo(150, true)
+	return ns.Gallery.nav:GetFrame():GetParent()
+end
+
 -- One side tab example of the Sketch page, in a theme preset.
 local function SideTab(state, preset)
 	return function()
@@ -105,6 +114,8 @@ return {
 	{ name = "gallery-settings-bagsmith", build = Page("settings", "bagsmith"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-scrolled", build = SettingsScrolled, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-pinned", build = SettingsPinned, options = { pad = 24, scale = SCALE } },
+	-- Four proof pixels per screen pixel, to see the corner over the header.
+	{ name = "navlist-in-box", build = NavInBox, options = { pad = 12, scale = 4 * SCALE } },
 	-- Four proof pixels per screen pixel, to check the join texel by texel.
 	{ name = "side-tab-open", build = SideTab("open"), options = { pad = 24, scale = 4 * SCALE } },
 	{ name = "side-tab-closed", build = SideTab("closed"), options = { pad = 24, scale = 4 * SCALE } },

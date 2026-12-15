@@ -18,7 +18,7 @@ category headers with their entries under them.
 	})
 	nav:SetItems(items); nav:Select("castbar"); nav:GetValue()
 
-Headers start sections: they sit on a darker band with a rail under it,
+Headers start sections: they stand on a rail with a soft halo above it,
 and can't be chosen (no hover, no click). While a section's own header has
 scrolled away, a copy of it stays pinned to the top, and the next header
 pushes it out. depth indents an item by a fixed step. The chosen row has
@@ -29,8 +29,8 @@ long list costs what a short one does. onSelect fires on a click on
 another row; Select calls nothing and scrolls the row into view.
 
 Colours: theme.nav. The pinned header draws on theme.nav.header.backing
-(the background colour) under its band, as rows scroll beneath it: put the
-list on a box of that fill.
+(the background colour, opaque), as rows scroll beneath it: put the list on
+a box of that fill.
 ]]
 local NavList = FUI.Widget:Extend("NavList")
 
@@ -133,7 +133,10 @@ function NavList:NewRow(parent)
 	row.text:SetJustifyH("LEFT")
 	row.text:SetWordWrap(false)
 	row.railFrom, row.railTo = { row, "BOTTOMLEFT", 0, 0 }, { row, "BOTTOMRIGHT", 0, 0 }
-	row.rail = self.context:Rail(row, { axis = "h", from = row.railFrom, to = row.railTo, ends = "fade", shadow = "inner" })
+	row.rail = self.context:Rail(row, {
+		axis = "h", from = row.railFrom, to = row.railTo, ends = "none",
+		shadow = "glow", shadowColor = self.context.theme.nav.header.halo,
+	})
 	row.rail:SetShown(false)
 	row:SetScript("OnEnter", function() row.hover = true; self:StyleRow(row) end)
 	row:SetScript("OnLeave", function() row.hover = false; self:StyleRow(row) end)
@@ -215,7 +218,12 @@ function NavList:Pin(offset, first)
 	end
 	local width = self.area:GetContent():GetWidth() or 0
 	self.pin:SetSize(width, height)
-	self.pin:SetFrameLevel(self.area:GetFrame():GetFrameLevel() + PIN_LEVELS)
+	local level = self.area:GetFrame():GetFrameLevel() + PIN_LEVELS
+	if self.pin:GetFrameLevel() ~= level then
+		self.pin:SetFrameLevel(level)
+		-- The lines of boxes around the list stay above the pinned header.
+		FUI.Pieces.RaiseAbove(self.pin)
+	end
 	local nextHeader = self.nextHeader[header]
 	local push = nextHeader and math.max(0, offset + height - (nextHeader - 1) * height) or 0
 	sticky:ClearAllPoints()
@@ -239,7 +247,11 @@ function NavList:StyleRow(row)
 	row.marker:SetShown(selected)
 	row.marker:SetVertexColor(context:ColorRGBA(styles.selected.marker))
 	if item.header then row.rail:SetColor(styles.header.rail) end
-	if row.backing then row.backing:SetVertexColor(context:ColorRGBA(styles.header.backing)) end
+	if row.backing then
+		-- Opaque, or the rows show through a translucent background colour.
+		local r, g, b = context:ColorRGBA(styles.header.backing)
+		row.backing:SetVertexColor(r, g, b, 1)
+	end
 	FUI.Highlight.SetWash(context, row.wash, row.hover and not item.header and not self.state.disabled)
 end
 
