@@ -70,6 +70,15 @@ doesn't use them.
   `shine = true` for a line that is a top edge itself.
 - A tab's bottom corners are `"join"` (sharp) or `"joinChamfer"` (the chamfer's
   cut): the wall turns outwards into the header rail.
+- A side tab has an open left (or right) edge, and its corners on that side
+  turn along the wall it stands on. It overlaps the panel by one cell, the
+  panel's wall column. Its `tl` corner is `"through"`: the top line runs on
+  through the cell, as the panel's own top line. Its `bl` corner is
+  `"joinChamfer"`, and the bottom line turns down into the panel's wall. The
+  panel gives that cell to the tab: its `tr` corner is `false`, and
+  `edgeStart = { right = tabHeight }` starts its wall under the tab. Alone,
+  against the screen's edge, both corners on the open side are `"through"`.
+  `box:SetShape` switches between the two shapes.
 - `halo = "outer"` keeps the line's black halo outside the box only. Buttons
   and checkboxes use it, so the halo never darkens a bright fill's edge.
 - Each texel is drawn as a whole number of physical pixels. Theme `border.size`
@@ -95,11 +104,18 @@ UI:Box(frame, { corners = { tl = "chamfer", tr = "chamfer", bl = "join", br = "j
 UI:Rail(frame, { axis = "h", from = { frame, "TOPLEFT", 0, -32 },
 	to = { frame, "TOPRIGHT", 0, -32 }, ends = "tee", shadow = "inner" }) -- a header rail
 UI:Piece(frame, { name = "cross.h3", at = { frame, "TOPLEFT", 80, -32 } })
+
+-- A side tab on a panel's right wall, and alone against the screen's edge.
+local panel = UI:Box(drawer, { corners = { tr = false }, edgeStart = { right = 64 }, shadow = "outer" })
+local tab = UI:Box(tabFrame, { corners = { tl = "through", bl = "joinChamfer" }, open = { left = true },
+	shadow = "outer" })
+tab:SetShape({ corners = { tl = "through", bl = "through" }, open = { left = true } })
 ```
 
 The gallery's Sketch page builds a window with a tab, a segmented control and
-a divider from these parts. See `FramesUI/Border/Box.lua` and
-`FramesUI/Border/Rail.lua` for every option.
+a divider from these parts, and a drawer with a side tab, open and closed.
+See `FramesUI/Border/Box.lua` and `FramesUI/Border/Rail.lua` for every
+option.
 
 ## Components
 
