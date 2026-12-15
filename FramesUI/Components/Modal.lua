@@ -22,7 +22,11 @@ button. The bottom section has no rail, only its own fill
 (theme.modal.footer). The modal is in the DIALOG strata, over other
 windows, and doesn't dim the screen. Panel options (movable, padding,
 height) work as on a Panel.
+
+Where motion is on, it rises into place as it fades in, and fades back
+down when it closes. Opening it while it fades out turns it around.
 ]]
+local Motion = FUI.Motion
 local Pixel = FUI.Pixel
 local Panel = FUI.Widgets.Panel
 
@@ -30,6 +34,9 @@ local Modal = Panel:Extend("Modal")
 
 local WIDTH = 360
 local BUTTONS = { "primary", "secondary" }
+-- Where it comes from and goes to: a little below, faded out. Not a scale,
+-- which would also scale a moved modal's offset from the screen's corner.
+local AWAY = "below"
 
 function Modal:OnCreate(parent, opts)
 	if opts.closable == nil then opts.closable = true end
@@ -118,18 +125,21 @@ function Modal:ApplyState()
 end
 
 function Modal:Open()
-	self.frame:Show()
+	self.open = true
+	Motion.Show(self.frame, AWAY)
 	self.frame:Raise()
 end
 
 function Modal:Close()
-	if not self.frame:IsShown() then return end
-	self.frame:Hide()
+	if not self.open then return end
+	self.open = false
+	Motion.Hide(self.context, self.frame, AWAY)
 	if self.onClosed then self.onClosed(self) end
 end
 
+-- False from the moment it starts to close.
 function Modal:IsOpen()
-	return self.frame:IsShown()
+	return self.open == true
 end
 
 function Modal:GetButton(key)
