@@ -128,8 +128,8 @@ Medium for labels and buttons, Regular for body text. Theme `fonts.faces` takes
 another file in `FramesUI/Fonts/` or a game font path.
 
 Widgets have hover, pressed, selected and disabled states. Colours come from
-theme tokens (`FramesUI/Core/Theme.lua`), and the presets are `grey` and
-`gold`.
+theme tokens (`FramesUI/Core/Theme.lua`), and the presets are `grey`, `gold`
+and `bagsmith` (after BagSmith's warm charcoal and amber).
 
 The highlights follow unit-frames. The mouseover wash lightens a hovered
 button, checkbox or icon (`highlight = true`) inside the border's inset. The
