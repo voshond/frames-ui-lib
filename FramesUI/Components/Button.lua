@@ -6,7 +6,7 @@ A push button in the tooltip border.
 
 	UI:Button(parent, {
 		text = "Post",
-		variant = "primary",     -- "default", "primary" or "ghost"
+		variant = "primary",     -- "default", "primary", "ghost" or "tab" (a side tab, in its panel's colours)
 		size = "md",             -- "sm", "md", "lg": the theme's control heights
 		icon = 134400,           -- optional, a texture path or file ID, left of the text
 		glyph = "chevron",       -- or a glyph of Art/Icons.tga, in the text's colour

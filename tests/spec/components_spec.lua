@@ -157,11 +157,17 @@ describe("Text, panels, dividers and icons #components", function()
 		assert.equals(64, panel.box.opts.edgeStart.right)
 		assert.same({ "tee", "cap" }, panel.rail.opts.ends)
 		local tab = UI:Button(UIParent, {
-			width = 36, height = 64, shadow = "outer", halo = "both",
+			width = 36, height = 64, variant = "tab", shadow = "outer", halo = "both",
 			corners = { tl = "through", bl = "joinChamfer" }, open = { left = true },
 		})
 		assert.equals("outer", tab.box.opts.shadow)
 		assert.is_true(tab.box.opts.open.left)
+		-- In the panel's colours in every state, so the two read as one shape.
+		for _, state in ipairs({ "hover", "pressed" }) do
+			tab:SetState(state, true)
+			assert.equals("panel", tab.box.fillToken, state)
+			assert.equals("border", tab.box.borderToken, state)
+		end
 		assert.is_false(UI:Button(UIParent, { text = "Go" }).box.opts.shadow)
 	end)
 

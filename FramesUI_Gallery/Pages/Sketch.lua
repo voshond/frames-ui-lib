@@ -126,7 +126,7 @@ local function SideTab(UI, holder, open)
 	-- Open, the tab's first column is the drawer's wall column.
 	local width = open and TAB_WIDTH + size or TAB_WIDTH
 	local tab = UI:Button(holder, {
-		width = width, height = TAB_HEIGHT, shadow = "outer", halo = "both", inset = false,
+		width = width, height = TAB_HEIGHT, variant = "tab", shadow = "outer", halo = "both", inset = false,
 	})
 	local frame = tab:GetFrame()
 	if open then
@@ -137,8 +137,8 @@ local function SideTab(UI, holder, open)
 		layer:SetFrameLevel(frame:GetFrameLevel() + 2)
 		-- On whole pixels, so the drawer's top line and the tab's meet on one.
 		local drawer = UI:Panel(layer, {
-			width = FUI.Pixel.Snap(holder, 170), height = 132, title = "Party", corners = { tr = false },
-			edgeStart = { right = TAB_HEIGHT }, railEnds = { "tee", "cap" },
+			width = FUI.Pixel.Snap(holder, 170), height = 132, corners = { tr = false },
+			edgeStart = { right = TAB_HEIGHT },
 		})
 		drawer:SetPoint("TOPLEFT")
 		frame:SetPoint("TOPLEFT", drawer:GetFrame(), "TOPRIGHT", -size, 0)

@@ -78,7 +78,10 @@ doesn't use them.
   panel gives that cell to the tab: its `tr` corner is `false`, and
   `edgeStart = { right = tabHeight }` starts its wall under the tab. Alone,
   against the screen's edge, both corners on the open side are `"through"`.
-  `box:SetShape` switches between the two shapes.
+  `box:SetShape` switches between the two shapes. A Button with
+  `variant = "tab"` keeps the panel's fill and line in every state, so tab
+  and panel read as one shape; give the panel no header row, or its rail
+  hangs in the tab's open column.
 - `halo = "outer"` keeps the line's black halo outside the box only. Buttons
   and checkboxes use it, so the halo never darkens a bright fill's edge.
 - Each texel is drawn as a whole number of physical pixels. Theme `border.size`
