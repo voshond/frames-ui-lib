@@ -192,13 +192,15 @@ Theme.defaults = {
 		disabled = { border = "borderDisabled" },
 	},
 	-- Rows of a NavList: the chosen one has the selected fill and an accent
-	-- bar (marker), hover shows the wash, headers are category labels.
+	-- bar (marker), hover shows the wash. Headers are category labels on a
+	-- darker band with a rail under it; a header pinned to the top draws on
+	-- backing first, as the rows scroll under it.
 	nav = {
 		normal = { fill = "transparent", text = "text" },
 		hover = { fill = "transparent", text = "heading" },
 		selected = { fill = "selected", text = "heading", marker = "accent" },
 		disabled = { fill = "transparent", text = "textDisabled" },
-		header = { fill = "transparent", text = "category" },
+		header = { fill = "sunken", text = "category", rail = "border", backing = "background" },
 	},
 	-- A SplitPanel's rails and their grips: at rest, under the mouse, dragged.
 	split = { normal = "border", hover = "borderHover", dragging = "accent" },

@@ -138,10 +138,10 @@ option.
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
 | Slider | `UI:Slider(parent, { label, min, max, step, value, width, format, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetRange(min, max)`, `:SetEnabled(b)`; a value field (Enter commits, Escape reverts) over a track that drags, clicks and takes the wheel |
 | ColorSwatch | `UI:ColorSwatch(parent, { label, color = { r, g, b, a }, hasAlpha, tooltip, onChange })`, then `:SetColor(c)`, `:GetColor()`, `:SetEnabled(b)`; a click opens Blizzard's ColorPickerFrame (live changes, Cancel restores, one owner at a time) |
-| NavList | `UI:NavList(parent, { items = { { id, text, header, depth } }, value, rowHeight = 20, width, height, onSelect })`, then `:SetItems(items)`, `:Select(id)` (no callback), `:GetValue()`; gold category headers, scrolls with reused rows |
+| NavList | `UI:NavList(parent, { items = { { id, text, header, depth } }, value, rowHeight = 20, width, height, onSelect })`, then `:SetItems(items)`, `:Select(id)` (no callback), `:GetValue()`; gold category headers on a darker band with a rail, pinned to the top while their section scrolls; scrolls with reused rows |
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)` |
-| ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)` |
+| ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)`; its bar is a darker gutter with arrow steppers, a rail and a three-sliced thumb |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
 | Modal | `UI:Modal(UIParent, { title, text, primary = { text, onClick }, secondary, onClose })`, then `:Open()` |

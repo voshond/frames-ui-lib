@@ -63,6 +63,15 @@ local function SettingsScrolled()
 	return ns.Gallery.window:GetFrame()
 end
 
+-- The Settings page's sidebar mid-scroll: the Frames header pinned to the
+-- top, the Bars header pushing it out.
+local function SettingsPinned()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("settings")
+	ns.Gallery.nav.area:ScrollTo(305, true)
+	return ns.Gallery.window:GetFrame()
+end
+
 -- One side tab example of the Sketch page, in a theme preset.
 local function SideTab(state, preset)
 	return function()
@@ -95,6 +104,7 @@ return {
 	{ name = "gallery-settings-gold", build = Page("settings", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-bagsmith", build = Page("settings", "bagsmith"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-scrolled", build = SettingsScrolled, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings-pinned", build = SettingsPinned, options = { pad = 24, scale = SCALE } },
 	-- Four proof pixels per screen pixel, to check the join texel by texel.
 	{ name = "side-tab-open", build = SideTab("open"), options = { pad = 24, scale = 4 * SCALE } },
 	{ name = "side-tab-closed", build = SideTab("closed"), options = { pad = 24, scale = 4 * SCALE } },
