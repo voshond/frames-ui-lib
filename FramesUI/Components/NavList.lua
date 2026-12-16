@@ -200,7 +200,7 @@ function NavList:NewRow(parent)
 	row.railFrom, row.railTo = { row, "BOTTOMLEFT", 0, 0 }, { row, "BOTTOMRIGHT", 0, 0 }
 	row.rail = self.context:Rail(row, { axis = "h", from = row.railFrom, to = row.railTo, ends = "none" })
 	row.rail:SetShown(false)
-	-- A header's halo: light rising from its rail, brightest in the middle.
+	-- A header's halo: light rising from its rail.
 	row.bloom = row:CreateTexture(nil, "ARTWORK")
 	FUI.Pieces.SetBloom(row.bloom)
 	row.bloom:SetPoint("TOPLEFT")
@@ -261,6 +261,7 @@ function NavList:Bind(row, item)
 		end
 		row.rail:SetShown(item.header == true)
 		row.bloom:SetShown(item.header == true)
+		if item.header then FUI.Pieces.SetHeaderBloomSide(row.bloom, item.haloSide or self.opts.haloSide) end
 		row.toggle:SetShown(parent)
 	end
 	row:Show()

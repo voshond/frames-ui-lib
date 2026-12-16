@@ -519,11 +519,26 @@ describe("Nav rows in a VirtualList #components", function()
 		opts.width, opts.height, opts.items = 240, opts.height or 200, items
 		opts.rowTypes = {
 			zone = UI:NavHeaderRow({ height = 28 }),
-			group = UI:NavHeaderRow({ height = 24, collapsible = false }),
+			group = UI:NavHeaderRow({ height = 24, haloSide = "right", collapsible = false }),
 			quest = UI:NavItemRow({ check = true, onCheck = opts.onCheck }),
 		}
 		return UI:VirtualList(UIParent, opts)
 	end
+
+	it("mirrors the header halo and resets it when a row is reused", function()
+		local _, UI = Setup()
+		local items = NavItems()
+		local list = NavRowList(UI, items)
+		local row = list:GetRow(items[1])
+		assert.same({ 0, 1, 0, 1 }, State(row.bloom).texCoords)
+		assert.same({ 1, 0.5, 0, 1 }, State(list:GetRow(items[4]).bloom).texCoords)
+		items[1].haloSide = "left"
+		list:RefreshItem(items[1])
+		assert.same({ 0.5, 1, 0, 1 }, State(list:GetRow(items[1]).bloom).texCoords)
+		items[1].haloSide = nil
+		list:RefreshItem(items[1])
+		assert.same({ 0, 1, 0, 1 }, State(list:GetRow(items[1]).bloom).texCoords)
+	end)
 
 	it("draws a header's title, badge and chevron, and turns the chevron as it folds", function()
 		local _, UI = Setup({ preset = "gold" })
@@ -608,7 +623,7 @@ describe("ContextMenu #components", function()
 		local _, UI = Setup()
 		Mock.cursor.x, Mock.cursor.y = 300, 400
 		local menu = UI:OpenMenu({
-			{ text = "Quest", isTitle = true },
+			{ text = "Quest", isTitle = true, haloSide = "right" },
 			{ text = "Track", icon = 132320, checked = true },
 			{ text = "Share", icon = 132320, checked = false },
 			{ separator = true },
@@ -623,6 +638,7 @@ describe("ContextMenu #components", function()
 		assert.same(UI.theme.colors.category, State(rows[1].text).textColor)
 		assert.is_false(rows[1].rail.hidden)
 		assert.is_true(State(rows[1].bloom).shown)
+		assert.same({ 1, 0.5, 0, 1 }, State(rows[1].bloom).texCoords)
 		-- A tick takes its row's icon column.
 		assert.is_true(State(rows[2].check).shown)
 		assert.is_false(rows[2].icon:IsShown())
