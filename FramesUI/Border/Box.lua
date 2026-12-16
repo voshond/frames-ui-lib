@@ -127,9 +127,7 @@ function Box:New(context, host, opts)
 		if box.fill then box.fill:SetVertexColor(r, g, b, a) end
 		for _, notch in pairs(box.notches) do notch:SetVertexColor(r, g, b, a) end
 	end
-	box.writeGlow = function(r, g, b, a)
-		for _, glow in pairs(box.glows) do glow:SetVertexColor(r, g, b, a) end
-	end
+	Pieces.InitGlow(box, box.channels.glow)
 	box.writeLight = function(r, g, b, a)
 		for _, light in pairs(box.lights) do light:SetVertexColor(r, g, b, a) end
 	end
@@ -391,49 +389,11 @@ function Box:ApplyInset()
 	end
 end
 
---[[
-A glow around the box: each piece's halo in the glow tier, tinted and added
-over the line, so it rises out of the line and follows chamfers and sharp
-corners. The glow art only covers the outside of the box, so a translucent
-fill never shows a second band inside. token: a colour token, the theme's
-accent by default.
-]]
-function Box:SetGlow(shown, token)
-	shown = shown == true
-	if shown == (self.glowShown == true) and (not token or token == self.glowToken) then return end
-	self.glowShown = shown
-	if token then self.glowToken = token end
-	if self.released then return end
-	self:ApplyGlow()
-end
+Box.SetGlow = Pieces.SetGlow
+Box.PlaceGlow = Pieces.PlaceGlow
+Box.ApplyGlow = Pieces.ApplyGlow
 
--- The colour a glow or light moves to; Motion.Color reads it at once.
 local tint = {}
-
--- Lays the glow's pieces along the outline. Apply lays them again; a glow
--- turned on or off only changes colour.
-function Box:PlaceGlow()
-	for key, part in pairs(self.outline) do
-		local glow = Owned(self, self.glows, key, "glow")
-		Pieces.SetShadow(glow, "glow", part.name)
-		Pieces.PlaceShadow(glow, part.target, part.texel)
-		glow:SetBlendMode("ADD")
-		glow:SetShown(self.shown ~= false)
-	end
-	for key, glow in pairs(self.glows) do
-		if not self.outline[key] then glow:Hide() end
-	end
-	self.glowPlaced = true
-end
-
-function Box:ApplyGlow()
-	if not self.glowShown and not next(self.glows) then return end
-	if not self.glowPlaced then self:PlaceGlow() end
-	local color = self.context:Color(self.glowToken or "accent")
-	tint[1], tint[2], tint[3] = color[1], color[2], color[3]
-	tint[4] = self.glowShown and (color[4] or 1) * self.context.theme.glow.opacity or 0
-	Motion.Color(self.context, self.host, self.channels.glow, tint, self.writeGlow, self.opts.instant)
-end
 
 --[[
 Light running inside the lines, as inside Blizzard's chosen tabs: each

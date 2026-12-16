@@ -194,11 +194,17 @@ and `bagsmith` (after BagSmith's warm charcoal and amber).
 
 The highlights follow unit-frames. The mouseover wash lightens a hovered
 button, checkbox or icon (`highlight = true`) inside the border's inset. The
-glow is in the border's own shape: each piece's halo in an outside-only glow
-tier of the shadow art, added over the line, so it rises out of the line and
-follows chamfers and sharp corners. A selected button glows in the accent colour, and
-`widget:SetGlow(true, token)` or `box:SetGlow(true, token)` puts it on any
-bordered widget.
+glow follows the border's chamfers and joins. A selected button glows in the
+accent colour. Boxes, rails and bordered widgets accept
+`SetGlow(shown, token, side, opacity)`. The side is `"outer"` by default,
+`"inner"` or `"both"`. Inside a horizontal rail means below it. Inside a
+vertical rail means to its right. Opacity ranges from 0 to 1 and defaults
+to `theme.glow.opacity`. The colour's alpha multiplies it. The border's
+`halo` option still controls the dark ring independently.
+
+For combat updates, create the box or rail with `instant = true` and call
+`SetGlow(true, "accent", "inner", 0)` before combat. Keep the same side
+and change the token or opacity to update only the texture tint.
 
 Light runs inside a line, as inside Blizzard's chosen tabs:
 `box:SetLight(true, token)` and `rail:SetLight(true, token)` draw light
