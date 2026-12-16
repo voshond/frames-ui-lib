@@ -245,9 +245,14 @@ Theme.defaults = {
 	menu = { title = "category", separator = "borderDisabled", check = "accent", arrow = "textMuted", disabled = "textDisabled" },
 	-- A VirtualList: the wash under the mouse, the chosen row's fill and bar.
 	virtual = { hover = "hover", selected = "selected", marker = "accent" },
-	-- A ProgressBar: the empty track, the filled part, its text.
-	progress = { track = "sunken", fill = "accent", text = "heading" },
-	-- A Badge (pill): its fill and text when the caller gives none.
+	-- A ProgressBar: its track (the Slider's), the filled part, its text,
+	-- the dividers between segments, and a milestone before and after the
+	-- value reaches it.
+	progress = {
+		track = { fill = "background", border = "borderDisabled" }, fill = "accent", text = "heading",
+		divider = "borderDisabled", milestone = "borderHover", reached = "heading",
+	},
+	-- A Badge: its fill and text when the caller gives none.
 	badge = { fill = "surfaceHover", text = "heading" },
 	-- A Diagram: its background (transparent: what it sits on shows), and
 	-- the connectors between nodes, width in canvas units at zoom 1.

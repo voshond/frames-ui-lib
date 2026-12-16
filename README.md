@@ -104,6 +104,9 @@ doesn't use them.
 - `instant = true` makes colours, glow and light jump instead of animating,
   for unit frames. `SetColors`, `SetGlow`, `SetLight` and `SetShown` do
   nothing when nothing changes, so a frame can call them on every event.
+- `thin = true` lets a box be shorter than two cells (about 17 to 27
+  texels): its top and bottom corners overlap and draw the walls, so it has
+  no side edges. A ProgressBar's track is one.
 - `overlay = false` draws the lines on the host's own OVERLAY layer, with no
   overlay frame: one frame less per box, for hosts with no child frames (aura
   icons without a cooldown swipe). `UI:Icon` takes it too.
@@ -141,7 +144,7 @@ option.
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor, tooltip })`, or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
 | Badge | `UI:Badge(parent, { text, color, textColor, height, style })`, then `:SetText(text)`, `:SetColor(color, textColor)`; a small label on a flat fill with its corners cut by a pixel, as wide as its text: levels, counts, chain steps |
-| ProgressBar | `UI:ProgressBar(parent, { width, height, value, max, color, track, text })`, then `:SetValue(value, max)`, `:GetValue()`, `:SetColor(color)`, `:SetText(text)`; two textures and a font string, no StatusBar; `text = true` shows "value / max" |
+| ProgressBar | `UI:ProgressBar(parent, { width, value, max, color, segments, milestones, text, thin })`, then `:SetValue(value, max)`, `:GetValue()`, `:SetColor(color)`, `:SetText(text)`, `:SetSegments(n)`, `:SetMilestones(list)`; the Slider's track, thin (18 texels) unless it shows text, filled by a texture (no StatusBar); `segments` divides it, `milestones` marks values and lights them once reached |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit, onArrow, onEnter, onEscape })` (onEnter/onEscape returning false keep the field as it is), `UI:SearchBox(parent, { width, placeholder, scopes = { { value, label } }, scope, onChange, onScopeChange })`, then `:SetScope(v)`, `:GetScope()`; the scope picker is a compact Select in the field's right end, behind a divider |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values`; an option with `font = path` shows its label in that font (row and button), `texture = path` (tinted by `textureColor`) a strip of that art behind it, for media pickers; `bare = true` (no border of its own) and `anchor = frame` (the list hangs under it) for a Select inside another control |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |

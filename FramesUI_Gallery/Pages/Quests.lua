@@ -8,7 +8,7 @@ right click), and a Diagram of the chosen quest's chain.
 local Pieces = LibStub("FramesUI-1.0").Pieces
 
 local LOG_WIDTH, LOG_HEIGHT, COLUMN, CHAIN_WIDTH, CHAIN_HEIGHT = 300, 470, 324, 600, 300
-local ZONE_HEIGHT, QUEST_HEIGHT, PAD = 24, 38, 6
+local ZONE_HEIGHT, QUEST_HEIGHT, PAD = 24, 42, 6
 local PLAYER_LEVEL = 20
 
 -- Blizzard's quest difficulty colours, by level against the player's.
@@ -76,9 +76,9 @@ local function QuestRow(UI)
 			row.text = UI:Text(row, { style = "body" })
 			row.text:SetPoint("LEFT", row.level:GetFrame(), "RIGHT", 6, 0)
 			row.text:SetPoint("RIGHT", row, "RIGHT", -(PAD + 30), 0)
-			row.bar = UI:ProgressBar(row, { height = 6, text = false })
-			row.bar:SetPoint("BOTTOMLEFT", PAD + 14, 6)
-			row.bar:SetPoint("BOTTOMRIGHT", -(PAD + 30), 6)
+			row.bar = UI:ProgressBar(row, {})
+			row.bar:SetPoint("BOTTOMLEFT", PAD + 14, 5)
+			row.bar:SetPoint("BOTTOMRIGHT", -(PAD + 30), 5)
 			row.icon = UI:Icon(row, { size = 24, border = false })
 			row.icon:SetPoint("RIGHT", -PAD, 0)
 		end,
@@ -87,6 +87,7 @@ local function QuestRow(UI)
 			row.level:SetColor(LevelColor(item.level), "onAccent")
 			row.text:SetText(item.name)
 			row.bar:SetValue(item.done, item.needed)
+			row.bar:SetSegments(item.needed)
 			row.bar:SetColor(item.done >= item.needed and "success" or nil)
 			row.icon:SetTexture(134400 + item.itemID % 7)
 			row.icon:SetTooltip({ itemID = item.itemID })
@@ -193,14 +194,18 @@ local function Parts(UI, page)
 	local heading = UI:Heading(page, { text = "Progress bars, badges and menus", level = 3 })
 	heading:SetPoint("TOPLEFT", COLUMN, -y)
 	local bars = {
+		{ value = 3, max = 8, segments = 8 },
+		{ value = 5, max = 10, milestones = { 3, 6, { value = 9, color = "success" } } },
 		{ value = 3, max = 8, text = true },
-		{ value = 8, max = 8, text = "Complete", color = "success" },
+		{ value = 8, max = 8, text = "Complete", color = "success", segments = 8 },
 		{ value = 0.35, max = 1, text = function(value) return math.floor(value * 100) .. "%" end, color = "danger" },
 	}
-	for index, spec in ipairs(bars) do
-		spec.width, spec.height = 180, 14
+	local top = y + 24
+	for _, spec in ipairs(bars) do
+		spec.width = 180
 		local bar = UI:ProgressBar(page, spec)
-		bar:SetPoint("TOPLEFT", COLUMN, -(y + 24 + (index - 1) * 22))
+		bar:SetPoint("TOPLEFT", COLUMN, -top)
+		top = top + bar:GetHeight() + 6
 	end
 	local badges = {
 		{ text = "33", color = LevelColor(33), textColor = "onAccent" },
