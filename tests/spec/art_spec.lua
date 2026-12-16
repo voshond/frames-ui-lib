@@ -1,6 +1,6 @@
 local Helpers = require("helpers")
 
-local ART = { "Rails.tga", "Shadows.tga", "Diamond.tga", "Atlas.lua" }
+local ART = { "Rails.tga", "Shadows.tga", "Diamond.tga", "Beam.tga", "BeamStrong.tga", "Atlas.lua" }
 
 -- An uncompressed 32-bit TGA: width, height and a pixel reader (grey, alpha).
 local function ReadTga(bytes)
@@ -42,6 +42,32 @@ describe("Generated border art #art", function()
 			os.remove(dir .. "/" .. file)
 		end
 		os.remove(dir)
+	end)
+
+	it("lights the whole beam edge with a tighter central hotspot", function()
+		local width, height, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Beam.tga"))
+		local function Alpha(x, y)
+			local _, alpha = pixel(x, y)
+			return alpha
+		end
+		local edge = height - 1
+		for x = 0, width - 1 do
+			assert.is_true(Alpha(x, edge) > 0)
+			assert.equals(0, Alpha(x, 0))
+		end
+		assert.is_true(Alpha(width / 2, edge) > 1.5 * Alpha(width / 4, edge))
+		assert.is_true(Alpha(width / 2, height / 2) < Alpha(0, edge))
+	end)
+
+	it("gives the strong beam a wider and deeper hotspot", function()
+		local _, _, normal = ReadTga(Helpers.ReadFile("FramesUI/Art/Beam.tga"))
+		local _, _, strong = ReadTga(Helpers.ReadFile("FramesUI/Art/BeamStrong.tga"))
+		local _, normalWidth = normal(32, 127)
+		local _, strongWidth = strong(32, 127)
+		local _, normalDepth = normal(64, 64)
+		local _, strongDepth = strong(64, 64)
+		assert.is_true(strongWidth > normalWidth)
+		assert.is_true(strongDepth > normalDepth)
 	end)
 
 	it("draws every opaque line texel in one grey, so pieces never step or stripe", function()
@@ -161,6 +187,11 @@ describe("Generated border art #art", function()
 		assert.is_true(Alpha("glow", line - 4) > 0)
 		assert.is_true(Alpha("outer", line + 4) > 0)
 		assert.equals(0, Alpha("glow", line + 4))
+		assert.equals(0, Alpha("glowInner", line - 4))
+		assert.is_true(Alpha("glowInner", line + 4) > 0)
+		for x = 0, span - 1 do
+			assert.equals(Alpha("glowBoth", x), Alpha("glow", x) + Alpha("glowInner", x))
+		end
 	end)
 
 	it("turns a side tab's bottom line down into the wall it stands on", function()

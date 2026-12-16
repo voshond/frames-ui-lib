@@ -15,6 +15,7 @@ segment separators, a tab's link to its header.
 		shine = true,                           -- a brighter line, for a rail that is a top edge itself
 		shadowColor = "category",               -- the shadow as added light in a colour token: a halo
 	})
+	rail:SetGlow(true, "accent", "inner", 0.8) -- inner is below or right of the line
 	rail:SetLight(true, "accent")               -- light running just below the line (right of a vertical one)
 
 A horizontal rail spans from the top-left corner of its first end piece to
@@ -63,6 +64,8 @@ function Rail:New(context, host, opts)
 	local rail = setmetatable({ context = context, host = host, opts = opts, id = nextId, textures = {} }, self)
 	assert(opts.axis == "h" or opts.axis == "v", "FramesUI: a rail needs axis \"h\" or \"v\"")
 	assert(opts.from and opts.to, "FramesUI: a rail needs from and to anchors")
+	rail.glows, rail.outline = {}, {}
+	Pieces.InitGlow(rail, "railGlow" .. nextId)
 	rail.borderToken = opts.border or "border"
 	context:Register(rail)
 	rail:Apply()
@@ -121,6 +124,14 @@ function Rail:Variant()
 	return (self.opts.shine and self.opts.axis == "h") and ".shine" or ""
 end
 
+-- Before directional glows, the glow shadow covered both sides of rail ends.
+local function ShadowTier(tier, name)
+	if tier == "glow" and (name:match("^end%.") or name:match("^fade%.") or name:match("^tee%.")) then
+		return "glowBoth"
+	end
+	return tier
+end
+
 function Rail:ApplyShadow(key, target, name, texel)
 	local tier = self.opts.shadow
 	local shadow = self.textures[key]
@@ -129,7 +140,7 @@ function Rail:ApplyShadow(key, target, name, texel)
 		return
 	end
 	shadow = shadow or self:Texture(key, "railShadow")
-	Pieces.SetShadow(shadow, tier, name)
+	Pieces.SetShadow(shadow, ShadowTier(tier, name), name)
 	Pieces.PlaceShadow(shadow, target, texel)
 	if self.opts.shadowColor then
 		-- A halo, added like a box's glow.
@@ -171,6 +182,10 @@ function Rail:ApplyLight(names, texel)
 	end
 end
 
+Rail.SetGlow = Pieces.SetGlow
+Rail.SetGlowMix = Pieces.SetGlowMix
+Rail.ApplyGlow = Pieces.ApplyGlow
+
 function Rail:Apply()
 	if self.released then return end
 	local opts = self.opts
@@ -200,11 +215,18 @@ function Rail:Apply()
 	Pieces.SetStrip(strip, opts.axis, self:Variant())
 	strip:Show()
 	self:ApplyShadow("stripShadow", strip, Pieces.StripShadow(opts.axis), texel)
-	self:ApplyLight({
+	local names = {
 		fromPiece = first and EndPiece(opts.axis, "from", fromStyle, fromBase),
 		toPiece = last and EndPiece(opts.axis, "to", toStyle, toBase),
 		strip = Pieces.StripShadow(opts.axis),
-	}, texel)
+	}
+	self:ApplyLight(names, texel)
+	for key in pairs(LIGHTS) do
+		local name = names[key]
+		self.outline[key] = name and { name = name, target = self.textures[key], texel = texel } or nil
+	end
+	self.glowPlaced = false
+	self:ApplyGlow()
 	self:ApplyColors()
 	if self.hidden then
 		for _, texture in pairs(self.textures) do texture:Hide() end
@@ -233,6 +255,10 @@ function Rail:SetShown(shown)
 	if shown then
 		self:Apply()
 	else
+		for _, glow in pairs(self.glows) do glow:Hide() end
+		if self.innerGlow then
+			for _, glow in pairs(self.innerGlow.glows) do glow:Hide() end
+		end
 		for _, texture in pairs(self.textures) do texture:Hide() end
 	end
 end
@@ -276,7 +302,7 @@ function Piece:Apply()
 	self.texture:SetSize(size, size)
 	self.texture:SetVertexColor(self.context:ColorRGBA(opts.border or "border"))
 	if self.shadow then
-		Pieces.SetShadow(self.shadow, opts.shadow, base)
+		Pieces.SetShadow(self.shadow, ShadowTier(opts.shadow, base), base)
 		Pieces.PlaceShadow(self.shadow, self.texture, texel)
 		self.shadow:SetVertexColor(0, 0, 0, 1)
 	end

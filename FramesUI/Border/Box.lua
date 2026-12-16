@@ -24,6 +24,7 @@ tooltip border's line and halo, on whole pixels.
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
+	box:SetHoverHalo(true)                         -- with hoverHalo = { style = "wide", intensity = 0.4 }
 	box:SetLight(true, "accent")                    -- light running inside the lines
 
 Corner styles:
@@ -127,11 +128,14 @@ function Box:New(context, host, opts)
 		if box.fill then box.fill:SetVertexColor(r, g, b, a) end
 		for _, notch in pairs(box.notches) do notch:SetVertexColor(r, g, b, a) end
 	end
-	box.writeGlow = function(r, g, b, a)
-		for _, glow in pairs(box.glows) do glow:SetVertexColor(r, g, b, a) end
-	end
+	Pieces.InitGlow(box, box.channels.glow)
 	box.writeLight = function(r, g, b, a)
 		for _, light in pairs(box.lights) do light:SetVertexColor(r, g, b, a) end
+	end
+	if box.opts.hoverHalo then
+		box.hoverPieces = {}
+		if box.opts.overlay ~= false then Pieces.Overlay(host):EnableMouse(false) end
+		host:HookScript("OnHide", function() box:SetHoverHalo(false) end)
 	end
 	context:Register(box)
 	box:Apply()
@@ -367,12 +371,58 @@ function Box:Apply()
 	if self.opts.overlay ~= false then Pieces.Overlay(self.host) end
 	self:ApplyFill(size, texel)
 	self:ApplyInset()
+	if self.hoverPieces then self:ApplyHoverHalo() end
 	self:ApplyColors()
 	-- The outline may have changed: the glow follows it again.
 	self.glowPlaced = false
 	self:ApplyGlow()
 	self:ApplyLight()
 	if self.shown == false then self:ShowPieces(false) end
+end
+
+local function PlaceBeam(box, key, edge, opts)
+	local beam = Owned(box, box.hoverPieces, key, "light")
+	Pieces.SetBeam(beam, edge)
+	beam:ClearAllPoints()
+	beam:SetAllPoints(box.fill)
+	local r, g, b, a = box.context:ColorRGBA(opts.color or "selected")
+	beam:SetVertexColor(r, g, b, opts.intensity or a)
+end
+
+-- Build during layout. Unit frames can then toggle the textures without
+-- measuring or changing the protected host during combat.
+function Box:ApplyHoverHalo()
+	local opts = self.opts.hoverHalo
+	if opts.beamEdge then
+		if opts.beamEdge == "topBottom" then
+			PlaceBeam(self, "beam", "top", opts)
+			PlaceBeam(self, "bottomBeam", "bottom", opts)
+		else
+			PlaceBeam(self, "beam", opts.beamEdge, opts)
+		end
+		self:SetHoverHalo(self.hoverShown)
+		return
+	end
+	local tier = opts.style == "wide" and "light" or "inset"
+	local r, g, b = self.context:ColorRGBA(opts.color or "hover")
+	for key, part in pairs(self.outline) do
+		local texture = Owned(self, self.hoverPieces, key, "light")
+		Pieces.SetShadow(texture, tier, part.name)
+		Pieces.PlaceShadow(texture, part.target, part.texel)
+		texture:SetVertexColor(r, g, b, opts.intensity or 0.4)
+	end
+	self:SetHoverHalo(self.hoverShown)
+end
+
+function Box:SetHoverHalo(shown)
+	if not self.hoverPieces then return end
+	self.hoverShown = shown == true and self.shown ~= false and not self.released
+	for key, texture in pairs(self.hoverPieces) do
+		local active = self.outline[key] ~= nil
+		local edge = self.opts.hoverHalo.beamEdge
+		if edge then active = key == "beam" or (edge == "topBottom" and key == "bottomBeam") end
+		texture:SetShown(self.hoverShown and active)
+	end
 end
 
 -- The inner shadow: each piece's halo in the inset tier, inside only.
@@ -391,49 +441,12 @@ function Box:ApplyInset()
 	end
 end
 
---[[
-A glow around the box: each piece's halo in the glow tier, tinted and added
-over the line, so it rises out of the line and follows chamfers and sharp
-corners. The glow art only covers the outside of the box, so a translucent
-fill never shows a second band inside. token: a colour token, the theme's
-accent by default.
-]]
-function Box:SetGlow(shown, token)
-	shown = shown == true
-	if shown == (self.glowShown == true) and (not token or token == self.glowToken) then return end
-	self.glowShown = shown
-	if token then self.glowToken = token end
-	if self.released then return end
-	self:ApplyGlow()
-end
+Box.SetGlow = Pieces.SetGlow
+Box.SetGlowMix = Pieces.SetGlowMix
+Box.PlaceGlow = Pieces.PlaceGlow
+Box.ApplyGlow = Pieces.ApplyGlow
 
--- The colour a glow or light moves to; Motion.Color reads it at once.
 local tint = {}
-
--- Lays the glow's pieces along the outline. Apply lays them again; a glow
--- turned on or off only changes colour.
-function Box:PlaceGlow()
-	for key, part in pairs(self.outline) do
-		local glow = Owned(self, self.glows, key, "glow")
-		Pieces.SetShadow(glow, "glow", part.name)
-		Pieces.PlaceShadow(glow, part.target, part.texel)
-		glow:SetBlendMode("ADD")
-		glow:SetShown(self.shown ~= false)
-	end
-	for key, glow in pairs(self.glows) do
-		if not self.outline[key] then glow:Hide() end
-	end
-	self.glowPlaced = true
-end
-
-function Box:ApplyGlow()
-	if not self.glowShown and not next(self.glows) then return end
-	if not self.glowPlaced then self:PlaceGlow() end
-	local color = self.context:Color(self.glowToken or "accent")
-	tint[1], tint[2], tint[3] = color[1], color[2], color[3]
-	tint[4] = self.glowShown and (color[4] or 1) * self.context.theme.glow.opacity or 0
-	Motion.Color(self.context, self.host, self.channels.glow, tint, self.writeGlow, self.opts.instant)
-end
 
 --[[
 Light running inside the lines, as inside Blizzard's chosen tabs: each
@@ -580,6 +593,7 @@ end
 -- Shows or hides every piece the box draws.
 function Box:ShowPieces(shown)
 	self.shown = shown
+	if not shown then self:SetHoverHalo(false) end
 	for _, list in ipairs({ self.corners, self.edges }) do
 		for key, texture in pairs(list) do
 			local visible = shown
@@ -590,6 +604,10 @@ function Box:ShowPieces(shown)
 	end
 	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
 	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
+	if self.innerGlow then
+		self.innerGlow.shown = shown
+		for key, texture in pairs(self.innerGlow.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
+	end
 	for key, texture in pairs(self.lights) do
 		texture:SetShown(shown and self.lightPlaced[key] == true)
 	end

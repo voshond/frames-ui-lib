@@ -310,25 +310,35 @@ function Pieces.SetHeaderBloomSide(texture, side)
 end
 
 --[[
-Light rising from an edge (Art/Bloom.tga, baked rising from the bottom),
+Light rising from an edge (Bloom and Beam, baked rising from the bottom),
 turned with texture coordinates so it rises from `from`: "bottom"
 (default), "top", "left" or "right". White, so tint it with
 SetVertexColor; added, so it brightens what is under it. Coordinates are
 the client's eight: top-left, bottom-left, top-right, bottom-right.
 ]]
-local BLOOM_COORDS = {
+local LIGHT_COORDS = {
 	bottom = { 0, 0, 0, 1, 1, 0, 1, 1 },
 	top = { 0, 1, 0, 0, 1, 1, 1, 0 },
 	left = { 0, 1, 1, 1, 0, 0, 1, 0 },
 	right = { 1, 0, 0, 0, 1, 1, 0, 1 },
 }
 
-function Pieces.SetBloom(texture, from)
-	local coords = BLOOM_COORDS[from or "bottom"]
-	if not coords then error("FramesUI: no bloom edge " .. tostring(from), 2) end
-	texture:SetTexture(FUI:Media(FUI.Atlas.bloom.file))
+local function SetLight(texture, from, art)
+	local coords = LIGHT_COORDS[from or "bottom"]
+	if not coords then error("FramesUI: no light edge " .. tostring(from), 2) end
+	texture:SetTexture(FUI:Media(art.file))
 	texture:SetBlendMode("ADD")
 	texture:SetTexCoord(unpack(coords))
+end
+
+function Pieces.SetBloom(texture, from)
+	SetLight(texture, from, FUI.Atlas.bloom)
+end
+
+function Pieces.SetBeam(texture, from, style)
+	local art = style == "strong" and FUI.Atlas.beamStrong or FUI.Atlas.beam
+	if style and style ~= "strong" then error("FramesUI: no beam style " .. tostring(style), 2) end
+	SetLight(texture, from, art)
 end
 
 -- A baked symbol of Art/Symbols.tga (scripts/bake-symbols.lua) by its
@@ -395,4 +405,91 @@ end
 
 function Pieces.IsHorizontal(kind)
 	return STRIPS[kind].horizontal == true
+end
+
+-- Box and Rail share one additive texture per outline piece. Prepare it
+-- before combat with SetGlow(true, token, side, 0) and instant = true.
+local GLOW = { outer = "glow", inner = "glowInner", both = "glowBoth" }
+local tint = {}
+
+function Pieces.InitGlow(owner, channel)
+	owner.glowChannel = channel
+	owner.writeGlow = function(r, g, b, a)
+		for _, glow in pairs(owner.glows) do glow:SetVertexColor(r, g, b, a) end
+	end
+end
+
+-- Omit side and opacity for the original outer glow at theme opacity.
+function Pieces.SetGlow(self, shown, token, side, opacity, mixed)
+	if self.released then return end
+	if self.innerGlow and not mixed then
+		Pieces.SetGlow(self.innerGlow, false, nil, "inner", 0)
+	end
+	local tier = assert(GLOW[side or "outer"], "FramesUI: invalid glow side")
+	if opacity then opacity = math.max(0, math.min(1, opacity)) end
+	shown = shown == true
+	token = token or self.glowToken
+	if shown == (self.glowShown == true) and token == self.glowToken
+		and tier == (self.glowTier or "glow") and opacity == self.glowOpacity then return end
+	-- All glow tiers use identical bounds. A side change only swaps UVs.
+	if self.glowPlaced and tier ~= self.glowTier then
+		for key, part in pairs(self.outline) do
+			Pieces.SetShadow(self.glows[key], tier, part.name)
+		end
+	end
+	self.glowShown, self.glowToken = shown, token
+	self.glowTier, self.glowOpacity = tier, opacity
+	self:ApplyGlow()
+end
+
+-- Independent inner and outer strengths use separate additive textures.
+function Pieces.SetGlowMix(self, shown, token, inner, outer)
+	if self.released then return end
+	assert(type(inner) == "number" and type(outer) == "number", "FramesUI: glow strengths must be numbers")
+	Pieces.SetGlow(self, shown, token, "outer", outer, true)
+	if not self.innerGlow then
+		local layer = {
+			host = self.host, context = self.context, opts = self.opts,
+			outline = self.outline, glows = {}, ApplyGlow = Pieces.ApplyGlow,
+		}
+		Pieces.InitGlow(layer, self.glowChannel .. "Inner")
+		self.innerGlow = layer
+	end
+	local layer = self.innerGlow
+	layer.shown, layer.hidden = self.shown, self.hidden
+	Pieces.SetGlow(layer, shown, token or self.glowToken, "inner", inner)
+end
+
+function Pieces.PlaceGlow(self)
+	for key, part in pairs(self.outline) do
+		local glow = self.glows[key]
+		if not glow then
+			glow = Pieces.Texture(self.host, "glow", self.opts.overlay == false)
+			self.glows[key] = glow
+		end
+		Pieces.SetShadow(glow, self.glowTier or "glow", part.name)
+		Pieces.PlaceShadow(glow, part.target, part.texel)
+		glow:SetBlendMode("ADD")
+		glow:SetShown(self.shown ~= false and not self.hidden)
+	end
+	for key, glow in pairs(self.glows) do
+		if not self.outline[key] then glow:Hide() end
+	end
+	self.glowPlaced = true
+end
+
+function Pieces.ApplyGlow(self)
+	if not self.glowShown and not next(self.glows) then return end
+	local place = not self.glowPlaced
+	if place then Pieces.PlaceGlow(self) end
+	local color = self.context:Color(self.glowToken or "accent")
+	tint[1], tint[2], tint[3] = color[1], color[2], color[3]
+	tint[4] = self.glowShown and (color[4] or 1) * (self.glowOpacity or self.context.theme.glow.opacity) or 0
+	FUI.Motion.Color(self.context, self.host, self.glowChannel, tint, self.writeGlow, self.opts.instant)
+	if self.innerGlow then
+		local layer = self.innerGlow
+		layer.shown, layer.hidden = self.shown, self.hidden
+		if place then layer.glowPlaced = false end
+		Pieces.ApplyGlow(layer)
+	end
 end

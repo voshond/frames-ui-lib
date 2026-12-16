@@ -187,6 +187,147 @@ local function Diamonds()
 	return host
 end
 
+local function RowBeams()
+	local FUI = Helpers.LoadLibrary()
+	FUI.motion = false
+	local UI = FUI:New("Beams")
+	local frame = CreateFrame("Frame", nil, UIParent)
+	frame:SetSize(656, 160)
+	frame:SetPoint("CENTER")
+	local background = frame:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(UI:ColorRGBA("background"))
+	for col, edge in ipairs({ "left", "right", "top", "bottom" }) do
+		for index, state in ipairs({ "Hover", "Selected", "Both" }) do
+			local nav = UI:NavList(frame, {
+				width = 150, height = 40, rowHeight = 40, beamEdge = edge,
+				items = { { id = "old" } }, value = index > 1 and "new" or nil,
+			})
+			nav:SetPoint("TOPLEFT", frame, "TOPLEFT", 10 + (col - 1) * 162, -10 - (index - 1) * 50)
+			nav:SetItems({ { id = "new", text = state .. " / " .. edge } })
+			local row = nav.rows[1]
+			if index ~= 2 then row:GetScript("OnEnter")(row) end
+		end
+	end
+	return frame
+end
+
+local function BeamComparison()
+	local FUI = Helpers.LoadLibrary()
+	local UI = FUI:New("BeamComparison")
+	local frame = CreateFrame("Frame", nil, UIParent)
+	frame:SetSize(656, 310)
+	frame:SetPoint("CENTER")
+	local background = frame:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(UI:ColorRGBA("background"))
+	for col, edge in ipairs({ "left", "right", "top", "bottom" }) do
+		for index = 1, 6 do
+			local selected = index % 3 ~= 1
+			local state = ({ "Hover", "Selected", "Both" })[(index - 1) % 3 + 1]
+			local style = index > 3 and "strong" or nil
+			local nav = UI:NavList(frame, {
+				width = 150, height = 40, rowHeight = 40, beamEdge = edge, beamStyle = style,
+				items = { { id = "old" } }, value = selected and "new" or nil,
+			})
+			nav:SetPoint("TOPLEFT", frame, "TOPLEFT", 10 + (col - 1) * 162, -10 - (index - 1) * 50)
+			nav:SetItems({ { id = "new", text = state .. " / " .. (style or "normal") } })
+			local row = nav.rows[1]
+			if index % 3 ~= 2 then row:GetScript("OnEnter")(row) end
+		end
+	end
+	return frame
+end
+
+-- Rows show the inner, outer and combined glow. Columns increase opacity.
+local function GlowGrid(size)
+	return function()
+		local UI = Helpers.LoadLibrary():New("GlowGrid", { border = { size = size } })
+		local root = CreateFrame("Frame", nil, UIParent)
+		root:SetSize(480, 420)
+		root:SetPoint("CENTER", UIParent)
+		for row, side in ipairs({ "inner", "outer", "both" }) do
+			for column, opacity in ipairs({ 0.25, 0.55, 1 }) do
+				local x, y = 24 + (column - 1) * 160, -16 - (row - 1) * 140
+				local button = UI:Button(root, { width = 112, height = 44, text = side .. " " .. opacity })
+				button:SetPoint("TOPLEFT", root, "TOPLEFT", x, y)
+				button:SetGlow(true, "accent", side, opacity)
+				local tab = CreateFrame("Frame", nil, root)
+				tab:SetSize(112, 52)
+				tab:SetPoint("TOPLEFT", root, "TOPLEFT", x, y - 64)
+				local box = UI:Box(tab, {
+					corners = { bl = "joinChamfer", br = "joinChamfer" }, open = { bottom = true },
+				})
+				box:SetGlow(true, "accent", side, opacity)
+				for _, edge in ipairs({ "left", "right" }) do
+					local left = edge == "left"
+					local point = left and "BOTTOMLEFT" or "BOTTOMRIGHT"
+					local rail = UI:Rail(tab, {
+						axis = "h", ends = "none",
+						from = { tab, point, left and -18 or 0, box:GetMetrics() },
+						to = { tab, point, left and 0 or 18, box:GetMetrics() },
+					})
+					rail:SetGlow(true, "accent", side, opacity)
+				end
+			end
+		end
+		return root
+	end
+end
+
+-- UnitFrame's default white wash sits above health. Use a fixture so the
+-- comparison does not require the separate unit-frames addon.
+local function HoverComparison(beams)
+	local UI = Helpers.LoadLibrary():New("HoverProof")
+	local root = CreateFrame("Frame", nil, UIParent)
+	root:SetSize(beams and 860 or 660, 340)
+	root:SetPoint("CENTER")
+	local function Text(parent, text, x, y)
+		local label = parent:CreateFontString(nil, "OVERLAY")
+		label:SetFont(UI:Font("label"))
+		label:SetText(text)
+		label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+	end
+	local styles = beams and { "wash", "top", "bottom", "topBottom" } or { "wash", "edge", "wide" }
+	local titles = beams and { "Current wash", "Top", "Bottom", "Top and bottom" } or { "Current wash", "Soft edge", "Wide fade" }
+	for column, style in ipairs(styles) do
+		local x = 65 + (column - 1) * 200
+		Text(root, titles[column], x, 6)
+		for row, intensity in ipairs(beams and { 0.22, 0.45, 0.65 } or { 0.2, 0.4, 0.6 }) do
+			local y = 30 + (row - 1) * 103
+			if column == 1 then Text(root, string.format("%.0f%%", intensity * 100), 8, y + 34) end
+			local halo = style ~= "wash" and { style = style, intensity = intensity }
+			if halo and beams then halo = { beamEdge = style, intensity = intensity } end
+			local button = UI:Button(root, {
+				width = 180, height = 34, text = "Accept", symbol = "check", hoverHalo = halo,
+			})
+			button:SetPoint("TOPLEFT", root, "TOPLEFT", x, -y)
+			button:GetFrame():RunScript("OnEnter")
+
+			local unit = CreateFrame("Button", nil, root)
+			unit:SetSize(180, 44)
+			unit:SetPoint("TOPLEFT", root, "TOPLEFT", x, -y - 43)
+			local box = UI:Box(unit, { hoverHalo = halo, instant = true })
+			box:SetGlow(true, { 1, 0.08, 0.02, 1 })
+			local health = unit:CreateTexture(nil, "ARTWORK")
+			health:SetPoint("TOPLEFT", box.fill, "TOPLEFT")
+			health:SetPoint("BOTTOMLEFT", box.fill, "BOTTOMLEFT")
+			health:SetWidth(124)
+			health:SetColorTexture(0.08, 0.44, 0.32, 1)
+			Text(unit, "Aethala", 12, 14)
+			Text(unit, "72%", 130, 14)
+			if halo then
+				box:SetHoverHalo(true)
+			else
+				local wash = unit:CreateTexture(nil, "OVERLAY")
+				wash:SetAllPoints(box.fill)
+				wash:SetColorTexture(1, 1, 1, 0.12)
+			end
+		end
+	end
+	return root
+end
+
 local function HeaderHalos()
 	local UI = Helpers.LoadGallery().UI
 	local list = UI:VirtualList(UIParent, {
@@ -204,7 +345,15 @@ end
 
 return {
 	{ name = "diamonds", build = Diamonds, options = { pad = 0, scale = SCALE } },
+	{ name = "beam-comparison", build = BeamComparison, options = { pad = 0, scale = SCALE } },
+	{ name = "row-beams", build = RowBeams, options = { pad = 0, scale = SCALE } },
+	{ name = "gallery-glow", build = Page("glow"), options = { pad = 24, scale = SCALE } },
+	{ name = "rail-glow", build = GlowGrid(12), options = { pad = 8, scale = SCALE } },
+	{ name = "rail-glow-large", build = GlowGrid(20), options = { pad = 8, scale = SCALE } },
+	{ name = "hover-comparison", build = function() return HoverComparison(false) end, options = { pad = 12, scale = SCALE } },
+	{ name = "hover-beams", build = function() return HoverComparison(true) end, options = { pad = 12, scale = SCALE } },
 	{ name = "header-halos", build = HeaderHalos, options = { pad = 12, scale = 2 * SCALE } },
+
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },

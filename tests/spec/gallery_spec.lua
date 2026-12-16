@@ -17,6 +17,18 @@ describe("Gallery addon #gallery", function()
 		assert.is_false(gallery.window:IsShown())
 	end)
 
+	it("updates the custom glow from both sliders", function()
+		local ns = Helpers.LoadGallery()
+		ns.Gallery:Show("glow")
+		local inner, outer = unpack(ns.Gallery.glowSliders)
+		assert.has_no_error(function()
+			inner:Change(0.75)
+			outer:Change(0.25)
+		end)
+		assert.equals(0.75, inner:GetValue())
+		assert.equals(0.25, outer:GetValue())
+	end)
+
 	it("switches every page between the grey, gold and bagsmith themes", function()
 		local ns = Helpers.LoadGallery()
 		for _, key in ipairs(ns.Gallery.order) do ns.Gallery:Show(key) end
