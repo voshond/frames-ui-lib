@@ -301,6 +301,28 @@ function Pieces.SetThumb(top, middle, bottom)
 	Slice(bottom, THUMB.bottom)
 end
 
+--[[
+The whole scroll_thumb pill (plain finish), unsliced: a SplitPanel rail's
+grip. lying = true turns it to lie along a horizontal rail. Its width is
+Pieces.PILL_ASPECT of its length.
+]]
+Pieces.PILL_ASPECT = (THUMB.right - THUMB.left) / (THUMB.bottom[2] - THUMB.top[1])
+
+function Pieces.SetPill(texture, lying)
+	local symbols = FUI.Atlas.symbols
+	local cell = symbols.finishes.plain.scroll_thumb
+	local x, y = cell[1] * symbols.cell, cell[2] * symbols.cell
+	local left, right = (x + THUMB.left) / symbols.width, (x + THUMB.right) / symbols.width
+	local top, bottom = (y + THUMB.top[1]) / symbols.height, (y + THUMB.bottom[2]) / symbols.height
+	texture:SetTexture(FUI:Media(symbols.file), nil, nil, "TRILINEAR")
+	if lying then
+		-- The pill's bottom on the left, its left side on top.
+		texture:SetTexCoord(left, bottom, right, bottom, left, top, right, top)
+	else
+		texture:SetTexCoord(left, right, top, bottom)
+	end
+end
+
 function Pieces.IsHorizontal(kind)
 	return STRIPS[kind].horizontal == true
 end

@@ -26,8 +26,8 @@ Panes side by side in a bordered box, split by rails the user drags.
 	split:SetPaneShown("info", false)          -- hide a pane and its rail; IsPaneShown(key)
 
 Each rail meets the box's walls in T junctions. It lights up under the
-mouse and takes the accent colour while dragged, and a short bar on its
-middle marks the grip. A drag moves the two panes beside the rail, each
+mouse and takes the accent colour while dragged, and a pill on its middle
+(the baked scroll_thumb symbol) marks the grip. A drag moves the two panes beside the rail, each
 within its min and max: a width in a horizontal split, a height in a
 vertical one (40 by default). The pane without a size takes what the others
 leave (the last pane when all have one), so resizing the box only resizes
@@ -54,9 +54,10 @@ local Pixel = FUI.Pixel
 
 local SplitPanel = FUI.Widget:Extend("SplitPanel")
 
-local MIN_PANE, HIT, GRIP_LENGTH, GRIP_TEXELS = 40, 8, 24, 3
--- Over the panes' own content and the rails' overlay (10 levels up).
-local HIT_LEVELS = 20
+local MIN_PANE, HIT, GRIP_LENGTH = 40, 8, 24
+-- How far above the rails' overlay the dividers sit: their grips draw over
+-- the rails, however high the overlay rises over the panes' content.
+local HIT_LEVELS = 2
 
 function SplitPanel:OnCreate(parent, opts)
 	local frame = CreateFrame("Frame", nil, parent)
@@ -91,7 +92,9 @@ end
 -- The rail between pane `index` and the next, and the button that drags it.
 function SplitPanel:CreateDivider(index)
 	local frame = self.frame
-	local divider = CreateFrame("Button", nil, frame)
+	-- On the rails' overlay, so the grip stays above its rail when the
+	-- overlay rises over the panes' content.
+	local divider = CreateFrame("Button", nil, FUI.Pieces.Overlay(frame))
 	divider.anchor = { frame, "TOPLEFT", 0, 0 }
 	divider.rail = self.context:Rail(frame, {
 		axis = self.horizontal and "v" or "h",
@@ -99,8 +102,9 @@ function SplitPanel:CreateDivider(index)
 		to = self.horizontal and { frame, "BOTTOMLEFT", 0, 0 } or { frame, "TOPRIGHT", 0, 0 },
 		ends = "tee", bases = { 3, 12 },
 	})
+	-- The grip: the baked scroll_thumb pill, along the rail.
 	divider.grip = divider:CreateTexture(nil, "ARTWORK")
-	divider.grip:SetColorTexture(1, 1, 1, 1)
+	FUI.Pieces.SetPill(divider.grip, not self.horizontal)
 	divider:RegisterForClicks("LeftButtonUp")
 	divider:SetScript("OnEnter", function()
 		if not divider.locked then divider.hover = true; self:ApplyState() end
@@ -332,9 +336,9 @@ function SplitPanel:PlaceDivider(divider, cell, middle, size)
 	local frame = self.frame
 	local _, texel = self.box:GetMetrics()
 	local lead, trail = self:Edges()
-	local grip = Pixel.Snap(frame, GRIP_TEXELS * texel)
+	local grip = Pixel.Snap(frame, GRIP_LENGTH * FUI.Pieces.PILL_ASPECT)
 	divider:ClearAllPoints()
-	divider:SetFrameLevel(frame:GetFrameLevel() + HIT_LEVELS)
+	divider:SetFrameLevel(divider:GetParent():GetFrameLevel() + HIT_LEVELS)
 	divider.grip:ClearAllPoints()
 	divider.grip:SetPoint("CENTER", divider, "CENTER", 0, 0)
 	if self.horizontal then

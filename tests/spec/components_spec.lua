@@ -2311,3 +2311,32 @@ describe("SplitPanel fixed panes #components", function()
 		assert.is_true(State(outer.dividers[1].grip).shown)
 	end)
 end)
+
+describe("SplitPanel grip #components", function()
+	it("marks a rail's grip with the baked pill, lying along horizontal rails", function()
+		local FUI, UI = Setup()
+		local panes = { { key = "a", size = 150 }, { key = "b" } }
+		local standing = UI:SplitPanel(UIParent, { width = 400, height = 300, panes = panes })
+		local grip = standing.dividers[1].grip
+		assert.equals(FUI:Media("Symbols"), State(grip).texture)
+		assert.equals(4, #State(grip).texCoords)
+		assert.is_true(math.abs(grip:GetWidth() - grip:GetHeight() * FUI.Pieces.PILL_ASPECT) < 0.75)
+		local lying = UI:SplitPanel(UIParent, {
+			orientation = "vertical", width = 400, height = 300, panes = { { key = "a", size = 150 }, { key = "b" } },
+		})
+		local turned = lying.dividers[1].grip
+		assert.equals(8, #State(turned).texCoords)
+		assert.is_true(turned:GetWidth() > turned:GetHeight())
+	end)
+
+	it("keeps the grip above its rail however high the rails' overlay rises", function()
+		local _, UI = Setup()
+		local split = UI:SplitPanel(UIParent, { width = 400, height = 300, panes = { { key = "a", size = 150 }, { key = "b" } } })
+		-- Content in a pane lifts the split's overlay above itself.
+		UI:Button(split:GetPane("a"), { text = "Deep" })
+		split:Layout()
+		local divider = split.dividers[1]
+		local overlay = divider.rail.textures.strip:GetParent()
+		assert.is_true(divider:GetFrameLevel() > overlay:GetFrameLevel())
+	end)
+end)
