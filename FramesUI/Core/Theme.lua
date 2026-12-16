@@ -52,6 +52,8 @@ Theme.defaults = {
 		closeFill = { 0.24, 0.25, 0.28, 1 },
 		closeFillHover = { 0.32, 0.33, 0.37, 1 },
 		danger = { 1, 0.35, 0.3, 1 },
+		-- Done: a full progress bar, a finished step.
+		success = { 0.3, 0.75, 0.35, 1 },
 		-- A Toggle's track: green when on, red when off.
 		toggleOn = { 0.2, 0.52, 0.27, 1 },
 		toggleOnHover = { 0.25, 0.61, 0.32, 1 },
@@ -238,6 +240,23 @@ Theme.defaults = {
 		gutter = "sunken", rail = "borderDisabled", thumb = "border", thumbHover = "borderHover",
 		stepper = { normal = "textMuted", hover = "heading", pressed = "accent", disabled = "textDisabled" },
 	},
+	-- A ContextMenu: its rows take theme.option; titles, separators, the
+	-- tick of a checked item and the arrow of an item with a submenu.
+	menu = { title = "category", separator = "borderDisabled", check = "accent", arrow = "textMuted", disabled = "textDisabled" },
+	-- A VirtualList: the wash under the mouse, the chosen row's fill and bar.
+	virtual = { hover = "hover", selected = "selected", marker = "accent" },
+	-- A ProgressBar: its track (the Slider's), the filled part, its text,
+	-- the dividers between segments, and a milestone before and after the
+	-- value reaches it.
+	progress = {
+		track = { fill = "background", border = "borderDisabled" }, fill = "accent", text = "heading",
+		divider = "borderDisabled", milestone = "borderHover", reached = "heading",
+	},
+	-- A Badge: its fill and text when the caller gives none.
+	badge = { fill = "surfaceHover", text = "heading" },
+	-- A Diagram: its background (transparent: what it sits on shows), and
+	-- the connectors between nodes, width in canvas units at zoom 1.
+	diagram = { fill = "transparent", line = "border", width = 2 },
 	-- The glow around selected and focused controls (its reach is in the art).
 	glow = { opacity = 0.55 },
 	-- duration: colour fades and scrolls. slide: the spring a SegmentButton's

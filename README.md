@@ -104,6 +104,9 @@ doesn't use them.
 - `instant = true` makes colours, glow and light jump instead of animating,
   for unit frames. `SetColors`, `SetGlow`, `SetLight` and `SetShown` do
   nothing when nothing changes, so a frame can call them on every event.
+- `thin = true` lets a box be shorter than two cells (about 17 to 27
+  texels): its top and bottom corners overlap and draw the walls, so it has
+  no side edges. A ProgressBar's track is one.
 - `overlay = false` draws the lines on the host's own OVERLAY layer, with no
   overlay frame: one frame less per box, for hosts with no child frames (aura
   icons without a cooldown swipe). `UI:Icon` takes it too.
@@ -139,7 +142,9 @@ option.
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
-| Icon | `UI:Icon(parent, { texture, size, count, borderColor })`, or `{ symbol, finish, color, border = false }` for a baked symbol |
+| Icon | `UI:Icon(parent, { texture, size, count, borderColor, tooltip })`, or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
+| Badge | `UI:Badge(parent, { text, color, textColor, height, style })`, then `:SetText(text)`, `:SetColor(color, textColor)`; a small label on a flat fill with its corners cut by a pixel, as wide as its text: levels, counts, chain steps |
+| ProgressBar | `UI:ProgressBar(parent, { width, value, max, color, segments, milestones, text, thin })`, then `:SetValue(value, max)`, `:GetValue()`, `:SetColor(color)`, `:SetText(text)`, `:SetSegments(n)`, `:SetMilestones(list)`; the Slider's track, thin (18 texels) unless it shows text, filled by a texture (no StatusBar); `segments` divides it, `milestones` marks values and lights them once reached |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit, onArrow, onEnter, onEscape })` (onEnter/onEscape returning false keep the field as it is), `UI:SearchBox(parent, { width, placeholder, scopes = { { value, label } }, scope, onChange, onScopeChange })`, then `:SetScope(v)`, `:GetScope()`; the scope picker is a compact Select in the field's right end, behind a divider |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values`; an option with `font = path` shows its label in that font (row and button), `texture = path` (tinted by `textureColor`) a strip of that art behind it, for media pickers; `bare = true` (no border of its own) and `anchor = frame` (the list hangs under it) for a Select inside another control |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
@@ -149,6 +154,9 @@ option.
 | Toggle | `UI:Toggle(parent, { label, value, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetEnabled(b)`; a switch smaller than a SegmentButton, green on and red off, its knob sliding on the theme's spring |
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max, fixed } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)`, `:SetPaneShown(key, shown)` (a hidden pane and its rail go away; the others take the room), `:IsPaneShown(key)`; a `fixed` pane's rails don't drag and only `SetSizes` sizes it |
+| VirtualList | `UI:VirtualList(parent, { width, height, rowTypes = { [type] = { height, header, highlight, create(row, list), bind(row, item, list) } }, items, selected, onClick, onRightClick, onEnter, onLeave, onToggle })`, then `:SetItems(items)`, `:ScrollToItem(item)`, `:SetSelected(item)`, `:SetCollapsed(item, collapsed)`, `:RefreshItem(item)`, `:Rebind()`, `:GetRow(item)`; rows of the caller's own types, pooled per type, made only for what is in view |
+| ContextMenu | `UI:OpenMenu(items, { anchor, point, relativePoint, x, y })` (at the cursor without an anchor), `UI:CloseMenu()`, `UI:IsMenuOpen()`, `UI:AttachMenu(target, items)` (a right click on a widget or frame; items may be a `function(target)`); items `{ text, icon, checked, disabled, isTitle, separator, submenu, onClick(item, menu), keepOpen, tooltip }` |
+| Diagram | `UI:Diagram(parent, { width, height, minZoom, maxZoom, padding, unit, onNodeClick, onNodeEnter, onNodeLeave, onZoom })`, then `:SetGraph({ nodes = { { id, x, y, width, height } }, links = { { from, to, color } } }, { create(frame), bind(frame, node) }, { fit, focus })`, `:SetZoom(zoom)`, `:GetZoom()`, `:CenterOn(id)`, `:Fit()`, `:ScrollTo(x, y)`, `:GetNodeFrame(id)`, `:Rebind()`; a canvas of nodes joined by elbow lines that pans and zooms |
 | ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)`; its bar is a darker gutter with arrow steppers, a rail and a three-sliced thumb |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
@@ -242,9 +250,43 @@ eases it three lines at a time. A 4-unit bar on the right shows while the
 content is taller than the area: drag its thumb, or click its track to move
 a page. The content is as wide as the area, less the bar while it shows.
 `area:Fit(list)` keeps the content as tall as a widget, so a List, a column
-of Checkboxes or any other content scrolls. A ScrollArea draws no border,
+of Checkboxes or any other content scrolls. A scroll step costs the client
+four calls: the content's height (twice), the offset and the thumb's point;
+the arrows recolour only at the ends of the range. A ScrollArea draws no border,
 because a scroll frame clips the border's overlay too: put a Box on a frame
 around it, as the gallery's Windows page does.
+
+A VirtualList makes only the rows in view, from row types the caller
+defines: each type has a height, `create(row)` (once per pooled row) and
+`bind(row, item)`. Rows sit at fixed places in the scrolled content, so a
+scroll step that brings no row in or out makes no client call. A row that
+comes in takes the row that showed the same item last when that row is
+free, binds only when its item changed, and is anchored again only when its
+place changed. Items are matched by identity: `SetItems` with the same
+tables binds nothing again. A header (`item.header`, or `header = true` on
+its type) with `collapsed = true` hides the items after it up to the next
+header of its `level` or less. A left click on a header turns it, after
+`onToggle`, which can refuse by returning false. The list writes
+`item.collapsed` on the caller's item.
+
+A ContextMenu opens at the cursor or under an anchor, with submenus that
+open on hover. A click outside, Escape or a choice closes it. Each context
+has one menu: its frames and rows are made once and reused by every menu
+after. `checked = true` or `false` gives the menu a tick column; a
+`checked` function is asked on every opening, and again after a
+`keepOpen` click.
+
+A Diagram is a canvas of node frames the caller lays out (x, y, width and
+height in canvas units, y downwards) and binds. Links are elbows: down
+from the parent's bottom middle, across, and down into the child's top
+middle, and a parent's children share the turn. The wheel scrolls,
+Shift+wheel scrolls sideways, Ctrl+wheel zooms around the cursor, and a
+drag on the background or a node pans; a press that dragged is no click.
+`SetGraph` fits the whole graph into the pane, never past zoom 1 nor below
+`minZoom`, and `focus` centres a node after. The canvas is scaled, so node
+content zooms with it: boxes in nodes measure again in `onZoom`
+(`box:Apply()`) to stay on whole pixels. Like a ScrollArea it clips and
+draws no border of its own.
 
 A SplitPanel puts panes side by side (or top to bottom with `orientation =
 "vertical"`) with a rail between each pair, which the user drags. A rail
@@ -302,7 +344,7 @@ style) in the manifest and run the bake. It downloads the SVG into
 data in the manifest too. The bake needs `rsvg-convert`, ImageMagick and
 `curl`.
 
-Planned next: pills, sidebars, icon grids, sliders and tooltips.
+Planned next: sidebars and icon grids.
 
 ## Development
 

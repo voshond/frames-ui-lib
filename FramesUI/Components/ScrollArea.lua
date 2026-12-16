@@ -127,17 +127,24 @@ function ScrollArea:ApplyState()
 	for _, texture in ipairs({ thumb.top, thumb.middle, thumb.bottom }) do texture:SetVertexColor(r, g, b, a) end
 	self.bar.fill:SetVertexColor(self.context:ColorRGBA(styles.gutter))
 	self.rail:SetColor(styles.rail)
+	-- The theme may have changed: colour the arrows again.
+	self.up.token, self.down.token = nil, nil
 	self:StyleSteppers()
 end
 
 -- An arrow is disabled at its end of the range.
-function ScrollArea:StyleSteppers()
+function ScrollArea:StyleSteppers(range)
 	local styles = self.context.theme.scroll.stepper
-	local range = self:GetRange()
+	range = range or self:GetRange()
 	for _, button in ipairs({ self.up, self.down }) do
 		local atEnd = (button == self.up and self.offset <= 0) or (button == self.down and self.offset >= range)
 		local name = (atEnd and "disabled") or (button.pressed and "pressed") or (button.hover and "hover") or "normal"
-		button.icon:SetVertexColor(self.context:ColorRGBA(styles[name]))
+		-- Scroll steps call this; a colour that stays costs nothing.
+		local token = styles[name]
+		if button.token ~= token then
+			button.token = token
+			button.icon:SetVertexColor(self.context:ColorRGBA(token))
+		end
 	end
 end
 
@@ -153,6 +160,8 @@ function ScrollArea:Layout()
 	self.scroll:ClearAllPoints()
 	self.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
 	self.scroll:SetSize(view, height)
+	-- Scroll steps read these instead of asking the client.
+	self.viewHeight = height
 	self.content:SetWidth(view)
 	local bar = self.bar
 	bar:ClearAllPoints()
@@ -169,7 +178,8 @@ function ScrollArea:Layout()
 	local track = self.track
 	track:ClearAllPoints()
 	track:SetPoint("TOP", bar, "TOP", 0, -(PAD + GUTTER + GAP))
-	track:SetSize(GUTTER, math.max(0, height - 2 * (PAD + GUTTER + GAP)))
+	self.trackHeight = math.max(0, height - 2 * (PAD + GUTTER + GAP))
+	track:SetSize(GUTTER, self.trackHeight)
 	self.thumb:SetFrameLevel(bar:GetFrameLevel() + THUMB_LEVELS)
 	self.laying = false
 	-- The content may have shrunk under the offset.
@@ -203,7 +213,7 @@ end
 
 -- How far the content scrolls: 0 when it fits.
 function ScrollArea:GetRange()
-	return math.max(0, self:GetContentHeight() - (self.scroll:GetHeight() or 0))
+	return math.max(0, self:GetContentHeight() - (self.viewHeight or self.scroll:GetHeight() or 0))
 end
 
 function ScrollArea:GetScroll()
@@ -256,25 +266,28 @@ end
 function ScrollArea:WriteOffset(offset)
 	offset = math.max(0, offset)
 	self.scroll:SetVerticalScroll(offset)
-	self:PlaceThumb(offset)
-	self:StyleSteppers()
+	local content = self:GetContentHeight()
+	local range = math.max(0, content - (self.viewHeight or 0))
+	self:PlaceThumb(offset, content, range)
+	self:StyleSteppers(range)
 	if self.opts.onScroll then self.opts.onScroll(self, offset) end
 end
 
 -- The thumb: as tall as the view's share of the content, as far down the
 -- rail as the offset is through the range. Its ends keep their shape; the
 -- middle stretches between them.
-function ScrollArea:PlaceThumb(offset)
-	local track = self.track:GetHeight() or 0
-	local content = self:GetContentHeight()
+function ScrollArea:PlaceThumb(offset, content, range)
+	local track = self.trackHeight or 0
 	if content <= 0 then return end
-	local thumbHeight = math.min(track, math.max(MIN_THUMB, track * (self.scroll:GetHeight() or 0) / content))
-	local range = self:GetRange()
+	local thumbHeight = math.min(track, math.max(MIN_THUMB, track * (self.viewHeight or 0) / content))
 	local ratio = range > 0 and math.min(1, offset / range) or 0
 	self.thumbTravel = track - thumbHeight
 	local thumb = self.thumb
-	thumb:ClearAllPoints()
+	-- Its one point moves on every scroll step; its slices only when its
+	-- height changes.
 	thumb:SetPoint("TOP", self.track, "TOP", 0, -self.thumbTravel * ratio)
+	if thumb.height == thumbHeight then return end
+	thumb.height = thumbHeight
 	thumb:SetSize(THUMB_WIDTH, thumbHeight)
 	local cap = math.min(thumbHeight / 2, THUMB_WIDTH * Pieces.THUMB_END)
 	thumb.top:ClearAllPoints()

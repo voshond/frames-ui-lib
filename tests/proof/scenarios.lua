@@ -123,6 +123,44 @@ local function SideTab(state, preset)
 	end
 end
 
+-- The Quests page with a quest's menu open at the cursor, its submenu out.
+local function QuestMenuOpen()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("quests")
+	local log = ns.Gallery.questLog
+	local item = log:GetItems()[3]
+	local row = log:GetRow(item)
+	Helpers.Mock.cursor.x, Helpers.Mock.cursor.y = 460, 520
+	row:GetScript("OnClick")(row, "RightButton")
+	local menu = ns.UI.menu
+	local window = ns.Gallery.window:GetFrame()
+	-- The menu belongs to UIParent; it moves under the window for the
+	-- picture, above the window's frames (the proof draws no strata).
+	menu.frame:SetParent(window)
+	menu.levels[1]:ClearAllPoints()
+	menu.levels[1]:SetPoint("TOPLEFT", window, "TOPLEFT", 560, -440)
+	menu.levels[1].rows[4]:RunScript("OnEnter")
+	local base = window:GetFrameLevel() + 200
+	menu.frame:SetFrameLevel(base)
+	for depth, level in ipairs(menu.levels) do
+		level:SetFrameLevel(base + depth * 20)
+		level.box:Apply()
+		for _, menuRow in ipairs(level.rows) do menuRow:SetFrameLevel(base + depth * 20 + 1) end
+	end
+	return window
+end
+
+-- The Quests page with its log scrolled and a zone folded, the chain zoomed out.
+local function QuestsMoved()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("quests")
+	local log = ns.Gallery.questLog
+	log:SetCollapsed(log:GetItems()[1], true)
+	log.area:ScrollTo(60, true)
+	ns.Gallery.chain:SetZoom(0.6, true)
+	return ns.Gallery.window:GetFrame()
+end
+
 return {
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
@@ -151,6 +189,10 @@ return {
 	{ name = "navlist-in-box", build = NavInBox, options = { pad = 12, scale = 4 * SCALE } },
 	{ name = "gallery-settings-scope-open", build = ScopeOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-fonts-open", build = MediaOpen(1), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-quests", build = Page("quests"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-quests-gold", build = Page("quests", "gold"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-quests-menu-open", build = QuestMenuOpen, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-quests-moved", build = QuestsMoved, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-textures-open", build = MediaOpen(2), options = { pad = 24, scale = SCALE } },
 	-- Four proof pixels per screen pixel, to check the join texel by texel.
 	{ name = "side-tab-open", build = SideTab("open"), options = { pad = 24, scale = 4 * SCALE } },
