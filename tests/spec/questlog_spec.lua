@@ -1055,3 +1055,47 @@ describe("Diagram #components", function()
 		assert.same(UI.theme.colors.border, State(Strokes(diagram)[2]).vertexColor)
 	end)
 end)
+
+describe("Row beams #components", function()
+	it("suppresses native hover on selection and restores it on reuse", function()
+		local FUI, UI = Setup()
+		assert.is_false(FUI.motion)
+		local first, nextItem = { type = "quest" }, { type = "quest" }
+		local list = UI:VirtualList(UIParent, {
+			beamEdge = "left", rowTypes = { quest = UI:NavItemRow() },
+			items = { first }, selected = first,
+		})
+		local row = list:GetRow(first)
+		assert.is_true(row.selectedFill:IsShown())
+		assert.is_false(row.marker:IsShown())
+		assert.is_false(row.highlight:IsShown())
+		list:SetItems({ nextItem })
+		assert.equals(row, list:GetRow(nextItem))
+		assert.is_false(row.selectedFill:IsShown())
+		assert.is_true(row.highlight:IsShown())
+		list:SetSelected(nextItem)
+		UI:SetTheme({ preset = "gold" })
+		assert.same(UI.theme.colors.selected, State(row.selectedFill).vertexColor)
+		assert.is_false(row.highlight:IsShown())
+		list:SetSelected(nil)
+		assert.is_true(row.highlight:IsShown())
+	end)
+
+	it("uses one tint for a hovered selection and clears it on a header", function()
+		local _, UI = Setup()
+		local nav = UI:NavList(UIParent, {
+			beamEdge = "bottom", items = { { id = "a" } }, value = "a",
+		})
+		local row = nav.rows[1]
+		local tint = State(row.wash).vertexColor
+		row:GetScript("OnEnter")(row)
+		assert.same(UI.theme.colors.selected, tint)
+		assert.same(tint, State(row.wash).vertexColor)
+		assert.is_false(row.marker:IsShown())
+		nav:SetItems({ { id = "b" } })
+		assert.same(UI.theme.colors.hover, State(row.wash).vertexColor)
+		nav:SetItems({ { id = "header", header = true } })
+		assert.equals(row, nav.rows[1])
+		assert.is_false(row.wash:IsShown())
+	end)
+end)

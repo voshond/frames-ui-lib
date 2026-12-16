@@ -2,6 +2,9 @@ local FUI = LibStub("FramesUI-1.0")
 if not FUI.__building then return end
 
 --[[
+Optional beamEdge = "left", "right", "top" or "bottom" replaces flat
+hover and selection with directional light. The beam replaces the left bar. Selection wins on hover.
+
 A sidebar list to pick a page from, as in Blizzard's settings: gold
 category headers with their entries under them.
 
@@ -183,8 +186,7 @@ function NavList:NewRow(parent)
 	row.fill:SetAllPoints()
 	row.fill:SetColorTexture(1, 1, 1, 1)
 	row.wash = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-	row.wash:SetAllPoints()
-	row.wash:SetColorTexture(1, 1, 1, 1)
+	FUI.Highlight.RowTexture(row.wash, self.opts.beamEdge)
 	row.wash:SetVertexColor(1, 1, 1, 0)
 	row.marker = row:CreateTexture(nil, "ARTWORK")
 	row.marker:SetColorTexture(1, 1, 1, 1)
@@ -330,9 +332,10 @@ function NavList:StyleRow(row)
 		or (self.state.disabled and styles.disabled)
 		or (row.hover and styles.hover)
 		or styles.normal
-	row.fill:SetVertexColor(context:ColorRGBA(style.fill))
+	local beam = self.opts.beamEdge and not item.header
+	row.fill:SetVertexColor(context:ColorRGBA(beam and styles.normal.fill or style.fill))
 	row.text:SetTextColor(context:ColorRGBA(style.text))
-	row.marker:SetShown(selected)
+	row.marker:SetShown(selected and not self.opts.beamEdge)
 	row.marker:SetVertexColor(context:ColorRGBA(styles.selected.marker))
 	-- Pooled rows switch between headers and entries: clear the shadow too.
 	if item.header and styles.header.shadow then
@@ -350,7 +353,13 @@ function NavList:StyleRow(row)
 		local r, g, b = context:ColorRGBA(self.opts.backing or styles.header.backing)
 		row.backing:SetVertexColor(r, g, b, 1)
 	end
-	FUI.Highlight.SetWash(context, row.wash, row.hover and not item.header and not self.state.disabled)
+	local hovered = row.hover and not item.header and not self.state.disabled
+	if self.opts.beamEdge then
+		row.wash:SetShown(selected or hovered or false)
+		row.wash:SetVertexColor(context:ColorRGBA(selected and styles.selected.fill or "hover"))
+	else
+		FUI.Highlight.SetWash(context, row.wash, hovered)
+	end
 	if row.parent then
 		local collapsed = self.collapsed[item.id]
 		FUI.Pieces.SetSymbol(row.toggle.icon, collapsed and "keyboard_arrow_down" or "keyboard_arrow_up", "plain")

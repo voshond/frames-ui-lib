@@ -2,6 +2,9 @@ local FUI = LibStub("FramesUI-1.0")
 if not FUI.__building then return end
 
 --[[
+Optional beamEdge = "left", "right", "top" or "bottom" replaces flat
+hover and selection with directional light. The beam replaces the left bar. Selection wins on hover.
+
 A long list that only makes the rows in view, with row types of the
 caller's own: a quest log, a bag, a roster.
 
@@ -240,7 +243,10 @@ function VirtualList:Place(item, top, height)
 	if row.isSelected ~= selected then
 		row.isSelected = selected
 		row.selectedFill:SetShown(selected)
-		row.marker:SetShown(selected)
+		row.marker:SetShown(selected and not self.opts.beamEdge)
+		-- Let the client track hover across recycled rows, but suppress
+		-- its HIGHLIGHT layer while the selection beam is visible.
+		if self.opts.beamEdge and row.highlight then row.highlight:SetShown(not selected) end
 	end
 	if not row.visible then
 		row.visible = true
@@ -285,8 +291,7 @@ function VirtualList:NewRow(name)
 	row.type = name
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row.selectedFill = row:CreateTexture(nil, "BACKGROUND", nil, -8)
-	row.selectedFill:SetAllPoints()
-	row.selectedFill:SetColorTexture(1, 1, 1, 1)
+	FUI.Highlight.RowTexture(row.selectedFill, self.opts.beamEdge)
 	row.selectedFill:Hide()
 	row.marker = row:CreateTexture(nil, "BACKGROUND", nil, -7)
 	row.marker:SetColorTexture(1, 1, 1, 1)
@@ -298,8 +303,7 @@ function VirtualList:NewRow(name)
 	if rowType.highlight ~= false then
 		-- The client shows a Button's HIGHLIGHT layer under the mouse by itself.
 		row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
-		row.highlight:SetAllPoints()
-		row.highlight:SetColorTexture(1, 1, 1, 1)
+		FUI.Highlight.RowTexture(row.highlight, self.opts.beamEdge)
 	end
 	row:SetScript("OnClick", function(_, mouseButton) self:Click(row, mouseButton) end)
 	if self.opts.onDoubleClick then

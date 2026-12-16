@@ -169,7 +169,33 @@ local function QuestsMoved()
 	return ns.Gallery.window:GetFrame()
 end
 
+local function RowBeams()
+	local FUI = Helpers.LoadLibrary()
+	FUI.motion = false
+	local UI = FUI:New("Beams")
+	local frame = CreateFrame("Frame", nil, UIParent)
+	frame:SetSize(656, 160)
+	frame:SetPoint("CENTER")
+	local background = frame:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(UI:ColorRGBA("background"))
+	for col, edge in ipairs({ "left", "right", "top", "bottom" }) do
+		for index, state in ipairs({ "Hover", "Selected", "Both" }) do
+			local nav = UI:NavList(frame, {
+				width = 150, height = 40, rowHeight = 40, beamEdge = edge,
+				items = { { id = "old" } }, value = index > 1 and "new" or nil,
+			})
+			nav:SetPoint("TOPLEFT", frame, "TOPLEFT", 10 + (col - 1) * 162, -10 - (index - 1) * 50)
+			nav:SetItems({ { id = "new", text = state .. " / " .. edge } })
+			local row = nav.rows[1]
+			if index ~= 2 then row:GetScript("OnEnter")(row) end
+		end
+	end
+	return frame
+end
+
 return {
+	{ name = "row-beams", build = RowBeams, options = { pad = 0, scale = SCALE } },
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },
