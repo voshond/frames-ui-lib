@@ -1865,7 +1865,7 @@ describe("NavList #components", function()
 	it("stands headers on a rail with light rising from it, and pins the section's header to the top", function()
 		local _, UI = Setup()
 		local colors = UI.theme.colors
-		local nav = UI:NavList(UIParent, { items = Items(12), height = 200, rowHeight = 20 })
+		local nav = UI:NavList(UIParent, { haloSide = "left", items = Items(12), height = 200, rowHeight = 20 })
 		local header = RowOf(nav, "c1")
 		assert.equals(28, header:GetHeight())
 		assert.equals(20, RowOf(nav, "1.1"):GetHeight())
@@ -1884,6 +1884,7 @@ describe("NavList #components", function()
 		-- Section 2 starts at row 12 (top 228); at 250 its header has scrolled away.
 		nav.area:ScrollTo(250, true)
 		assert.is_true(State(nav.sticky).shown)
+		assert.same({ 0.5, 1, 0, 1 }, State(nav.sticky.bloom).texCoords)
 		assert.equals("Category 2", State(nav.sticky.text).text)
 		local background = colors.background
 		assert.same({ background[1], background[2], background[3], 1 }, State(nav.sticky.backing).vertexColor)
