@@ -10,6 +10,7 @@ A checkbox with a label; the whole row is clickable.
 		checked = true,
 		onChange = function(checkbox, checked) end,
 	})
+	UI:Checkbox(row, { compact = true, checked = true, onChange = ... })   -- a CheckMark, for list rows
 
 The box lights up on hover and darkens while pressed (theme.checkbox). The
 tick is Blizzard's own, the addon list's checkmark-minimal. With width, the
@@ -19,6 +20,12 @@ description stacks under the label (Widget:LayoutRow).
 local State = FUI.State
 
 local Checkbox = FUI.Widget:Extend("Checkbox")
+
+-- compact = true: a CheckMark (the box alone, cheap enough for list rows).
+function Checkbox:New(context, parent, opts)
+	if opts and opts.compact then return FUI.Widgets.CheckMark:New(context, parent, opts) end
+	return FUI.Widget.New(self, context, parent, opts)
+end
 
 local LABEL_GAP = 8
 -- Lists line their numbers and bullets up with a check list's labels.

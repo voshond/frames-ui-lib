@@ -20,6 +20,7 @@ Components/Divider.lua
 Components/Panel.lua
 Components/Button.lua
 Components/Checkbox.lua
+Components/CheckMark.lua
 Components/Icon.lua
 Components/ScrollArea.lua
 Components/Input.lua
