@@ -49,15 +49,9 @@ local TIERS = {
 	{ name = "glow", peak = 0.7, reach = 7, outside = true },
 	-- Only inside a box: a soft bevel under the line, over the fill.
 	{ name = "inset", peak = 0.5, reach = 4, inside = true },
-	-- Only inside: light radiating from the line deep into the box (Box/Rail
-	-- SetLight), as inside Blizzard's chosen tabs; under a rail it falls
-	-- below the line. It drops fast and leaves a long, faint tail: peak fades
-	-- over spread texels, core is a bright band right at the line fading over
-	-- coreReach. In a corner the walls' light adds up, so it pools there and
-	-- turns round instead of meeting at a mitre. reach stays inside a piece's
-	-- cell (11.5 texels past its line), so an edge's light and its corner's
-	-- never overlap.
-	{ name = "light", peak = 0.55, spread = 6, core = 0.8, coreReach = 1.2, reach = 11.5, inside = true },
+	-- A narrow core and a diffuse band. Keep both inside the cell so
+	-- adjoining corners and strips never cast light onto each other.
+	{ name = "light", peak = 0.52, spread = 6, core = 0.54, coreReach = 1.25, reach = 11.5, inside = true },
 }
 
 local DIRECTIONS = {
@@ -374,27 +368,26 @@ local function Clip(shape)
 	return text
 end
 
--- The light tier at `distance` texels past its line: core and tail, eased
--- to nothing at reach.
-local function LightValue(tier, distance)
-	local t = Clamp(distance / tier.reach)
-	local value = tier.peak * math.exp(-distance / tier.spread) + tier.core * math.exp(-distance / tier.coreReach)
-	return Clamp(value * (1 - t ^ 3))
+-- The first lit texel is one step inside the line. At a foot the band
+-- narrows towards that texel while its intensity fades to zero.
+local function LightValue(tier, distance, width)
+	local d = math.max(0, distance - 1) / width ^ 0.94
+	local band = tier.peak * math.exp(-(d / tier.spread) ^ 2)
+	local core = tier.core * math.exp(-d / tier.coreReach)
+	return Clamp(band + core) * width ^ 0.48 * (1 - Clamp((d + 1) / tier.reach) ^ 3)
 end
 
--- Light inside a box piece from each of its walls (its outside sides),
--- added as light adds (screen), so a corner's walls pool into a round glow.
--- width: 1 for the full band, toward 0 where a foot narrows to its tip; the
--- band thins and dims with it, hugging the line.
-local function LightAt(shape, tier, x, y, width)
-	local dark = 1
-	for side, at in pairs(shape.outside) do
-		if DIRECTIONS[side] then
-			local distance = (side == "N" or side == "S") and math.abs(y - at - 0.5) or math.abs(x - at - 0.5)
-			dark = dark * (1 - LightValue(tier, distance / width) * width)
-		end
-	end
-	return 1 - dark
+-- Keep the bright rim against the straight runs. Bend the diffuse band
+-- along a quarter circle tangent to both runs before the strip starts.
+local function ChamferDistance(segments, x, y, radius)
+	local a = math.abs(x - segments[1][1])
+	local b = math.abs(y - segments[3][2])
+	local d = math.min(a, b)
+	-- The last drawn texel centre sits half a texel before the seam.
+	if math.max(a, b) >= radius - 0.5 then return d end
+	local dx, dy = radius - a, radius - b
+	local arc = radius - math.sqrt(dx * dx + dy * dy)
+	return d + (arc - d) * Clamp((d - 1) / 3)
 end
 
 -- Shadow of a piece in one tier, SHADOW_CELL x SHADOW_CELL alphas.
@@ -422,16 +415,23 @@ local function DrawShadow(shape, tier)
 				skip = not shape.outside or Outside(shape.outside, x, y)
 			end
 			if not skip then
-				local side = shape.base and Side(shape.base, x, y)
-				if tier.spread then
-					alpha = LightAt(shape, tier, x, y, 1)
+				-- Use one distance so two walls never brighten a corner twice.
+				local distance = math.huge
+				if tier.spread and shape.outside.cut and not shape.outside.all then
+					distance = ChamferDistance(segments, x, y, tier.reach)
 				else
+					local side = shape.base and Side(shape.base, x, y)
 					for _, s in ipairs(segments) do
 						if not shape.base or s.direction == side then
-							local t = Clamp(1 - Distance(x, y, s[1], s[2], s[3], s[4]) / tier.reach)
-							alpha = math.max(alpha, tier.peak * t ^ (tier.falloff or 2))
+							distance = math.min(distance, Distance(x, y, s[1], s[2], s[3], s[4]))
 						end
 					end
+				end
+				if tier.spread then
+					alpha = LightValue(tier, distance, 1)
+				else
+					local t = Clamp(1 - distance / tier.reach)
+					alpha = tier.peak * t ^ (tier.falloff or 2)
 				end
 				if shape.fade then alpha = alpha * Fade(shape.fade, x, y) end
 			end
@@ -476,7 +476,7 @@ local COLUMNS = 8
 
 --[[
 Light feet: where a lit wall meets a join corner (a tab's wall turning into
-the rail), its light fades out over the wall's last cell instead of
+the rail), its light fades out towards the join instead of
 stopping, as a rail's fade end does. A foot is a wedge: the light tier's
 band across its strip (so it meets the wall's light exactly) narrowing and
 dimming towards one end, so it hugs the line to its tip.
@@ -503,10 +503,14 @@ for _, foot in ipairs(FEET) do
 		for y = 0, CELL - 1 do
 			for x = 0, CELL - 1 do
 				local cx, cy = x + 0.5, y + 0.5
-				local width = 1 - Fade(side:upper(), cx, cy)
+				local along = (side == "e" or side == "w") and cx or cy
+				if side == "w" or side == "n" then along = CELL - along end
+				-- Match the strip and the tip at the first and last drawn texel centres.
+				local width = 1 - Clamp((along - 1.5) / (CELL - 3))
 				local alpha = 0
 				if width > 0 and not Outside(strip.outside, cx, cy) then
-					alpha = LightAt(strip, LIGHT_TIER, cx, cy, width)
+					local a, b = strip.polyline[1], strip.polyline[2]
+					alpha = LightValue(LIGHT_TIER, Distance(cx, cy, a[1], a[2], b[1], b[2]), width)
 				end
 				texels[y * CELL + x + 1] = { alpha, alpha }
 			end

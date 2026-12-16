@@ -2022,10 +2022,10 @@ describe("Light #components", function()
 			corners = { tl = "chamfer", tr = "chamfer", bl = "joinChamfer", br = "joinChamfer" }, open = { bottom = true },
 		})
 		box:SetLight(true, "accent")
-		local size = box:GetMetrics()
+		local size, texel = box:GetMetrics()
 		assert.is_nil(box.lights["corner.bl"])
 		assert.is_nil(box.lights["edge.bottom"])
-		-- The walls' light leaves their last cell to a foot that fades out.
+		-- The taper ends two texels into the join.
 		for _, edge in ipairs({ "left", "right" }) do
 			local foot = box.lights["foot." .. edge .. ".s"]
 			assert.equals("light.foot." .. edge .. ".s", RailPiece(FUI, foot), edge)
@@ -2033,15 +2033,29 @@ describe("Light #components", function()
 			assert.equals(size, foot:GetWidth(), edge)
 			assert.same(UI.theme.colors.accent, State(foot).vertexColor, edge)
 			local wall = State(box.lights["edge." .. edge]).points[2]
-			assert.is_true(math.abs(wall[5] - size) < 1e-6, edge)
+			assert.is_true(math.abs(wall[5] - 20 * texel) < 1e-6, edge)
+			assert.is_true(math.abs(foot:GetHeight() - 22 * texel) < 1e-6, edge)
+			assert.equals(-2 * texel, State(foot).points[1][5])
 		end
 		-- The top runs whole between its chamfers.
 		assert.is_nil(box.lights["foot.top.w"])
+
+		-- A short wall needs only the taper, even after hiding and showing it.
+		frame:SetHeight(2 * size + 8 * texel)
+		box:Apply()
+		box:SetShown(false)
+		box:SetShown(true)
+		local foot = box.lights["foot.left.s"]
+		assert.is_true(State(foot).shown)
+		assert.is_true(math.abs(foot:GetHeight() - 10 * texel) < 1e-6)
+		assert.is_false(State(box.lights["edge.left"]).shown)
 	end)
 
 	it("fades a side tab's light where its line runs through into the drawer's", function()
 		local FUI, UI = Setup()
-		local box = UI:Box(CreateFrame("Frame", nil, UIParent), {
+		local frame = CreateFrame("Frame", nil, UIParent)
+		frame:SetSize(80, 40)
+		local box = UI:Box(frame, {
 			corners = { tl = "through", bl = "joinChamfer" }, open = { left = true },
 		})
 		box:SetLight(true, "accent")
