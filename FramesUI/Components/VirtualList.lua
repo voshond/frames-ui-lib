@@ -21,6 +21,7 @@ caller's own: a quest log, a bag, a roster.
 		selected = item,                                     -- the chosen item (a fill and a bar)
 		onClick = function(list, item, row, mouseButton) end,  -- a left click
 		onRightClick = function(list, item, row) end,
+		onDoubleClick = function(list, item, row) end,       -- a second left click
 		onEnter = function(list, item, row) end, onLeave = function(list, item, row) end,
 		onToggle = function(list, item, collapsed) end,      -- return false: stay as it is
 	})
@@ -300,6 +301,11 @@ function VirtualList:NewRow(name)
 		row.highlight:SetColorTexture(1, 1, 1, 1)
 	end
 	row:SetScript("OnClick", function(_, mouseButton) self:Click(row, mouseButton) end)
+	if self.opts.onDoubleClick then
+		-- The client sends a second click within the double-click time here,
+		-- not to OnClick.
+		row:SetScript("OnDoubleClick", function(_, mouseButton) self:DoubleClick(row, mouseButton) end)
+	end
 	row:SetScript("OnEnter", function()
 		if row.item and self.opts.onEnter then self.opts.onEnter(self, row.item, row) end
 	end)
@@ -321,6 +327,13 @@ function VirtualList:Click(row, mouseButton)
 	end
 	if self:IsHeader(item) then self:Toggle(item) end
 	if self.opts.onClick then self.opts.onClick(self, item, row, mouseButton) end
+end
+
+function VirtualList:DoubleClick(row, mouseButton)
+	if mouseButton == "RightButton" then return self:Click(row, mouseButton) end
+	local item = row.item
+	if not item or self.state.disabled then return end
+	self.opts.onDoubleClick(self, item, row)
 end
 
 -- A click on a header: onToggle may keep it as it is by returning false.
@@ -410,5 +423,5 @@ end
 function VirtualList:OnRelease()
 	self.area:Release()
 	local opts = self.opts
-	opts.onClick, opts.onRightClick, opts.onEnter, opts.onLeave, opts.onToggle = nil, nil, nil, nil, nil
+	opts.onClick, opts.onRightClick, opts.onDoubleClick, opts.onEnter, opts.onLeave, opts.onToggle = nil, nil, nil, nil, nil, nil
 end

@@ -478,6 +478,22 @@ describe("VirtualList #components", function()
 		assert.equals(40, Top(list, items[3]))
 	end)
 
+	it("calls onDoubleClick with the item on a second left click", function()
+		local _, UI = Setup()
+		local items = QuestItems(3)
+		local heard = {}
+		local list
+		list = QuestList(UI, items, {
+			onDoubleClick = function(_, item, row) heard[#heard + 1] = { "double", item.name, row == list:GetRow(item) } end,
+			onRightClick = function(_, item) heard[#heard + 1] = { "right", item.name } end,
+		})
+		local row = list:GetRow(items[2])
+		row:RunScript("OnDoubleClick", "LeftButton")
+		row:RunScript("OnDoubleClick", "RightButton")
+		assert.same({ { "double", "Quest 1", true }, { "right", "Quest 1" } }, heard)
+		local plain = QuestList(UI, QuestItems(1))
+		assert.is_nil(plain:GetRow(plain:GetItems()[2]):GetScript("OnDoubleClick"))
+	end)
 end)
 
 describe("ContextMenu #components", function()
