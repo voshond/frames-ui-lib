@@ -70,13 +70,14 @@ function SegmentButton:OnApply(theme)
 	local inset = self.box:GetInset()
 	local indicatorBorder = self.indicatorBox:GetMetrics()
 	local height = math.max(self.opts.height or theme.controls[self.opts.size or "md"], 2 * (indicatorBorder + inset), 2 * border)
-	local widest = 0
+	local widest, unmeasured = 0, false
 	for index, option in ipairs(self.options) do
 		local segment = self:Segment(index)
 		segment.option = option
 		segment.text:SetFont(self.context:Font("body"))
 		segment.text:SetText(option.label or tostring(option.value))
 		widest = math.max(widest, FUI.Widget.TextWidth(segment.text))
+		unmeasured = unmeasured or FUI.Widget.Unmeasured(segment.text)
 	end
 	local count = #self.options
 	local width = self.opts.width or 2 * inset + count * math.max(MIN_SEGMENT, math.ceil(widest) + 2 * PADDING)
@@ -99,6 +100,7 @@ function SegmentButton:OnApply(theme)
 	end
 	for index = count + 1, #self.segments do self.segments[index]:Hide() end
 	self:MoveIndicator(true)
+	self:MeasureLater(unmeasured)
 end
 
 function SegmentButton:ApplyState()

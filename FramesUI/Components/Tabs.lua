@@ -47,7 +47,8 @@ function Tabs:OnCreate(panel, opts)
 		axis = "h", from = self.rightEnd, to = { host, "TOPRIGHT", 0, -header },
 		ends = { "none", "tee" }, shadow = "inner", border = panel.opts.border,
 	})
-	-- Labels in a font loaded for the first time measure a frame late.
+	-- Labels in a font loaded for the first time measure a frame late
+	-- (OnApply measures them again on the next frame too).
 	host:HookScript("OnShow", function()
 		if not self.released then self:Apply() end
 	end)
@@ -96,9 +97,10 @@ function Tabs:OnApply(theme)
 	]]
 	local button = theme.controls[self.opts.size or "md"]
 	local height = Pixel.Snap(host, button - 5 * texel) + size
-	local x = 0
+	local x, unmeasured = 0, false
 	for _, tab in ipairs(self.tabs) do
 		tab.text:SetFont(self.context:Font("body"))
+		unmeasured = unmeasured or FUI.Widget.Unmeasured(tab.text)
 		local width = Pixel.Snap(host, FUI.Widget.TextWidth(tab.text) + 2 * PADDING)
 		tab:ClearAllPoints()
 		tab:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, 0)
@@ -116,6 +118,7 @@ function Tabs:OnApply(theme)
 	end
 	self.size, self.texel, self.height = size, texel, height
 	self:Layout()
+	self:MeasureLater(unmeasured)
 end
 
 -- Heights and boxes for the chosen tab, and the rail up to its walls.

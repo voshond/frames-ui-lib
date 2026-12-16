@@ -96,6 +96,7 @@ function Button:OnApply(theme)
 	frame:SetSize(width, height)
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	self:LayoutContent(0)
+	self:MeasureLater(FUI.Widget.Unmeasured(self.text))
 end
 
 -- Centres icon and text, nudged down by `offset` while pressed.
