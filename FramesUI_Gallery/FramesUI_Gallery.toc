@@ -14,6 +14,7 @@ Pages\Choices.lua
 Pages\Windows.lua
 Pages\Layout.lua
 Pages\Sketch.lua
+Pages\Glow.lua
 Pages\Symbols.lua
 Pages\Settings.lua
 Pages\Quests.lua

@@ -52,6 +52,8 @@ local TIERS = {
 	-- A narrow core and a diffuse band. Keep both inside the cell so
 	-- adjoining corners and strips never cast light onto each other.
 	{ name = "light", peak = 0.52, spread = 6, core = 0.54, coreReach = 1.25, reach = 11.5, inside = true },
+	{ name = "glowInner", peak = 0.7, reach = 7, glowInner = true },
+	{ name = "glowBoth", peak = 0.7, reach = 7 },
 }
 
 local DIRECTIONS = {
@@ -418,6 +420,12 @@ local function DrawShadow(shape, tier)
 			segments[#segments + 1] = arm
 		end
 	end
+	-- Rail ends share their strip's dividing line, including at a tee.
+	local boundary = shape.outside
+	if shape.name:match("^end%.") or shape.fade or shape.name:match("^tee%.") then
+		local horizontal = shape.arms.E or shape.arms.W
+		boundary = horizontal and { N = 3 } or { W = 3 }
+	end
 	local texels = {}
 	for sy = 0, SHADOW_CELL - 1 do
 		for sx = 0, SHADOW_CELL - 1 do
@@ -425,7 +433,9 @@ local function DrawShadow(shape, tier)
 			local alpha = 0
 			local skip
 			if tier.outside then
-				skip = shape.outside and not Outside(shape.outside, x, y)
+				skip = boundary and not Outside(boundary, x, y)
+			elseif tier.glowInner then
+				skip = not boundary or Outside(boundary, x, y)
 			elseif tier.inside then
 				-- Box pieces only, and only their inside, past the line.
 				skip = not shape.outside or Outside(shape.outside, x, y)

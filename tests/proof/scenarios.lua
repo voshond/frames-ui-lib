@@ -169,6 +169,42 @@ local function QuestsMoved()
 	return ns.Gallery.window:GetFrame()
 end
 
+-- Rows show the inner, outer and combined glow. Columns increase opacity.
+local function GlowGrid(size)
+	return function()
+		local UI = Helpers.LoadLibrary():New("GlowGrid", { border = { size = size } })
+		local root = CreateFrame("Frame", nil, UIParent)
+		root:SetSize(480, 420)
+		root:SetPoint("CENTER", UIParent)
+		for row, side in ipairs({ "inner", "outer", "both" }) do
+			for column, opacity in ipairs({ 0.25, 0.55, 1 }) do
+				local x, y = 24 + (column - 1) * 160, -16 - (row - 1) * 140
+				local button = UI:Button(root, { width = 112, height = 44, text = side .. " " .. opacity })
+				button:SetPoint("TOPLEFT", root, "TOPLEFT", x, y)
+				button:SetGlow(true, "accent", side, opacity)
+				local tab = CreateFrame("Frame", nil, root)
+				tab:SetSize(112, 52)
+				tab:SetPoint("TOPLEFT", root, "TOPLEFT", x, y - 64)
+				local box = UI:Box(tab, {
+					corners = { bl = "joinChamfer", br = "joinChamfer" }, open = { bottom = true },
+				})
+				box:SetGlow(true, "accent", side, opacity)
+				for _, edge in ipairs({ "left", "right" }) do
+					local left = edge == "left"
+					local point = left and "BOTTOMLEFT" or "BOTTOMRIGHT"
+					local rail = UI:Rail(tab, {
+						axis = "h", ends = "none",
+						from = { tab, point, left and -18 or 0, box:GetMetrics() },
+						to = { tab, point, left and 0 or 18, box:GetMetrics() },
+					})
+					rail:SetGlow(true, "accent", side, opacity)
+				end
+			end
+		end
+		return root
+	end
+end
+
 -- UnitFrame's default white wash sits above health. Use a fixture so the
 -- comparison does not require the separate unit-frames addon.
 local function HoverComparison(beams)
@@ -238,6 +274,9 @@ local function HeaderHalos()
 end
 
 return {
+	{ name = "gallery-glow", build = Page("glow"), options = { pad = 24, scale = SCALE } },
+	{ name = "rail-glow", build = GlowGrid(12), options = { pad = 8, scale = SCALE } },
+	{ name = "rail-glow-large", build = GlowGrid(20), options = { pad = 8, scale = SCALE } },
 	{ name = "hover-comparison", build = function() return HoverComparison(false) end, options = { pad = 12, scale = SCALE } },
 	{ name = "hover-beams", build = function() return HoverComparison(true) end, options = { pad = 12, scale = SCALE } },
 	{ name = "header-halos", build = HeaderHalos, options = { pad = 12, scale = 2 * SCALE } },

@@ -298,6 +298,105 @@ describe("Border boxes #border", function()
 		return count
 	end
 
+	it("retints prepared box and rail glows without layout", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, { instant = true, halo = "outer" })
+		local rail = UI:Rail(frame, {
+			axis = "v", ends = { "tee", "fade" }, instant = true,
+			from = { frame, "TOPLEFT" }, to = { frame, "BOTTOMLEFT" },
+		})
+		for _, owner in ipairs({ box, rail }) do
+			owner:SetGlow(true, "accent", "inner", 0)
+			assert.is_not_nil(next(owner.glows))
+			local function Unexpected() error("tint changed layout") end
+			owner.Apply, owner.GetMetrics = Unexpected, Unexpected
+			for _, glow in pairs(owner.glows) do
+				assert.equals(0, State(glow).vertexColor[4])
+				glow.SetPoint, glow.ClearAllPoints, glow.SetTexCoord = Unexpected, Unexpected, Unexpected
+			end
+			owner:SetGlow(true, "border", "inner", 0.8)
+			for _, glow in pairs(owner.glows) do
+				local color = UI:Color("border")
+				assert.equals(color[1], State(glow).vertexColor[1])
+				Near((color[4] or 1) * 0.8, State(glow).vertexColor[4])
+			end
+		end
+	end)
+
+	it("mixes independent strengths without layout during tint updates", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, { instant = true })
+		local rail = UI:Rail(frame, {
+			axis = "h", ends = "tee", instant = true,
+			from = { frame, "TOPLEFT" }, to = { frame, "TOPRIGHT" },
+		})
+		for _, owner in ipairs({ box, rail }) do
+			owner:SetGlowMix(true, "accent", 0, 0)
+			local function Unexpected() error("mixed glow changed layout") end
+			for _, list in ipairs({ owner.glows, owner.innerGlow.glows }) do
+				for _, glow in pairs(list) do
+					glow.SetPoint, glow.ClearAllPoints, glow.SetTexCoord = Unexpected, Unexpected, Unexpected
+				end
+			end
+			owner:SetGlowMix(true, "accent", 0.25, 1)
+			for _, glow in pairs(owner.glows) do Near(1, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0.25, State(glow).vertexColor[4]) end
+			owner:SetGlowMix(true, "accent", 1, 0)
+			for _, glow in pairs(owner.glows) do Near(0, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(1, State(glow).vertexColor[4]) end
+			owner:SetGlow(true, "accent", "outer", 1)
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0, State(glow).vertexColor[4]) end
+			owner:SetShown(false)
+			for _, glow in pairs(owner.innerGlow.glows) do assert.is_false(State(glow).shown) end
+		end
+	end)
+
+	it("keeps the glow flush where a tab joins a rail after scaling", function()
+		local _, UI, frame = Setup()
+		local tab = UI:Box(frame, {
+			corners = { bl = "joinChamfer", br = "joinChamfer" }, open = { bottom = true },
+		})
+		local rail = UI:Rail(frame, {
+			axis = "h", ends = "none", from = { frame, "TOPLEFT" }, to = { frame, "TOPRIGHT" },
+		})
+		tab:SetGlow(true, "accent", "both")
+		rail:SetGlow(true, "accent", "both")
+		for _, scale in ipairs({ 0.8, 1, 1.5 }) do
+			frame.GetEffectiveScale = function() return scale end
+			tab:Apply()
+			rail:Apply()
+			local join = State(tab.glows["corner.bl"]).points
+			local strip = State(rail.glows.strip).points
+			Near(0, join[1][4], "join left")
+			Near(0, strip[2][4], "strip right")
+			Near(strip[2][5], join[2][5], "matching bottom padding")
+			Near((scale == 1.5 and 2 or 1) * TEXEL / scale, tab.outline["corner.bl"].texel)
+		end
+	end)
+
+	it("reuses rail textures across sides and hides removed ends", function()
+		local _, UI, frame = Setup()
+		local rail = UI:Rail(frame, {
+			axis = "h", from = { frame, "TOPLEFT" }, to = { frame, "TOPRIGHT" },
+		})
+		rail:SetGlow(true)
+		local strip = rail.glows.strip
+		local outer = State(strip).texCoords[3]
+		rail:SetGlow(true, "accent", "both", 1)
+		assert.is_true(outer ~= State(strip).texCoords[3])
+		rail:SetShown(false)
+		assert.is_false(State(strip).shown)
+		rail.opts.ends = "none"
+		rail:SetShown(true)
+		assert.is_false(State(rail.glows.fromPiece).shown)
+		assert.is_true(State(strip).shown)
+		rail:SetGlow(true)
+		assert.equals(outer, State(strip).texCoords[3])
+		assert.equals(UI.theme.glow.opacity, State(strip).vertexColor[4])
+		rail:Release()
+		assert.is_false(State(strip).shown)
+	end)
+
 	it("does nothing when colours, glow, light or visibility stay the same", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { shadow = "outer" })
