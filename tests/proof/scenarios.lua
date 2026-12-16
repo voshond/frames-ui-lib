@@ -169,6 +169,59 @@ local function QuestsMoved()
 	return ns.Gallery.window:GetFrame()
 end
 
+-- UnitFrame's default white wash sits above health. Use a fixture so the
+-- comparison does not require the separate unit-frames addon.
+local function HoverComparison(beams)
+	local UI = Helpers.LoadLibrary():New("HoverProof")
+	local root = CreateFrame("Frame", nil, UIParent)
+	root:SetSize(beams and 860 or 660, 340)
+	root:SetPoint("CENTER")
+	local function Text(parent, text, x, y)
+		local label = parent:CreateFontString(nil, "OVERLAY")
+		label:SetFont(UI:Font("label"))
+		label:SetText(text)
+		label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+	end
+	local styles = beams and { "wash", "top", "bottom", "topBottom" } or { "wash", "edge", "wide" }
+	local titles = beams and { "Current wash", "Top", "Bottom", "Top and bottom" } or { "Current wash", "Soft edge", "Wide fade" }
+	for column, style in ipairs(styles) do
+		local x = 65 + (column - 1) * 200
+		Text(root, titles[column], x, 6)
+		for row, intensity in ipairs(beams and { 0.22, 0.45, 0.65 } or { 0.2, 0.4, 0.6 }) do
+			local y = 30 + (row - 1) * 103
+			if column == 1 then Text(root, string.format("%.0f%%", intensity * 100), 8, y + 34) end
+			local halo = style ~= "wash" and { style = style, intensity = intensity }
+			if halo and beams then halo = { beamEdge = style, intensity = intensity } end
+			local button = UI:Button(root, {
+				width = 180, height = 34, text = "Accept", symbol = "check", hoverHalo = halo,
+			})
+			button:SetPoint("TOPLEFT", root, "TOPLEFT", x, -y)
+			button:GetFrame():RunScript("OnEnter")
+
+			local unit = CreateFrame("Button", nil, root)
+			unit:SetSize(180, 44)
+			unit:SetPoint("TOPLEFT", root, "TOPLEFT", x, -y - 43)
+			local box = UI:Box(unit, { hoverHalo = halo, instant = true })
+			box:SetGlow(true, { 1, 0.08, 0.02, 1 })
+			local health = unit:CreateTexture(nil, "ARTWORK")
+			health:SetPoint("TOPLEFT", box.fill, "TOPLEFT")
+			health:SetPoint("BOTTOMLEFT", box.fill, "BOTTOMLEFT")
+			health:SetWidth(124)
+			health:SetColorTexture(0.08, 0.44, 0.32, 1)
+			Text(unit, "Aethala", 12, 14)
+			Text(unit, "72%", 130, 14)
+			if halo then
+				box:SetHoverHalo(true)
+			else
+				local wash = unit:CreateTexture(nil, "OVERLAY")
+				wash:SetAllPoints(box.fill)
+				wash:SetColorTexture(1, 1, 1, 0.12)
+			end
+		end
+	end
+	return root
+end
+
 local function HeaderHalos()
 	local UI = Helpers.LoadGallery().UI
 	local list = UI:VirtualList(UIParent, {
@@ -185,7 +238,10 @@ local function HeaderHalos()
 end
 
 return {
+	{ name = "hover-comparison", build = function() return HoverComparison(false) end, options = { pad = 12, scale = SCALE } },
+	{ name = "hover-beams", build = function() return HoverComparison(true) end, options = { pad = 12, scale = SCALE } },
 	{ name = "header-halos", build = HeaderHalos, options = { pad = 12, scale = 2 * SCALE } },
+
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },
