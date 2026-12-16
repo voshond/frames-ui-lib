@@ -2227,3 +2227,23 @@ describe("SplitPanel pane visibility #components", function()
 		Near(full, MinWidth())
 	end)
 end)
+
+describe("NavList backing #components", function()
+	it("draws the pinned header on the fill it is given, opaque", function()
+		local _, UI = Setup()
+		local items = {}
+		for section = 1, 4 do
+			items[#items + 1] = { text = "Section " .. section, header = true }
+			for entry = 1, 10 do items[#items + 1] = { id = section .. "." .. entry, text = "Entry " .. entry } end
+		end
+		local nav = UI:NavList(UIParent, { items = items, height = 200, backing = "panel" })
+		nav.area:ScrollTo(100, true)
+		assert.is_true(State(nav.sticky).shown)
+		local panel = UI.theme.colors.panel
+		assert.same({ panel[1], panel[2], panel[3], 1 }, State(nav.sticky.backing).vertexColor)
+		local plain = UI:NavList(UIParent, { items = items, height = 200 })
+		plain.area:ScrollTo(100, true)
+		local background = UI.theme.colors.background
+		assert.same({ background[1], background[2], background[3], 1 }, State(plain.sticky.backing).vertexColor)
+	end)
+end)
