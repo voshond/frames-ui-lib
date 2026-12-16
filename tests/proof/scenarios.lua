@@ -171,10 +171,10 @@ end
 
 -- UnitFrame's default white wash sits above health. Use a fixture so the
 -- comparison does not require the separate unit-frames addon.
-local function HoverComparison()
+local function HoverComparison(beams)
 	local UI = Helpers.LoadLibrary():New("HoverProof")
 	local root = CreateFrame("Frame", nil, UIParent)
-	root:SetSize(660, 340)
+	root:SetSize(beams and 1060 or 660, 340)
 	root:SetPoint("CENTER")
 	local function Text(parent, text, x, y)
 		local label = parent:CreateFontString(nil, "OVERLAY")
@@ -182,13 +182,16 @@ local function HoverComparison()
 		label:SetText(text)
 		label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
 	end
-	for column, style in ipairs({ "wash", "edge", "wide" }) do
+	local styles = beams and { "wash", "left", "right", "top", "bottom" } or { "wash", "edge", "wide" }
+	local titles = beams and { "Current wash", "Left", "Right", "Top", "Bottom" } or { "Current wash", "Soft edge", "Wide fade" }
+	for column, style in ipairs(styles) do
 		local x = 65 + (column - 1) * 200
-		Text(root, ({ "Current wash", "Soft edge", "Wide fade" })[column], x, 6)
-		for row, intensity in ipairs({ 0.2, 0.4, 0.6 }) do
+		Text(root, titles[column], x, 6)
+		for row, intensity in ipairs(beams and { 0.12, 0.22, 0.32 } or { 0.2, 0.4, 0.6 }) do
 			local y = 30 + (row - 1) * 103
 			if column == 1 then Text(root, string.format("%.0f%%", intensity * 100), 8, y + 34) end
 			local halo = style ~= "wash" and { style = style, intensity = intensity }
+			if halo and beams then halo = { beamEdge = style, intensity = intensity } end
 			local button = UI:Button(root, {
 				width = 180, height = 34, text = "Accept", symbol = "check", hoverHalo = halo,
 			})
@@ -220,7 +223,8 @@ local function HoverComparison()
 end
 
 return {
-	{ name = "hover-comparison", build = HoverComparison, options = { pad = 12, scale = SCALE } },
+	{ name = "hover-comparison", build = function() return HoverComparison(false) end, options = { pad = 12, scale = SCALE } },
+	{ name = "hover-beams", build = function() return HoverComparison(true) end, options = { pad = 12, scale = SCALE } },
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },

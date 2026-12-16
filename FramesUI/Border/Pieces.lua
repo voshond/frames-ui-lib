@@ -300,25 +300,33 @@ function Pieces.SetIcon(texture, name)
 end
 
 --[[
-Light rising from an edge (Art/Bloom.tga, baked rising from the bottom),
+Light rising from an edge (Bloom and Beam, baked rising from the bottom),
 turned with texture coordinates so it rises from `from`: "bottom"
 (default), "top", "left" or "right". White, so tint it with
 SetVertexColor; added, so it brightens what is under it. Coordinates are
 the client's eight: top-left, bottom-left, top-right, bottom-right.
 ]]
-local BLOOM_COORDS = {
+local LIGHT_COORDS = {
 	bottom = { 0, 0, 0, 1, 1, 0, 1, 1 },
 	top = { 0, 1, 0, 0, 1, 1, 1, 0 },
 	left = { 0, 1, 1, 1, 0, 0, 1, 0 },
 	right = { 1, 0, 0, 0, 1, 1, 0, 1 },
 }
 
-function Pieces.SetBloom(texture, from)
-	local coords = BLOOM_COORDS[from or "bottom"]
-	if not coords then error("FramesUI: no bloom edge " .. tostring(from), 2) end
-	texture:SetTexture(FUI:Media(FUI.Atlas.bloom.file))
+local function SetLight(texture, from, art)
+	local coords = LIGHT_COORDS[from or "bottom"]
+	if not coords then error("FramesUI: no light edge " .. tostring(from), 2) end
+	texture:SetTexture(FUI:Media(art.file))
 	texture:SetBlendMode("ADD")
 	texture:SetTexCoord(unpack(coords))
+end
+
+function Pieces.SetBloom(texture, from)
+	SetLight(texture, from, FUI.Atlas.bloom)
+end
+
+function Pieces.SetBeam(texture, from)
+	SetLight(texture, from, FUI.Atlas.beam)
 end
 
 -- A baked symbol of Art/Symbols.tga (scripts/bake-symbols.lua) by its

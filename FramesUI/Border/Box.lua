@@ -386,6 +386,16 @@ end
 -- measuring or changing the protected host during combat.
 function Box:ApplyHoverHalo()
 	local opts = self.opts.hoverHalo
+	if opts.beamEdge then
+		local beam = Owned(self, self.hoverPieces, "beam", "light")
+		Pieces.SetBeam(beam, opts.beamEdge)
+		beam:ClearAllPoints()
+		beam:SetAllPoints(self.fill)
+		local r, g, b, a = self.context:ColorRGBA(opts.color or "selected")
+		beam:SetVertexColor(r, g, b, opts.intensity or a)
+		self:SetHoverHalo(self.hoverShown)
+		return
+	end
 	local tier = opts.style == "wide" and "light" or "inset"
 	local r, g, b = self.context:ColorRGBA(opts.color or "hover")
 	for key, part in pairs(self.outline) do
@@ -401,7 +411,9 @@ function Box:SetHoverHalo(shown)
 	if not self.hoverPieces then return end
 	self.hoverShown = shown == true and self.shown ~= false and not self.released
 	for key, texture in pairs(self.hoverPieces) do
-		texture:SetShown(self.hoverShown and self.outline[key] ~= nil)
+		local active = self.outline[key] ~= nil
+		if self.opts.hoverHalo.beamEdge then active = key == "beam" end
+		texture:SetShown(self.hoverShown and active)
 	end
 end
 
