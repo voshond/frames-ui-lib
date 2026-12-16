@@ -1134,9 +1134,10 @@ describe("SplitPanel in a map window #components", function()
 		window:SetSize(1000.3, 650)
 		grip:GetFrame():RunScript("OnMouseUp", "LeftButton")
 		assert.equals(1, #heard)
-		assert.equals(window:GetWidth(), heard[1].width)
-		assert.equals(650, heard[1].height)
+		-- On whole pixels, as the window now is.
+		assert.same({ window:GetWidth(), window:GetHeight() }, { heard[1].width, heard[1].height })
 		assert.is_true(math.abs(heard[1].width - 1000.3) < 0.75)
+		assert.is_true(math.abs(heard[1].height - 650) < 0.75)
 	end)
 
 	it("ends its rails on their own with railEnds, where no wall is there to meet", function()
