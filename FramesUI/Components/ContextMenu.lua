@@ -217,6 +217,7 @@ function ContextMenu:PlaceRail(row, item, texel)
 	row.railFrom[4], row.railTo[4] = 4 * texel, 4 * texel
 	row.rail:SetShown(title or item.separator == true)
 	row.bloom:SetShown(title)
+	if title then Pieces.SetHeaderBloomSide(row.bloom, item.haloSide) end
 end
 
 function ContextMenu:StyleRow(row)
