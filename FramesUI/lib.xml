@@ -36,6 +36,8 @@
 	<Script file="Components\Toggle.lua"/>
 	<Script file="Components\ProgressBar.lua"/>
 	<Script file="Components\Badge.lua"/>
+	<Script file="Components\SelectionCard.lua"/>
+	<Script file="Components\ChoiceGroup.lua"/>
 	<Script file="Components\VirtualList.lua"/>
 	<Script file="Components\Rows.lua"/>
 	<Script file="Components\ContextMenu.lua"/>

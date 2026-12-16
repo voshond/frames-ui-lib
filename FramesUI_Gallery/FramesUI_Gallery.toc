@@ -10,6 +10,7 @@ Gallery.lua
 Pages\Pieces.lua
 Pages\Compare.lua
 Pages\Components.lua
+Pages\Choices.lua
 Pages\Windows.lua
 Pages\Layout.lua
 Pages\Sketch.lua

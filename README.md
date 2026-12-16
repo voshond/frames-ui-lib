@@ -140,6 +140,7 @@ option.
 | Divider | `UI:Divider(parent, { ends = "fade", orientation })` |
 | Panel | `UI:Panel(parent, { width, height, title })`, then `:GetContent()`, `:GetHeader()` |
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
+| ButtonSkin | `UI:ButtonSkin(TradeFrameTradeButton, { variant, size, height, width })`, then `:SetVariant(v)`, `:Release()`; a Button's look on an existing button (a UIPanelButtonTemplate). Its owner keeps its scripts, clicks, label, tooltip and other regions; only the stock art hides, and Release shows it again. Styling the same button again reuses its hooks and art |
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`); `compact = true` (with `size`, `fill`) draws the box alone from four line pieces, without a Box: 35 client calls to make, 1 to check, for list rows; `:SetChecked(value, silent)` |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor, tooltip })`, or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
@@ -147,6 +148,8 @@ option.
 | ProgressBar | `UI:ProgressBar(parent, { width, value, max, color, segments, milestones, text, thin })`, then `:SetValue(value, max)`, `:GetValue()`, `:SetColor(color)`, `:SetText(text)`, `:SetSegments(n)`, `:SetMilestones(list)`; the Slider's track, thin (18 texels) unless it shows text, filled by a texture (no StatusBar); `segments` divides it, `milestones` marks values and lights them once reached |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit, onArrow, onEnter, onEscape })` (onEnter/onEscape returning false keep the field as it is), `UI:SearchBox(parent, { width, placeholder, scopes = { { value, label } }, scope, onChange, onScopeChange })`, then `:SetScope(v)`, `:GetScope()`; the scope picker is a compact Select in the field's right end, behind a divider |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values`; an option with `font = path` shows its label in that font (row and button), `texture = path` (tinted by `textureColor`) a strip of that art behind it, for media pickers; `bare = true` (no border of its own) and `anchor = frame` (the list hangs under it) for a Select inside another control |
+| SelectionCard | `UI:SelectionCard(parent, { title, description, badges, width, contentHeight = 64, indicator, padding, onClick })`, then `:GetContent()`, `:SetTitle(t)`, `:SetDescription(t)`, `:SetBadges(list)`, `:SetSelected(b)`, `:SetEnabled(b)`; a card in a Button's box with a content frame for the caller's preview, a title row with Badges and a selection indicator, and an optional wrapped description |
+| ChoiceGroup | `UI:ChoiceGroup(parent, { control = "button" \| "card", options = { { value, label, title, description, badges, icon, width, tooltip, disabled } }, value, multiple, values, columns, wrap, width, spacing, rowSpacing, card, button, onBind, onUnbind, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:IsSelected(v)`, `:SetOptions(options)`, `:GetControl(v)`, `:GetControls()`, `:Rebind()`, `:SetEnabled(b)`; Buttons or SelectionCards in equal columns or wrapping rows, chosen by value |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
 | Slider | `UI:Slider(parent, { label, min, max, step, value, width, format, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetRange(min, max)`, `:SetEnabled(b)`; a value field (Enter commits, Escape reverts) over a track that drags, clicks and takes the wheel |
 | ColorSwatch | `UI:ColorSwatch(parent, { label, color = { r, g, b, a }, hasAlpha, tooltip, onChange })`, then `:SetColor(c)`, `:GetColor()`, `:SetEnabled(b)`, `:Close()` (puts away the picker it owns, keeping the colour); a click opens Blizzard's ColorPickerFrame (live changes, Cancel restores, one owner at a time) |
@@ -245,6 +248,39 @@ segment and slides to the next one on a Polymorph spring
 (`motion.slide`, the `stiff` preset). A click mid-slide turns it around
 without a jump, and its overshoot stays inside the rail. An option can
 carry `disabled = true`.
+
+A SelectionCard is a Button's box (theme `buttons.default`): hover, pressed,
+selected and disabled colour it as they colour a button, and a selected
+card glows in the accent colour. Its content frame sits on top, inside the
+padding, `contentHeight` tall (0 leaves it out). The caller draws a preview
+in it; the card only sizes it and dims it while disabled. Preview widgets
+should not take the mouse, or they eat the card's clicks. The title row
+holds the title, the badges and the indicator: a dark square, the accent
+with a tick while selected. The description wraps under the row. A card
+never selects itself: a click calls `onClick`, and its owner calls
+`SetSelected`.
+
+A ChoiceGroup owns the choice and its controls. It keeps the chosen values
+by each option's `value`: a click on a single group's option chooses it, a
+click on a multiple group's option turns it on or off. `onChange(group,
+value, option)` runs once per click that changed something, with a copy of
+`{ [value] = true }` for a multiple group. `SetValue`, `SetOptions` and
+`SetEnabled` never call it. A disabled group or option ignores clicks. A
+value no option has stays chosen, so options can change around it. With
+`columns`, the group's width splits into equal columns; without, each
+control keeps its own width and the controls flow onto new rows at the
+group's width (`wrap = false`: one row). Controls in a row stretch to the
+row's tallest. The group lays out again when its frame is sized from
+outside or a control resizes itself. `SetOptions` reuses controls by index
+and hides the rest; a button whose icon or tooltip changes is made anew.
+`onBind(group, control, option)` runs when a control starts showing an
+option, and `onUnbind` before it shows another, hides or is released:
+draw a card's preview in `onBind` and release it in `onUnbind`. Options
+match by identity, so `SetOptions` with the same tables binds nothing
+again; `Rebind()` binds every control again. Leave the controls'
+`SetSelected`, `SetEnabled` and `Release` to the group. The gallery's
+Choices page has six preset cards in three columns and rows of buttons
+that wrap.
 
 A ScrollArea scrolls what you put in `area:GetContent()`. The mouse wheel
 eases it three lines at a time. A 4-unit bar on the right shows while the
