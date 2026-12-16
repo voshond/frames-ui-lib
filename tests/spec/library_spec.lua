@@ -94,4 +94,16 @@ describe("FramesUI-1.0 library #library", function()
 		assert.is_true(button:IsA(FUI.Widget))
 		assert.is_nil(UI.NotAWidget)
 	end)
+
+	it("drops released widgets from its refresh list and keeps creation order", function()
+		local FUI = Helpers.LoadLibrary()
+		local UI = FUI:New("Host")
+		local texts = {}
+		for index = 1, 10 do texts[index] = UI:Text(UIParent, { text = tostring(index) }) end
+		for index = 1, 10, 2 do texts[index]:Release() end
+		UI:RefreshAll()
+		assert.same({ texts[2], texts[4], texts[6], texts[8], texts[10] }, UI.order)
+		for index = 2, 10, 2 do texts[index]:Release() end
+		assert.same({}, UI.order)
+	end)
 end)

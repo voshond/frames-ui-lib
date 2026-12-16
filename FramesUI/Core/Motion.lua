@@ -14,9 +14,27 @@ local EASE, HIDE_EASE = "outCubic", "inQuad"
 
 -- owner -> { [channel] = true } for values defined on its Polymorph handle.
 local defined = setmetatable({}, { __mode = "k" })
+local NONE = {}
+
+-- channel -> { name -> channel .. name }: the names on the Polymorph handle,
+-- joined once, so no call or step joins strings.
+local keys = setmetatable({}, { __index = function(all, channel)
+	local named = setmetatable({}, { __index = function(list, name)
+		local key = channel .. name
+		list[name] = key
+		return key
+	end })
+	all[channel] = named
+	return named
+end })
 
 local function Animates(owner)
 	return FUI.motion and Poly ~= nil and owner:IsVisible()
+end
+
+-- Whether a first call defines its values on Polymorph, or only writes them.
+local function Defines(owner, opts)
+	return FUI.motion and Poly ~= nil and (not opts.lazy or owner:IsVisible())
 end
 
 --[[
@@ -29,25 +47,27 @@ opts.spring: a Polymorph spring ({ stiffness, damping }) instead of the
 theme's tween. opts.instant: jump there. opts.lazy: a first call while the
 owner is hidden writes without defining, so the first value seen has
 nothing to come from (colours, which most widgets never change).
+Once the channel is defined, write is not used: it may be nil.
 ]]
 function Motion.Values(context, owner, channel, values, write, opts)
-	opts = opts or {}
+	opts = opts or NONE
 	local channels = defined[owner]
 	local known = channels and channels[channel]
-	if not known and not (FUI.motion and Poly and (not opts.lazy or owner:IsVisible())) then
+	if not known and not Defines(owner, opts) then
 		write(values)
 		return
 	end
 	local handle = Poly(owner)
+	local names = keys[channel]
 	local target = {}
-	for name, value in pairs(values) do target[channel .. name] = value end
+	for name, value in pairs(values) do target[names[name]] = value end
 	if not known then
 		channels = channels or {}
 		defined[owner] = channels
 		channels[channel] = true
 		local current = {}
 		handle:define(target, function(_, all)
-			for name in pairs(values) do current[name] = all[channel .. name] end
+			for name in pairs(values) do current[name] = all[names[name]] end
 			write(current)
 		end)
 		write(values)
@@ -62,15 +82,25 @@ function Motion.Values(context, owner, channel, values, write, opts)
 	end
 end
 
-local COLOR = { lazy = true }
+local COLOR, COLOR_INSTANT = { lazy = true }, { lazy = true, instant = true }
 
 --[[
 Moves a colour of `owner` to `color`. channel names the colour, so one
-owner can animate several; write(r, g, b, a) puts it on screen.
+owner can animate several; write(r, g, b, a) puts it on screen. instant:
+jump there. A channel that never animated then writes straight through,
+without Polymorph or a table per call (unit frames' borders).
 ]]
-function Motion.Color(context, owner, channel, color, write)
-	local values = { R = color[1], G = color[2], B = color[3], A = color[4] or 1 }
-	Motion.Values(context, owner, channel, values, function(v) write(v.R, v.G, v.B, v.A) end, COLOR)
+function Motion.Color(context, owner, channel, color, write, instant)
+	local r, g, b, a = color[1], color[2], color[3], color[4] or 1
+	local channels = defined[owner]
+	local known = channels and channels[channel]
+	if not known and (instant or not Defines(owner, COLOR)) then
+		write(r, g, b, a)
+		return
+	end
+	-- Polymorph keeps the first writer, so later calls need none.
+	local adapter = not known and function(v) write(v.R, v.G, v.B, v.A) end or nil
+	Motion.Values(context, owner, channel, { R = r, G = g, B = b, A = a }, adapter, instant and COLOR_INSTANT or COLOR)
 end
 
 -- Shows a frame, sliding or fading it in where motion is on.

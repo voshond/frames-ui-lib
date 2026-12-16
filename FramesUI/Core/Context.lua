@@ -15,14 +15,20 @@ local Theme = FUI.Theme
 local Context = {}
 FUI.Context = Context
 
+-- class -> its UI:Name(parent, opts) constructor, made once.
+local constructors = setmetatable({}, { __mode = "k" })
+
 function Context.__index(context, key)
 	local method = Context[key]
 	if method ~= nil then return method end
 	local class = FUI.Widgets[key]
-	if class then
-		return function(self, parent, opts) return class:New(self, parent, opts) end
+	if not class then return nil end
+	local new = constructors[class]
+	if not new then
+		new = function(self, parent, opts) return class:New(self, parent, opts) end
+		constructors[class] = new
 	end
-	return nil
+	return new
 end
 
 local function BuildTheme(spec)
@@ -71,16 +77,30 @@ function Context:Register(member)
 	self.order[#self.order + 1] = member
 end
 
+--[[
+A released member stays in order until half of order is released ones;
+then one pass drops them all. Releasing many widgets costs no scan each.
+]]
 function Context:Unregister(member)
 	if not self.members[member] then return end
 	self.members[member] = nil
-	for index, other in ipairs(self.order) do
-		if other == member then table.remove(self.order, index); break end
+	self.stale = (self.stale or 0) + 1
+	if self.stale * 2 > #self.order then self:Compact() end
+end
+
+-- Drops released members from order, keeping the rest in creation order.
+function Context:Compact()
+	local order, members, kept = self.order, self.members, {}
+	for _, member in ipairs(order) do
+		if members[member] and not kept[member] then kept[member] = true; kept[#kept + 1] = member end
 	end
+	for index = 1, #order do order[index] = kept[index] end
+	self.stale = 0
 end
 
 -- In creation order, so a parent restyles before its children.
 function Context:RefreshAll()
+	self:Compact()
 	for _, member in ipairs(self.order) do member:Apply() end
 end
 

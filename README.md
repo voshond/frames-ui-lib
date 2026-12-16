@@ -22,7 +22,8 @@ FramesUI/            the library; the only folder an addon embeds
   Components/        widgets
 FramesUI_Gallery/    demo addon: /fui shows every piece and component
 symbols/             manifest.lua and the SVG sources of the baked symbols
-scripts/             generate-art.lua, bake-symbols.lua, install.sh, proof.sh, run-tests.sh
+scripts/             generate-art.lua, bake-symbols.lua, install.sh, proof.sh, run-tests.sh,
+                     performance-probe.lua
 tests/               specs and proof scenarios (wow-ui-testing)
 ```
 
@@ -100,6 +101,12 @@ doesn't use them.
 - `inset = true` adds a soft inner shadow under the line; buttons,
   checkboxes and fields have it. `bevel = true` shades the fill lighter at the
   top (off by default).
+- `instant = true` makes colours, glow and light jump instead of animating,
+  for unit frames. `SetColors`, `SetGlow`, `SetLight` and `SetShown` do
+  nothing when nothing changes, so a frame can call them on every event.
+- `overlay = false` draws the lines on the host's own OVERLAY layer, with no
+  overlay frame: one frame less per box, for hosts with no child frames (aura
+  icons without a cooldown swipe). `UI:Icon` takes it too.
 - Tees and crosses are overlays. They go on top of a continuous line and turn
   it into a junction, so a rail that meets a box wall never cuts the wall.
 
@@ -303,6 +310,7 @@ Planned next: pills, sidebars, icon grids, sliders and tooltips.
 luajit scripts/generate-art.lua    # rebuild the border art after changing the generator
 luajit scripts/bake-symbols.lua    # bake the symbols after changing symbols/manifest.lua
 scripts/run-tests.sh               # specs (fetches wow-ui-testing into .wut/)
+luajit scripts/performance-probe.lua  # bytes, client calls and objects per operation, in the mock
 scripts/proof.sh                   # renders the gallery pages to .proof/index.html
 scripts/install.sh --host arch     # installs FramesUI_Gallery into the Forever client on arch
 ```

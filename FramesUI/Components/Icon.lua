@@ -18,6 +18,10 @@ about 0.8 of the size.
 	local gear = UI:Icon(parent, { symbol = "settings", size = 20, border = false }) The border's lines go over the icon's edge, as on item buttons.
 highlight = true lightens it under the mouse; icon:SetGlow(true, token)
 marks it (a proc, a new item).
+
+overlay = false draws the border on the icon's own frame, with no overlay
+frame (see Box): one frame less per icon, for rows of auras. Only for an
+icon with no child frames: a cooldown swipe on it would cover the border.
 ]]
 local Icon = FUI.Widget:Extend("Icon")
 
@@ -39,6 +43,7 @@ function Icon:OnCreate(parent, opts)
 			fill = false,
 			shadow = opts.shadow or false,
 			border = opts.borderColor or "border",
+			overlay = opts.overlay,
 		})
 	end
 	if opts.highlight and self.box then
@@ -47,7 +52,9 @@ function Icon:OnCreate(parent, opts)
 		frame:EnableMouse(true)
 		FUI.State.Track(self, frame)
 	end
+	-- Under the border's layers, which a flat border draws on this frame too.
 	self.count = frame:CreateFontString(nil, "OVERLAY")
+	self.count:SetDrawLayer("OVERLAY", -5)
 	self.count:SetPoint("BOTTOMRIGHT", -4, 4)
 	self.count:SetFont(self.context:Font("label"))
 	self:SetCount(opts.count)
