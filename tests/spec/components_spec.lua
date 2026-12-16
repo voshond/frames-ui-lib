@@ -1466,6 +1466,40 @@ describe("Tabs #components", function()
 		assert.equals("a", tabs:GetValue())
 	end)
 
+	it("draws its own header rail on a frame that is not a panel", function()
+		local _, UI = Setup()
+		local host = CreateFrame("Frame", nil, UIParent)
+		host:SetSize(300, 200)
+		local tabs = UI:Tabs(host, {
+			header = 32, fill = "background", size = "sm",
+			tabs = { { value = "a", label = "Alpha" }, { value = "b", label = "Beta" } }, value = "a",
+		})
+		local first, second = tabs.tabs[1], tabs.tabs[2]
+		assert.is_nil(tabs.panelRail)
+		assert.equals(host, tabs.frame:GetParent())
+		assert.same({ host, "TOPLEFT", 0, -32 }, tabs.leftRail.opts.from)
+		assert.same({ host, "TOPRIGHT", 0, -32 }, tabs.rightRail.opts.to)
+		assert.is_true(State(tabs.leftRail.textures.strip).shown)
+		assert.is_true(State(tabs.rightRail.textures.strip).shown)
+		assert.equals(first, tabs.leftRail.opts.to[1])
+		assert.equals(first, tabs.rightRail.opts.from[1])
+		assert.equals("background", first.open.fillToken)
+		second:RunScript("OnClick", "LeftButton")
+		assert.equals(second, tabs.leftRail.opts.to[1])
+		assert.equals(second, tabs.rightRail.opts.from[1])
+		assert.equals("none", tabs.leftRail.opts.ends[2])
+		-- Without a chosen tab the left rail runs whole, wall to wall.
+		tabs:SetValue(nil)
+		assert.same({ host, "TOPRIGHT", 0, -32 }, tabs.leftRail.opts.to)
+		assert.equals("tee", tabs.leftRail.opts.ends[2])
+		assert.is_true(State(tabs.leftRail.textures.strip).shown)
+		assert.is_false(State(tabs.rightRail.textures.strip).shown)
+		tabs:Release()
+		assert.is_false(State(tabs.leftRail.textures.strip).shown)
+		assert.is_false(State(tabs.rightRail.textures.strip).shown)
+		assert.is_false(State(first.tees[1].texture).shown)
+	end)
+
 	-- A font used for the first time measures its text a frame late, and a
 	-- panel created already shown never fires OnShow.
 	it("sizes its tabs again on the next frame while a label measures 0", function()

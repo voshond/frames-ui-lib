@@ -113,6 +113,14 @@ local function LayoutHidden()
 	return ns.Gallery.window:GetFrame()
 end
 
+-- The Layout page's details pane with its tabs, the second one chosen.
+local function PaneTabs()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("layout")
+	ns.Gallery.paneTabs.tabs[2]:RunScript("OnClick", "LeftButton")
+	return ns.Gallery.window:GetFrame()
+end
+
 -- One side tab example of the Sketch page, in a theme preset.
 local function SideTab(state, preset)
 	return function()
@@ -176,6 +184,7 @@ return {
 	{ name = "gallery-layout", build = Page("layout"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout-gold", build = Page("layout", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout-hidden", build = LayoutHidden, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-layout-tabs", build = PaneTabs, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch", build = Page("sketch"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch-gold", build = Page("sketch", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-symbols", build = Page("symbols"), options = { pad = 24, scale = SCALE } },

@@ -2,7 +2,7 @@ local _, ns = ...
 
 --[[
 A window split into panes the user resizes: characters on the left, notes
-in the middle, and on the right a details pane over a log, split again.
+in the middle, and on the right a details pane with tabs over a log, split again.
 Drag a rail to resize its neighbours; a double click puts them back.
 ]]
 local WIDTH, HEIGHT = 860, 500
@@ -19,6 +19,40 @@ local function Title(UI, pane, text)
 	local heading = UI:Heading(pane, { text = text, level = 3 })
 	heading:SetPoint("TOPLEFT")
 	return heading
+end
+
+--[[
+Tabs over the details pane: a frame out to the lines around the pane
+(where a box's lines would be) takes them, and their rail tees into the
+rail on the left and the window's wall on the right.
+]]
+local TAB_HEADER = 32
+
+local function DetailTabs(UI, side)
+	local pane = side:FindPane("info")
+	local lead, trail = side:Edges()
+	local host = CreateFrame("Frame", nil, pane)
+	host:SetPoint("TOPLEFT", pane, "TOPLEFT", -lead, lead)
+	host:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", trail, -trail)
+	local pages = {}
+	local function Page(key)
+		local frame = CreateFrame("Frame", nil, host)
+		frame:SetPoint("TOPLEFT", host, "TOPLEFT", 16, -(TAB_HEADER + 16))
+		frame:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -16, 16)
+		pages[key] = frame
+		return frame
+	end
+	UI:Paragraph(Page("details"), { text = "Level 60 shaman, Orgrimmar.", width = 180 }):SetPoint("TOPLEFT")
+	UI:List(Page("stats"), { style = "bullet", items = { "Gold: 412", "Bags: 4 of 4" }, width = 180 }):SetPoint("TOPLEFT")
+	local function Show(value)
+		for key, frame in pairs(pages) do frame:SetShown(key == value) end
+	end
+	ns.Gallery.paneTabs = UI:Tabs(host, {
+		header = TAB_HEADER, left = 12, size = "sm", value = "details",
+		tabs = { { value = "details", label = "Details" }, { value = "stats", label = "Stats" } },
+		onChange = function(_, value) Show(value) end,
+	})
+	Show("details")
 end
 
 local function Build(UI, page)
@@ -62,8 +96,7 @@ local function Build(UI, page)
 		-- The log keeps its size: the rail above it has no grip and doesn't drag.
 		panes = { { key = "info", min = 80 }, { key = "log", size = 140, min = 80, fixed = true } },
 	})
-	Title(UI, side:GetPane("info"), "Details")
-	UI:Paragraph(side:GetPane("info"), { text = "Level 60 shaman, Orgrimmar.", width = 180 }):SetPoint("TOPLEFT", 0, -24)
+	DetailTabs(UI, side)
 	-- The window stops shrinking where the panes reach their mins.
 	split:Bound(frame)
 	Title(UI, side:GetPane("log"), "Log")
