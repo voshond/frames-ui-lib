@@ -50,10 +50,12 @@ local function Window(UI, page)
 	local tab = CreateFrame("Frame", nil, window)
 	tab:SetPoint("TOPLEFT", window, "TOPLEFT", 16, -16)
 	tab:SetSize(150, RAIL_Y + size - 16)
-	UI:Box(tab, {
+	local tabBox = UI:Box(tab, {
 		corners = { tl = "chamfer", tr = "chamfer", bl = "joinChamfer", br = "joinChamfer" },
 		open = { bottom = true }, fill = "panel", shadow = "inner", shine = true,
 	})
+	-- Chosen: light runs inside its walls and top, down to their foot.
+	tabBox:SetLight(true, "accent")
 	local tabText = UI:Text(tab, { text = "Overview", style = "h3" })
 	tabText:SetPoint("CENTER", tab, "CENTER", 0, size / 2 - 2)
 	UI:Rail(window, {
@@ -143,6 +145,8 @@ local function SideTab(UI, holder, open)
 		drawer:SetPoint("TOPLEFT")
 		frame:SetPoint("TOPLEFT", drawer:GetFrame(), "TOPRIGHT", -size, 0)
 		tab.box:SetShape(OPEN)
+		-- Chosen: light inside, whichever way the tab faces.
+		tab.box:SetLight(true, "accent")
 	else
 		frame:SetPoint("TOPLEFT")
 		tab.box:SetShape(CLOSED)

@@ -1930,3 +1930,413 @@ describe("Form control widths #components", function()
 		assert.equals(column, toggle.label:GetFrame():GetWidth())
 	end)
 end)
+
+describe("Border levels at scale #components", function()
+	-- Counts GetChildren calls while `build` runs.
+	local function CountChildrenCalls(build)
+		local Methods = Helpers.Mock.Methods
+		local original, count = Methods.GetChildren, 0
+		Methods.GetChildren = function(...)
+			count = count + 1
+			return original(...)
+		end
+		local ok, result = pcall(build)
+		Methods.GetChildren = original
+		assert(ok, result)
+		return count, result
+	end
+
+	it("builds 500 bordered widgets under one box without walking any frame's children", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		holder:SetSize(400, 400)
+		local box = UI:Box(holder, { fill = "background", shadow = "inner" })
+		local content = CreateFrame("Frame", nil, holder)
+		local count, widgets = CountChildrenCalls(function()
+			local made = {}
+			for index = 1, 500 do
+				local kind = ({ "Button", "Checkbox", "Input", "Toggle" })[index % 4 + 1]
+				made[index] = UI[kind](UI, content, { text = "Item", label = "Item" })
+				made[index]:Apply()
+			end
+			return made
+		end)
+		assert.equals(0, count)
+		-- The holder's lines still draw over every widget's own lines.
+		local overlay = box.corners.tl:GetParent()
+		for _, widget in ipairs({ widgets[1], widgets[250], widgets[500] }) do
+			assert.is_true(overlay:GetFrameLevel() > widget.box.corners.tl:GetParent():GetFrameLevel())
+		end
+	end)
+
+	it("puts a box made after its content above that content", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		local inner = UI:Button(holder, { text = "Made first" })
+		local count, box = CountChildrenCalls(function()
+			return UI:Box(holder, { fill = "background" })
+		end)
+		assert.equals(0, count)
+		assert.is_true(box.corners.tl:GetParent():GetFrameLevel() > inner.box.corners.tl:GetParent():GetFrameLevel())
+	end)
+end)
+
+describe("Light #components", function()
+	it("runs light inside a box's lines, added in a colour, and fades it out when off", function()
+		local FUI, UI = Setup()
+		local accent = UI.theme.colors.accent
+		local box = UI:Box(CreateFrame("Frame", nil, UIParent), { fill = "panel" })
+		box:SetLight(true, "accent")
+		local light = box.lights["corner.tl"]
+		assert.equals(FUI:Media("Shadows"), State(light).texture)
+		assert.equals("ADD", State(light).blendMode)
+		assert.same(accent, State(light).vertexColor)
+		-- Over the line, so a chamfer's inner step never cuts into it.
+		assert.equals("BORDER", State(light).layer)
+		local layer
+		for _, call in ipairs(light.__calls) do
+			if call[1] == "SetDrawLayer" then layer = { call[2], call[3] } end
+		end
+		assert.same({ "BORDER", 1 }, layer)
+		assert.is_not_nil(box.lights["edge.top"])
+		box:SetLight(false)
+		assert.equals(0, State(light).vertexColor[4])
+	end)
+
+	-- The rail piece a texture shows, by its texture coordinates.
+	local function RailPiece(FUI, texture)
+		local rails, coords = FUI.Atlas.rails, State(texture).texCoords
+		for name, cell in pairs(rails.pieces) do
+			if math.abs((cell[1] * FUI.Atlas.cell + FUI.Atlas.crop) / rails.width - coords[1]) < 1e-6
+				and math.abs((cell[2] * FUI.Atlas.cell + FUI.Atlas.crop) / rails.height - coords[3]) < 1e-6 then
+				return name
+			end
+		end
+	end
+
+	it("fades a tab's light out at the foot of its walls, not on along the rail", function()
+		local FUI, UI = Setup()
+		local frame = CreateFrame("Frame", nil, UIParent)
+		frame:SetSize(120, 40)
+		local box = UI:Box(frame, {
+			corners = { tl = "chamfer", tr = "chamfer", bl = "joinChamfer", br = "joinChamfer" }, open = { bottom = true },
+		})
+		box:SetLight(true, "accent")
+		local size = box:GetMetrics()
+		assert.is_nil(box.lights["corner.bl"])
+		assert.is_nil(box.lights["edge.bottom"])
+		-- The walls' light leaves their last cell to a foot that fades out.
+		for _, edge in ipairs({ "left", "right" }) do
+			local foot = box.lights["foot." .. edge .. ".s"]
+			assert.equals("light.foot." .. edge .. ".s", RailPiece(FUI, foot), edge)
+			assert.same({ "BOTTOMLEFT", box.edges[edge], "BOTTOMLEFT" }, { unpack(State(foot).points[1], 1, 3) }, edge)
+			assert.equals(size, foot:GetWidth(), edge)
+			assert.same(UI.theme.colors.accent, State(foot).vertexColor, edge)
+			local wall = State(box.lights["edge." .. edge]).points[2]
+			assert.is_true(math.abs(wall[5] - size) < 1e-6, edge)
+		end
+		-- The top runs whole between its chamfers.
+		assert.is_nil(box.lights["foot.top.w"])
+	end)
+
+	it("fades a side tab's light where its line runs through into the drawer's", function()
+		local FUI, UI = Setup()
+		local box = UI:Box(CreateFrame("Frame", nil, UIParent), {
+			corners = { tl = "through", bl = "joinChamfer" }, open = { left = true },
+		})
+		box:SetLight(true, "accent")
+		assert.equals("light.foot.top.w", RailPiece(FUI, box.lights["foot.top.w"]))
+		assert.equals("light.foot.bottom.w", RailPiece(FUI, box.lights["foot.bottom.w"]))
+		assert.is_nil(box.lights["foot.right.n"])
+	end)
+
+	it("runs light along a rail's pieces", function()
+		local _, UI = Setup()
+		local host = CreateFrame("Frame", nil, UIParent)
+		host:SetSize(200, 40)
+		local rail = UI:Rail(host, { axis = "h", from = { host, "TOPLEFT" }, to = { host, "TOPRIGHT" }, ends = "fade" })
+		assert.is_nil(rail.textures.stripLight)
+		rail:SetLight(true, "danger")
+		for _, key in ipairs({ "stripLight", "fromLight", "toLight" }) do
+			assert.is_true(State(rail.textures[key]).shown, key)
+			assert.same(UI.theme.colors.danger, State(rail.textures[key]).vertexColor, key)
+		end
+		rail:SetLight(false)
+		assert.is_false(State(rail.textures.stripLight).shown)
+	end)
+
+	it("lights the chosen tab only", function()
+		local _, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 400, height = 200, title = "Window" })
+		local tabs = UI:Tabs(panel, { tabs = { { value = "a", label = "A" }, { value = "b", label = "B" } }, value = "a" })
+		local first = tabs.tabs[1].open
+		assert.is_true(first.lightShown)
+		assert.equals(UI.theme.tab.selected.light, first.lightToken)
+		assert.same(UI.theme.colors.accent, State(first.lights["edge.top"]).vertexColor)
+	end)
+
+	it("turns the bloom to rise from any edge", function()
+		local FUI = Setup()
+		-- The client's eight coordinates: top-left, bottom-left, top-right, bottom-right.
+		local RISING = {
+			bottom = { 0, 0, 0, 1, 1, 0, 1, 1 }, top = { 0, 1, 0, 0, 1, 1, 1, 0 },
+			left = { 0, 1, 1, 1, 0, 0, 1, 0 }, right = { 1, 0, 0, 0, 1, 1, 0, 1 },
+		}
+		for edge, coords in pairs(RISING) do
+			local texture = UIParent:CreateTexture()
+			FUI.Pieces.SetBloom(texture, edge)
+			assert.same(coords, State(texture).texCoords, edge)
+			assert.equals("ADD", State(texture).blendMode, edge)
+		end
+		assert.has_error(function() FUI.Pieces.SetBloom(UIParent:CreateTexture(), "up") end)
+	end)
+end)
+
+describe("Input view #components", function()
+	local function CursorResets(edit)
+		local count = 0
+		for _, call in ipairs(edit.__calls) do
+			if call[1] == "SetCursorPosition" and call[2] == 0 then count = count + 1 end
+		end
+		return count
+	end
+
+	it("puts text set while hidden and 0 wide back in view once shown and sized", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		holder:Hide()
+		local input = UI:Input(holder, { width = 0 })
+		local edit = input.edit
+		input:SetText("1.25")
+		local before = CursorResets(edit)
+		assert.is_true(before >= 1)
+		holder:Show()
+		edit:RunScript("OnShow")
+		assert.is_true(CursorResets(edit) > before)
+		local shown = CursorResets(edit)
+		input:SetWidth(120)
+		edit:RunScript("OnSizeChanged", 100, 20)
+		assert.is_true(CursorResets(edit) > shown)
+		assert.equals("1.25", input:GetText())
+	end)
+
+	it("leaves the cursor alone while the user edits", function()
+		local _, UI = Setup()
+		local input = UI:Input(UIParent, {})
+		input.edit:RunScript("OnEditFocusGained")
+		local before = CursorResets(input.edit)
+		input:SetText("typing")
+		input.edit:RunScript("OnSizeChanged", 100, 20)
+		assert.equals(before, CursorResets(input.edit))
+	end)
+
+	it("shows a slider's centred value set before it had a width", function()
+		local _, UI = Setup()
+		local holder = CreateFrame("Frame", nil, UIParent)
+		holder:Hide()
+		local slider = UI:Slider(holder, { min = 0, max = 2, step = 0.05, value = 1 })
+		slider:SetValue(1.5)
+		local edit = slider.field.edit
+		local before = CursorResets(edit)
+		edit:RunScript("OnShow")
+		assert.is_true(CursorResets(edit) > before)
+		assert.equals("1.50", slider.field:GetText())
+	end)
+end)
+
+describe("SplitPanel pane visibility #components", function()
+	local PANES = {
+		{ key = "nav", size = 150, min = 100, max = 200 },
+		{ key = "main", min = 200 },
+		{ key = "info", size = 150, min = 120 },
+	}
+
+	local function Split(UI, parent)
+		local panes = {}
+		for index, pane in ipairs(PANES) do panes[index] = { key = pane.key, size = pane.size, min = pane.min, max = pane.max } end
+		return UI:SplitPanel(parent or UIParent, { width = 600, height = 300, panes = panes })
+	end
+
+	local function Near(expected, actual)
+		assert.is_true(math.abs(expected - actual) < 0.75, ("expected about %s, got %s"):format(expected, actual))
+	end
+
+	it("hides a pane and its rail, and the others take the room", function()
+		local _, UI = Setup()
+		local split = Split(UI)
+		local before = { split.panes[1]:GetWidth(), split.panes[2]:GetWidth() }
+		split:SetPaneShown("info", false)
+		assert.is_false(split:IsPaneShown("info"))
+		assert.is_false(State(split.panes[3]).shown)
+		assert.is_false(State(split.dividers[2]).shown)
+		assert.is_false(State(split.dividers[2].rail.textures.strip).shown)
+		assert.is_true(State(split.dividers[1]).shown)
+		Near(150, split.panes[1]:GetWidth())
+		Near(split:Room() - 150, split.panes[2]:GetWidth())
+		split:SetPaneShown("info", true)
+		assert.is_true(split:IsPaneShown("info"))
+		Near(before[1], split.panes[1]:GetWidth())
+		Near(before[2], split.panes[2]:GetWidth())
+		assert.is_true(State(split.dividers[2]).shown)
+	end)
+
+	it("gives the leftover space to the last shown pane while the flexible one is hidden", function()
+		local _, UI = Setup()
+		local resized = {}
+		local split = Split(UI)
+		split.opts.onResize = function(_, sizes) resized[#resized + 1] = sizes end
+		split:SetPaneShown("main", false)
+		Near(150, split.panes[1]:GetWidth())
+		Near(split:Room() - 150, split.panes[3]:GetWidth())
+		-- Rail 1 now parts nav from info; dragging it keeps info's saved size.
+		local cursor = Helpers.Mock.cursor
+		local divider = split.dividers[1]
+		cursor.x, cursor.y = 100, 100
+		divider:RunScript("OnMouseDown", "LeftButton")
+		cursor.x = 130
+		divider:RunScript("OnUpdate", 0.016)
+		divider:RunScript("OnMouseUp", "LeftButton")
+		Near(180, split.panes[1]:GetWidth())
+		Near(180, split:GetSizes().nav)
+		assert.equals(150, split:GetSizes().info)
+		assert.equals(150, resized[#resized].info)
+		split:SetPaneShown("main", true)
+		Near(150, split.panes[3]:GetWidth())
+	end)
+
+	it("bounds a window by the shown panes' mins", function()
+		local _, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 640, height = 340, resizable = true })
+		local frame = panel:GetFrame()
+		-- The mock keeps no bounds: the window's own, and the last ones set.
+		rawset(frame, "GetResizeBounds", function() return 200, 100, 1200, 900 end)
+		local function MinWidth()
+			local width
+			for _, call in ipairs(frame.__calls) do
+				if call[1] == "SetResizeBounds" then width = call[2] end
+			end
+			return width
+		end
+		local split = Split(UI, frame)
+		split:Bound(frame)
+		local full = MinWidth()
+		split:SetPaneShown("info", false)
+		local _, texel = split.box:GetMetrics()
+		Near(full - 120 - texel, MinWidth())
+		split:SetPaneShown("info", true)
+		Near(full, MinWidth())
+	end)
+end)
+
+describe("NavList backing #components", function()
+	it("draws the pinned header on the fill it is given, opaque", function()
+		local _, UI = Setup()
+		local items = {}
+		for section = 1, 4 do
+			items[#items + 1] = { text = "Section " .. section, header = true }
+			for entry = 1, 10 do items[#items + 1] = { id = section .. "." .. entry, text = "Entry " .. entry } end
+		end
+		local nav = UI:NavList(UIParent, { items = items, height = 200, backing = "panel" })
+		nav.area:ScrollTo(100, true)
+		assert.is_true(State(nav.sticky).shown)
+		local panel = UI.theme.colors.panel
+		assert.same({ panel[1], panel[2], panel[3], 1 }, State(nav.sticky.backing).vertexColor)
+		local plain = UI:NavList(UIParent, { items = items, height = 200 })
+		plain.area:ScrollTo(100, true)
+		local background = UI.theme.colors.background
+		assert.same({ background[1], background[2], background[3], 1 }, State(plain.sticky.backing).vertexColor)
+	end)
+end)
+
+describe("SplitPanel fixed panes #components", function()
+	local function Near(expected, actual)
+		assert.is_true(math.abs(expected - actual) < 0.75, ("expected about %s, got %s"):format(expected, actual))
+	end
+
+	local function Nested(UI, onResize)
+		local split = UI:SplitPanel(UIParent, {
+			width = 600, height = 400, onResize = onResize,
+			panes = { { key = "nav", size = 180, min = 120 }, { key = "main", min = 200 } },
+		})
+		local inner = split:Split("main", {
+			orientation = "vertical", padding = 0, onResize = onResize,
+			panes = { { key = "head", size = 160, fixed = true }, { key = "body" } },
+		})
+		return split, inner
+	end
+
+	it("locks the rails beside a fixed pane: no drag, grip, light or reset", function()
+		local _, UI = Setup()
+		local _, inner = Nested(UI)
+		local divider = inner.dividers[1]
+		assert.is_true(divider.locked)
+		assert.is_false(State(divider.grip).shown)
+		local cursor = Helpers.Mock.cursor
+		cursor.x, cursor.y = 100, 100
+		divider:RunScript("OnMouseDown", "LeftButton")
+		assert.is_nil(inner.dragging)
+		assert.is_nil(divider:GetScript("OnUpdate"))
+		divider:RunScript("OnEnter")
+		assert.same(UI.theme.colors.border, State(divider.rail.textures.strip).vertexColor)
+		inner:SetSizes({ head = 90 })
+		divider:RunScript("OnDoubleClick")
+		Near(90, inner.panes[1]:GetHeight())
+		-- The rail still tees into the lines around the pane.
+		assert.equals("tee", divider.rail.opts.ends)
+	end)
+
+	it("sizes a fixed pane through SetSizes only, and leaves it out of onResize", function()
+		local _, UI = Setup()
+		local resized = {}
+		local outer, inner = Nested(UI, function(split, sizes) resized[#resized + 1] = { split = split, sizes = sizes } end)
+		Near(160, inner.panes[1]:GetHeight())
+		inner:SetSizes({ head = 120 })
+		Near(120, inner.panes[1]:GetHeight())
+		assert.equals(0, #resized)
+		-- Squeezed, the body gives way to its min, never the fixed head.
+		inner:SetSize(inner:GetWidth(), 150)
+		Near(120, inner.panes[1]:GetHeight())
+		-- A reset of the outer split reports its own panes, not the head.
+		outer.dividers[1]:RunScript("OnDoubleClick")
+		assert.equals(outer, resized[#resized].split)
+		assert.is_nil(resized[#resized].sizes.head)
+		inner:Changed()
+		assert.is_nil(resized[#resized].sizes.head)
+	end)
+
+	it("keeps an unfixed split's rails draggable", function()
+		local _, UI = Setup()
+		local outer = Nested(UI)
+		assert.is_false(outer.dividers[1].locked)
+		assert.is_true(State(outer.dividers[1].grip).shown)
+	end)
+end)
+
+describe("SplitPanel grip #components", function()
+	it("marks a rail's grip with the baked pill, lying along horizontal rails", function()
+		local FUI, UI = Setup()
+		local panes = { { key = "a", size = 150 }, { key = "b" } }
+		local standing = UI:SplitPanel(UIParent, { width = 400, height = 300, panes = panes })
+		local grip = standing.dividers[1].grip
+		assert.equals(FUI:Media("Symbols"), State(grip).texture)
+		assert.equals(4, #State(grip).texCoords)
+		assert.is_true(math.abs(grip:GetWidth() - grip:GetHeight() * FUI.Pieces.PILL_ASPECT) < 0.75)
+		local lying = UI:SplitPanel(UIParent, {
+			orientation = "vertical", width = 400, height = 300, panes = { { key = "a", size = 150 }, { key = "b" } },
+		})
+		local turned = lying.dividers[1].grip
+		assert.equals(8, #State(turned).texCoords)
+		assert.is_true(turned:GetWidth() > turned:GetHeight())
+	end)
+
+	it("keeps the grip above its rail however high the rails' overlay rises", function()
+		local _, UI = Setup()
+		local split = UI:SplitPanel(UIParent, { width = 400, height = 300, panes = { { key = "a", size = 150 }, { key = "b" } } })
+		-- Content in a pane lifts the split's overlay above itself.
+		UI:Button(split:GetPane("a"), { text = "Deep" })
+		split:Layout()
+		local divider = split.dividers[1]
+		local overlay = divider.rail.textures.strip:GetParent()
+		assert.is_true(divider:GetFrameLevel() > overlay:GetFrameLevel())
+	end)
+end)

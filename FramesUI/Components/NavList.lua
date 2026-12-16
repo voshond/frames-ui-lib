@@ -14,6 +14,7 @@ category headers with their entries under them.
 		},
 		value = "player",
 		rowHeight = 20,
+		backing = "panel",                     -- the pinned header's backing (theme.nav.header.backing)
 		onSelect = function(nav, id, item) end,
 		onToggle = function(nav, id, collapsed) end,
 	})
@@ -39,9 +40,10 @@ Only the rows in view exist and they are reused as the list scrolls, so a
 long list costs what a short one does. onSelect fires on a click on
 another row; Select calls nothing and scrolls the row into view.
 
-Colours: theme.nav. The pinned header draws on theme.nav.header.backing
-(the background colour, opaque), as rows scroll beneath it: put the list on
-a box of that fill.
+Colours: theme.nav. The pinned header draws on an opaque backing, as rows
+scroll beneath it: opts.backing (a fill token), or theme.nav.header.backing
+(the background colour). Give it the fill the list sits on: "panel" on a
+Panel's fill.
 ]]
 local NavList = FUI.Widget:Extend("NavList")
 
@@ -288,7 +290,7 @@ function NavList:Pin(offset, first)
 	if self.pin:GetFrameLevel() ~= level then
 		self.pin:SetFrameLevel(level)
 		-- The lines of boxes around the list stay above the pinned header.
-		FUI.Pieces.RaiseAbove(self.pin)
+		FUI.Pieces.RaiseAbove(self.pin, FUI.Pieces.OVERLAY_LEVELS + 2)
 	end
 	local nextHeader = self.nextHeader[header]
 	local push = nextHeader and math.max(0, offset + height - (nextHeader - 1) * height) or 0
@@ -318,7 +320,7 @@ function NavList:StyleRow(row)
 	end
 	if row.backing then
 		-- Opaque, or the rows show through a translucent background colour.
-		local r, g, b = context:ColorRGBA(styles.header.backing)
+		local r, g, b = context:ColorRGBA(self.opts.backing or styles.header.backing)
 		row.backing:SetVertexColor(r, g, b, 1)
 	end
 	FUI.Highlight.SetWash(context, row.wash, row.hover and not item.header and not self.state.disabled)

@@ -178,7 +178,8 @@ Theme.defaults = {
 	tab = {
 		normal = { fill = "background", border = "border", text = "textMuted" },
 		hover = { fill = "surface", border = "borderHover", text = "heading" },
-		selected = { fill = "panel", border = "border", text = "heading" },
+		-- light: the light running inside the chosen tab's walls and top.
+		selected = { fill = "panel", border = "border", text = "heading", light = "accent" },
 		disabled = { fill = "background", border = "borderDisabled", text = "textDisabled" },
 	},
 	-- A Slider: its track (a segment rail), the filled part up to the thumb,

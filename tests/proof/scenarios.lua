@@ -105,6 +105,14 @@ local function MediaOpen(index)
 	end
 end
 
+-- The Layout page with its details pane hidden.
+local function LayoutHidden()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("layout")
+	ns.Gallery.detailsToggle:GetFrame():RunScript("OnClick", "LeftButton")
+	return ns.Gallery.window:GetFrame()
+end
+
 -- One side tab example of the Sketch page, in a theme preset.
 local function SideTab(state, preset)
 	return function()
@@ -126,6 +134,7 @@ return {
 	{ name = "gallery-modal", build = ModalOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout", build = Page("layout"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout-gold", build = Page("layout", "gold"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-layout-hidden", build = LayoutHidden, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch", build = Page("sketch"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-sketch-gold", build = Page("sketch", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-symbols", build = Page("symbols"), options = { pad = 24, scale = SCALE } },

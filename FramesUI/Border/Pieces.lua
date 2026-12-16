@@ -40,59 +40,70 @@ Pieces.LAYERS = {
 	inset = { "BORDER", -3, top = true },
 	railShadow = { "BORDER", -2, top = true },
 	line = { "BORDER", 0, top = true },
+	-- Over the line, so a chamfer's darker inner step and the line's halo
+	-- don't cut dark spots into it. It starts past the line's own texels,
+	-- so the line stays crisp.
+	light = { "BORDER", 1, top = true },
 	glow = { "BORDER", 1, top = true },
 	overlay = { "BORDER", 2, top = true },
 }
 
 -- How far above its host the overlay frame sits, at least.
 local OVERLAY_LEVELS = 10
+Pieces.OVERLAY_LEVELS = OVERLAY_LEVELS
 local overlays = setmetatable({}, { __mode = "k" })
 
--- The highest frame level in a frame's subtree, the frame included.
-local function DeepestLevel(frame)
-	local deepest = frame:GetFrameLevel() or 0
-	for _, child in ipairs({ frame:GetChildren() }) do
-		if child.IsObjectType and child:IsObjectType("Frame") then deepest = math.max(deepest, DeepestLevel(child)) end
-	end
-	return deepest
-end
+-- The client's highest frame level.
+local MAX_LEVEL = 10000
+-- frame -> the highest level reported inside it (RaiseAbove).
+local reached = setmetatable({}, { __mode = "k" })
 
 --[[
-Keeps the overlays of the hosts around `frame` above it, however deep its
-frame levels go (a ScrollArea's rows, a pinned header, the overlays of boxes
-inside): a host's lines always draw over its content. Overlays only move up,
-so only the new content's levels are measured. Widgets call it once built;
-content that changes levels later calls it again.
+Keeps a host's lines above everything inside it, however deep its frame
+levels go (a ScrollArea's rows, a pinned header, the overlays of boxes
+inside), without ever walking a frame's children: what is inside reports
+upwards. RaiseAbove(frame, reach) tells every frame up `frame`'s parent
+chain that something inside reaches `frame`'s level plus `reach`; each
+overlay on the way moves above it if it isn't already. It costs the depth of
+the tree, not the number of frames in it.
+
+Overlays report themselves when made; widgets report once built, with
+Widget.REACH for the frames they lift inside themselves; content that
+changes its level later reports again (NavList's pinned header).
 ]]
-function Pieces.RaiseAbove(frame)
-	if not (frame and frame.GetParent and frame.GetFrameLevel) then return end
-	local level = DeepestLevel(frame)
+function Pieces.RaiseAbove(frame, reach)
+	if not (frame and frame.GetFrameLevel and frame.GetParent) then return end
+	local level = (frame:GetFrameLevel() or 0) + (reach or 0)
+	local own = overlays[frame]
+	if own then level = math.max(level, own:GetFrameLevel()) end
 	local parent = frame:GetParent()
 	while parent do
+		if (reached[parent] or -1) < level then reached[parent] = level end
 		local overlay = overlays[parent]
 		if overlay and overlay ~= frame then
-			if overlay:GetFrameLevel() <= level then overlay:SetFrameLevel(level + 1) end
+			if overlay:GetFrameLevel() <= level then overlay:SetFrameLevel(math.min(MAX_LEVEL, level + 1)) end
 			level = math.max(level, overlay:GetFrameLevel())
 		end
 		parent = parent:GetParent()
 	end
 end
 
--- The frame a host's border lines draw on, above the host's content.
+-- The frame a host's border lines draw on, above the host's content: at
+-- least OVERLAY_LEVELS over the host, and above what was reported inside it
+-- before the overlay was made.
 function Pieces.Overlay(host)
 	local overlay = overlays[host]
+	local level = host:GetFrameLevel() + OVERLAY_LEVELS
 	if not overlay then
 		overlay = CreateFrame("Frame", nil, host)
 		overlay:SetAllPoints(host)
 		overlays[host] = overlay
-		overlay:SetFrameLevel(host:GetFrameLevel() + OVERLAY_LEVELS)
-		-- Above what the host holds already, and below the boxes around it.
-		for _, child in ipairs({ host:GetChildren() }) do
-			if child ~= overlay and child.IsObjectType and child:IsObjectType("Frame") then Pieces.RaiseAbove(child) end
-		end
+		if reached[host] and reached[host] >= level then level = reached[host] + 1 end
+		overlay:SetFrameLevel(math.min(MAX_LEVEL, level))
+		-- The boxes around this one stay above it.
 		Pieces.RaiseAbove(overlay)
-	elseif overlay:GetFrameLevel() < host:GetFrameLevel() + OVERLAY_LEVELS then
-		overlay:SetFrameLevel(host:GetFrameLevel() + OVERLAY_LEVELS)
+	elseif overlay:GetFrameLevel() < level then
+		overlay:SetFrameLevel(math.min(MAX_LEVEL, level))
 	end
 	return overlay
 end
@@ -205,13 +216,18 @@ function Pieces.StripShadow(kind)
 end
 
 -- Anchors a shadow set with SetShadow around the piece or strip it belongs to.
-function Pieces.PlaceShadow(shadow, target, texel)
+-- trim: units to leave out at its ends ({ top =, bottom =, left =, right = }),
+-- for a strip whose last cell another piece covers.
+function Pieces.PlaceShadow(shadow, target, texel, trim)
 	local Atlas = FUI.Atlas
 	local bounds = shadowBounds[shadow]
 	local near, far = Atlas.crop, Atlas.cell - Atlas.crop
+	trim = trim or {}
 	shadow:ClearAllPoints()
-	shadow:SetPoint("TOPLEFT", target, "TOPLEFT", (bounds.left - near) * texel, (near - bounds.top) * texel)
-	shadow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", (bounds.right - far) * texel, (far - bounds.bottom) * texel)
+	shadow:SetPoint("TOPLEFT", target, "TOPLEFT",
+		(bounds.left - near) * texel + (trim.left or 0), (near - bounds.top) * texel - (trim.top or 0))
+	shadow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT",
+		(bounds.right - far) * texel - (trim.right or 0), (far - bounds.bottom) * texel + (trim.bottom or 0))
 end
 
 -- A glyph of Art/Icons.tga ("check", "chevron", "close", "search", "grip",
@@ -225,11 +241,26 @@ function Pieces.SetIcon(texture, name)
 	texture:SetTexCoord(index * icons.cell / icons.width, (index + 1) * icons.cell / icons.width, 0, 1)
 end
 
--- Light rising from a bottom line (Art/Bloom.tga): white, so tint it with
--- SetVertexColor; added, so it brightens what is under it.
-function Pieces.SetBloom(texture)
+--[[
+Light rising from an edge (Art/Bloom.tga, baked rising from the bottom),
+turned with texture coordinates so it rises from `from`: "bottom"
+(default), "top", "left" or "right". White, so tint it with
+SetVertexColor; added, so it brightens what is under it. Coordinates are
+the client's eight: top-left, bottom-left, top-right, bottom-right.
+]]
+local BLOOM_COORDS = {
+	bottom = { 0, 0, 0, 1, 1, 0, 1, 1 },
+	top = { 0, 1, 0, 0, 1, 1, 1, 0 },
+	left = { 0, 1, 1, 1, 0, 0, 1, 0 },
+	right = { 1, 0, 0, 0, 1, 1, 0, 1 },
+}
+
+function Pieces.SetBloom(texture, from)
+	local coords = BLOOM_COORDS[from or "bottom"]
+	if not coords then error("FramesUI: no bloom edge " .. tostring(from), 2) end
 	texture:SetTexture(FUI:Media(FUI.Atlas.bloom.file))
 	texture:SetBlendMode("ADD")
+	texture:SetTexCoord(unpack(coords))
 end
 
 -- A baked symbol of Art/Symbols.tga (scripts/bake-symbols.lua) by its
@@ -270,6 +301,28 @@ function Pieces.SetThumb(top, middle, bottom)
 	Slice(top, THUMB.top)
 	Slice(middle, THUMB.middle)
 	Slice(bottom, THUMB.bottom)
+end
+
+--[[
+The whole scroll_thumb pill (plain finish), unsliced: a SplitPanel rail's
+grip. lying = true turns it to lie along a horizontal rail. Its width is
+Pieces.PILL_ASPECT of its length.
+]]
+Pieces.PILL_ASPECT = (THUMB.right - THUMB.left) / (THUMB.bottom[2] - THUMB.top[1])
+
+function Pieces.SetPill(texture, lying)
+	local symbols = FUI.Atlas.symbols
+	local cell = symbols.finishes.plain.scroll_thumb
+	local x, y = cell[1] * symbols.cell, cell[2] * symbols.cell
+	local left, right = (x + THUMB.left) / symbols.width, (x + THUMB.right) / symbols.width
+	local top, bottom = (y + THUMB.top[1]) / symbols.height, (y + THUMB.bottom[2]) / symbols.height
+	texture:SetTexture(FUI:Media(symbols.file), nil, nil, "TRILINEAR")
+	if lying then
+		-- The pill's bottom on the left, its left side on top.
+		texture:SetTexCoord(left, bottom, right, bottom, left, top, right, top)
+	else
+		texture:SetTexCoord(left, right, top, bottom)
+	end
 end
 
 function Pieces.IsHorizontal(kind)

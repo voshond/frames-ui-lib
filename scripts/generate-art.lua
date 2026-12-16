@@ -19,9 +19,9 @@ merge at corners, junctions and ends without hand drawing.
 
 - Rails.tga: line pieces. RGB is the line's grey, alpha covers line and
   halo; SetVertexColor tints the line, and the halo stays black.
-- Shadows.tga: the soft halo of each piece around its line, in three tiers:
-  inner and outer shadows (tinted black) and a glow (tinted with a colour,
-  added). A shadow cell is the line cell grown by PAD texels on every side.
+- Shadows.tga: the soft halo of each piece around its line, in its tiers:
+  inner and outer shadows (tinted black), a glow (tinted with a colour,
+  added), the inset bevel, and the light (inside only, added). A shadow cell is the line cell grown by PAD texels on every side.
   RGB is white, alpha the halo.
 
 Tee and cross pieces are overlays. They go on top of a continuous line
@@ -49,6 +49,15 @@ local TIERS = {
 	{ name = "glow", peak = 0.7, reach = 7, outside = true },
 	-- Only inside a box: a soft bevel under the line, over the fill.
 	{ name = "inset", peak = 0.5, reach = 4, inside = true },
+	-- Only inside: light radiating from the line deep into the box (Box/Rail
+	-- SetLight), as inside Blizzard's chosen tabs; under a rail it falls
+	-- below the line. It drops fast and leaves a long, faint tail: peak fades
+	-- over spread texels, core is a bright band right at the line fading over
+	-- coreReach. In a corner the walls' light adds up, so it pools there and
+	-- turns round instead of meeting at a mitre. reach stays inside a piece's
+	-- cell (11.5 texels past its line), so an edge's light and its corner's
+	-- never overlap.
+	{ name = "light", peak = 0.55, spread = 6, core = 0.8, coreReach = 1.2, reach = 11.5, inside = true },
 }
 
 local DIRECTIONS = {
@@ -365,6 +374,29 @@ local function Clip(shape)
 	return text
 end
 
+-- The light tier at `distance` texels past its line: core and tail, eased
+-- to nothing at reach.
+local function LightValue(tier, distance)
+	local t = Clamp(distance / tier.reach)
+	local value = tier.peak * math.exp(-distance / tier.spread) + tier.core * math.exp(-distance / tier.coreReach)
+	return Clamp(value * (1 - t ^ 3))
+end
+
+-- Light inside a box piece from each of its walls (its outside sides),
+-- added as light adds (screen), so a corner's walls pool into a round glow.
+-- width: 1 for the full band, toward 0 where a foot narrows to its tip; the
+-- band thins and dims with it, hugging the line.
+local function LightAt(shape, tier, x, y, width)
+	local dark = 1
+	for side, at in pairs(shape.outside) do
+		if DIRECTIONS[side] then
+			local distance = (side == "N" or side == "S") and math.abs(y - at - 0.5) or math.abs(x - at - 0.5)
+			dark = dark * (1 - LightValue(tier, distance / width) * width)
+		end
+	end
+	return 1 - dark
+end
+
 -- Shadow of a piece in one tier, SHADOW_CELL x SHADOW_CELL alphas.
 local function DrawShadow(shape, tier)
 	local segments = {}
@@ -391,10 +423,14 @@ local function DrawShadow(shape, tier)
 			end
 			if not skip then
 				local side = shape.base and Side(shape.base, x, y)
-				for _, s in ipairs(segments) do
-					if not shape.base or s.direction == side then
-						local t = Clamp(1 - Distance(x, y, s[1], s[2], s[3], s[4]) / tier.reach)
-						alpha = math.max(alpha, tier.peak * t * t)
+				if tier.spread then
+					alpha = LightAt(shape, tier, x, y, 1)
+				else
+					for _, s in ipairs(segments) do
+						if not shape.base or s.direction == side then
+							local t = Clamp(1 - Distance(x, y, s[1], s[2], s[3], s[4]) / tier.reach)
+							alpha = math.max(alpha, tier.peak * t ^ (tier.falloff or 2))
+						end
 					end
 				end
 				if shape.fade then alpha = alpha * Fade(shape.fade, x, y) end
@@ -438,15 +474,62 @@ end
 
 local COLUMNS = 8
 
--- Rails.tga
+--[[
+Light feet: where a lit wall meets a join corner (a tab's wall turning into
+the rail), its light fades out over the wall's last cell instead of
+stopping, as a rail's fade end does. A foot is a wedge: the light tier's
+band across its strip (so it meets the wall's light exactly) narrowing and
+dimming towards one end, so it hugs the line to its tip.
+light.foot.<edge>.<end>: the edge's strip, ending to the north, south, east
+or west. White; Box:SetLight tints it.
+]]
+local LIGHT_TIER
+for _, tier in ipairs(TIERS) do
+	if tier.name == "light" then LIGHT_TIER = tier end
+end
+local EDGE_STRIPS = { top = "strip.h3", bottom = "strip.h12", left = "strip.v3", right = "strip.v12" }
+local FEET = {
+	{ edge = "top", ends = { "w", "e" } }, { edge = "bottom", ends = { "w", "e" } },
+	{ edge = "left", ends = { "n", "s" } }, { edge = "right", ends = { "n", "s" } },
+}
+local feet = {}
+for _, foot in ipairs(FEET) do
+	local strip
+	for _, piece in ipairs(PIECES) do
+		if piece.name == EDGE_STRIPS[foot.edge] then strip = piece end
+	end
+	for _, side in ipairs(foot.ends) do
+		local texels = {}
+		for y = 0, CELL - 1 do
+			for x = 0, CELL - 1 do
+				local cx, cy = x + 0.5, y + 0.5
+				local width = 1 - Fade(side:upper(), cx, cy)
+				local alpha = 0
+				if width > 0 and not Outside(strip.outside, cx, cy) then
+					alpha = LightAt(strip, LIGHT_TIER, cx, cy, width)
+				end
+				texels[y * CELL + x + 1] = { alpha, alpha }
+			end
+		end
+		feet[#feet + 1] = { name = "light.foot." .. foot.edge .. "." .. side, texels = texels }
+	end
+end
+
+-- Rails.tga: the line pieces, then the light feet.
 local rails, railCells = {}, {}
 for index, piece in ipairs(PIECES) do
 	local column, row = (index - 1) % COLUMNS, math.floor((index - 1) / COLUMNS)
 	railCells[index] = { column = column, row = row, texels = DrawLine(piece) }
 	rails[piece.name] = railCells[index]
 end
+for _, foot in ipairs(feet) do
+	local index = #railCells + 1
+	local column, row = (index - 1) % COLUMNS, math.floor((index - 1) / COLUMNS)
+	railCells[index] = { column = column, row = row, texels = foot.texels }
+	rails[foot.name] = railCells[index]
+end
 local railWidth = COLUMNS * CELL
-local railHeight = PowerOfTwo(math.ceil(#PIECES / COLUMNS) * CELL)
+local railHeight = PowerOfTwo(math.ceil(#railCells / COLUMNS) * CELL)
 local railAt = {}
 for _, cell in ipairs(railCells) do
 	railAt[cell.row * COLUMNS + cell.column] = cell
@@ -570,6 +653,10 @@ local lines = {
 for _, piece in ipairs(PIECES) do
 	local cell = rails[piece.name]
 	lines[#lines + 1] = string.format("\t\t[%q] = { %d, %d },", piece.name, cell.column, cell.row)
+end
+for _, foot in ipairs(feet) do
+	local cell = rails[foot.name]
+	lines[#lines + 1] = string.format("\t\t[%q] = { %d, %d },", foot.name, cell.column, cell.row)
 end
 lines[#lines + 1] = "\t} },"
 lines[#lines + 1] = string.format("\tshadows = { file = \"Shadows\", width = %d, height = %d, tiers = {", shadowWidth, shadowHeight)

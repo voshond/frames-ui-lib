@@ -56,6 +56,10 @@ function Input:OnCreate(parent, opts)
 	frame:SetScript("OnMouseDown", function() self:SetFocus() end)
 	edit:SetScript("OnEnter", function() self:SetState("hover", true) end)
 	edit:SetScript("OnLeave", function() self:SetState("hover", false) end)
+	-- Text set while the box was hidden or 0 wide stays scrolled out of view
+	-- until the view is reset.
+	edit:HookScript("OnShow", function() self:ResetView() end)
+	edit:HookScript("OnSizeChanged", function() self:ResetView() end)
 	edit:SetScript("OnEditFocusGained", function() self:SetState("focused", true) end)
 	edit:SetScript("OnEditFocusLost", function() self:SetState("focused", false) end)
 	edit:SetScript("OnEscapePressed", function()
@@ -135,6 +139,18 @@ end
 
 function Input:SetText(text)
 	self.edit:SetText(text or "")
+	self:ResetView()
+end
+
+--[[
+Puts the text's start back in view, unless the user is editing it. A WoW
+EditBox given text while hidden or 0 wide keeps it scrolled out of sight
+(an empty field, centred ones too) until its cursor moves; the field resets
+it after SetText and whenever the box shows or changes size.
+]]
+function Input:ResetView()
+	if self.released or self.state.focused then return end
+	self.edit:SetCursorPosition(0)
 end
 
 function Input:GetText()

@@ -138,10 +138,10 @@ option.
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
 | Slider | `UI:Slider(parent, { label, min, max, step, value, width, format, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetRange(min, max)`, `:SetEnabled(b)`; a value field (Enter commits, Escape reverts) over a track that drags, clicks and takes the wheel |
 | ColorSwatch | `UI:ColorSwatch(parent, { label, color = { r, g, b, a }, hasAlpha, tooltip, onChange })`, then `:SetColor(c)`, `:GetColor()`, `:SetEnabled(b)`, `:Close()` (puts away the picker it owns, keeping the colour); a click opens Blizzard's ColorPickerFrame (live changes, Cancel restores, one owner at a time) |
-| NavList | `UI:NavList(parent, { items = { { id, text, header, depth, collapsed } }, value, rowHeight = 20, width, height, onSelect, onToggle })`, then `:SetItems(items)`, `:Select(id)` (no callback; expands hidden parents), `:GetValue()`, `:SetCollapsed(id, collapsed)`, `:IsCollapsed(id)`; gold category headers on a rail with a halo, pinned while their section scrolls; items with deeper items get a chevron that collapses them; rows are reused as it scrolls |
+| NavList | `UI:NavList(parent, { items = { { id, text, header, depth, collapsed } }, value, rowHeight = 20, width, height, backing, onSelect, onToggle })`, then `:SetItems(items)`, `:Select(id)` (no callback; expands hidden parents), `:GetValue()`, `:SetCollapsed(id, collapsed)`, `:IsCollapsed(id)`; gold category headers on a rail with a halo, pinned while their section scrolls on an opaque `backing` (a fill token; the theme's background by default); items with deeper items get a chevron that collapses them; rows are reused as it scrolls |
 | Toggle | `UI:Toggle(parent, { label, value, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetEnabled(b)`; a switch smaller than a SegmentButton, green on and red off, its knob sliding on the theme's spring |
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
-| SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)` |
+| SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max, fixed } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)`, `:SetPaneShown(key, shown)` (a hidden pane and its rail go away; the others take the room), `:IsPaneShown(key)`; a `fixed` pane's rails don't drag and only `SetSizes` sizes it |
 | ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)`; its bar is a darker gutter with arrow steppers, a rail and a three-sliced thumb |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
@@ -180,6 +180,18 @@ tier of the shadow art, added over the line, so it rises out of the line and
 follows chamfers and sharp corners. A selected button glows in the accent colour, and
 `widget:SetGlow(true, token)` or `box:SetGlow(true, token)` puts it on any
 bordered widget.
+
+Light runs inside a line, as inside Blizzard's chosen tabs:
+`box:SetLight(true, token)` and `rail:SetLight(true, token)` draw light
+radiating from each piece's inner side deep into the box (the shadow art's
+`light` tier: a bright core at the line and a long, faint tail over most
+of a cell), added in a colour token over the line's inner side. In a corner
+the walls' light adds up and turns round. It follows chamfers and corners in
+any orientation. On a box it leaves join and through corners out: the wall's
+light narrows to a wedge over its last cell on a light foot
+(`light.foot.<edge>.<end>` in the rail art) and hugs the line to its tip, so
+a tab's light runs down its walls and fades at their foot. Under a rail it falls below the line. The chosen tab of `Tabs` is
+lit in `theme.tab.selected.light`.
 
 Tabs sit on a Panel's header rail. The chosen tab has an open bottom: its
 walls turn into the header rail through chamfered join corners, so it opens

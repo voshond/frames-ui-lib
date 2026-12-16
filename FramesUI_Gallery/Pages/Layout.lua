@@ -49,10 +49,18 @@ local function Build(UI, page)
 	local notes = split:GetPane("notes")
 	Title(UI, notes, "Notes")
 	UI:Paragraph(notes, { text = NOTES, width = 300 }):SetPoint("TOPLEFT", 0, -24)
+	-- Hides the details pane and its rail; the notes take the room.
+	local details = UI:Toggle(notes, {
+		label = "Details pane", value = true,
+		onChange = function(_, shown) split:SetPaneShown("details", shown) end,
+	})
+	details:SetPoint("TOPLEFT", 0, -120)
+	ns.Gallery.detailsToggle = details
 
 	local side = split:Split("details", {
 		orientation = "vertical",
-		panes = { { key = "info", min = 80 }, { key = "log", size = 140, min = 80 } },
+		-- The log keeps its size: the rail above it has no grip and doesn't drag.
+		panes = { { key = "info", min = 80 }, { key = "log", size = 140, min = 80, fixed = true } },
 	})
 	Title(UI, side:GetPane("info"), "Details")
 	UI:Paragraph(side:GetPane("info"), { text = "Level 60 shaman, Orgrimmar.", width = 180 }):SetPoint("TOPLEFT", 0, -24)
