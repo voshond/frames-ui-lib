@@ -1065,6 +1065,90 @@ describe("SplitPanel #components", function()
 	end)
 end)
 
+describe("SplitPanel in a map window #components", function()
+	-- A caller's window (no Panel): the map left, the quest log in a pane
+	-- on the right that the user sizes, its width saved; a grip on the window.
+	local function MapWindow(UI, saved, heard)
+		local window = CreateFrame("Frame", nil, UIParent)
+		window:SetSize(900, 600)
+		-- The mock keeps no resize bounds: give back the last ones set.
+		rawset(window, "GetResizeBounds", function(frame)
+			local bounds = Calls(frame, "SetResizeBounds")
+			local last = bounds[#bounds]
+			if last then return last[2], last[3], last[4], last[5] end
+		end)
+		-- As big as the window (the mock sizes no frame from two anchors).
+		local split = UI:SplitPanel(window, {
+			width = 900, height = 600,
+			panes = { { key = "map", min = 400, padding = 0 }, { key = "log", size = 300, min = 240, max = 480 } },
+			onResize = function(_, sizes) heard[#heard + 1] = sizes end,
+		})
+		split:SetPoint("TOPLEFT", window, "TOPLEFT", 0, 0)
+		if saved then split:SetSizes(saved) end
+		local map = CreateFrame("Frame", nil, split:GetPane("map"))
+		map:SetAllPoints(split:GetPane("map"))
+		local grip = UI:ResizeGrip(window, { target = window, minWidth = 300, minHeight = 200,
+			onResize = function(_, width, height) heard[#heard + 1] = { width = width, height = height } end })
+		split:Bound(window)
+		return window, split, map, grip
+	end
+
+	it("holds the caller's frame edge to edge, and saves and restores the pane's width", function()
+		local _, UI = Setup()
+		local heard = {}
+		local _, split, map = MapWindow(UI, nil, heard)
+		-- padding = 0 on the map pane: its content is the whole pane.
+		assert.same({ "TOPLEFT", split.panes[1], "TOPLEFT", 0, 0 }, State(split:GetPane("map")).points[1])
+		assert.equals(split:GetPane("map"), map:GetParent())
+		-- The log pane keeps the split's padding.
+		assert.same({ "TOPLEFT", split.panes[2], "TOPLEFT", 8, -8 }, State(split:GetPane("log")).points[1])
+		local cursor = Helpers.Mock.cursor
+		local divider = split.dividers[1]
+		cursor.x, cursor.y = 100, 100
+		divider:RunScript("OnMouseDown", "LeftButton")
+		cursor.x = 40
+		divider:RunScript("OnUpdate", 0.016)
+		divider:RunScript("OnMouseUp", "LeftButton")
+		-- Only the log's width: the map takes the rest.
+		assert.equals(1, #heard)
+		assert.is_nil(heard[1].map)
+		assert.is_true(math.abs(heard[1].log - 360) < 0.75)
+		-- Restored from the saved table, kept within the pane's bounds.
+		local again = {}
+		local _, restored = MapWindow(UI, { log = heard[1].log }, again)
+		assert.equals(heard[1].log, restored:GetSizes().log)
+		local _, clamped = MapWindow(UI, { log = 9999 }, again)
+		assert.equals(480, clamped:GetSizes().log)
+		assert.same({}, again)
+	end)
+
+	it("sizes the caller's window with a grip, within the panes' mins, and gives the size", function()
+		local _, UI = Setup()
+		local heard = {}
+		local window, split, _, grip = MapWindow(UI, nil, heard)
+		local minWidth, minHeight = window:GetResizeBounds()
+		local splitWidth = split:GetMinSize()
+		assert.is_true(math.abs(splitWidth - minWidth) < 1e-9)
+		assert.equals(200, minHeight)
+		grip:GetFrame():RunScript("OnMouseDown", "LeftButton")
+		window:SetSize(1000.3, 650)
+		grip:GetFrame():RunScript("OnMouseUp", "LeftButton")
+		assert.equals(1, #heard)
+		assert.equals(window:GetWidth(), heard[1].width)
+		assert.equals(650, heard[1].height)
+		assert.is_true(math.abs(heard[1].width - 1000.3) < 0.75)
+	end)
+
+	it("ends its rails on their own with railEnds, where no wall is there to meet", function()
+		local _, UI = Setup()
+		local split = UI:SplitPanel(UIParent, {
+			width = 400, height = 200, border = false, railEnds = "cap",
+			panes = { { key = "a", size = 150 }, { key = "b" } },
+		})
+		assert.equals("cap", split.dividers[1].rail.opts.ends)
+	end)
+end)
+
 describe("SplitPanel min size #components", function()
 	it("adds up its panes' mins, a pane split again at its inner min, and bounds a window by it", function()
 		local _, UI = Setup()
