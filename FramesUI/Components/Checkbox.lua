@@ -10,7 +10,7 @@ A checkbox with a label; the whole row is clickable.
 		checked = true,
 		onChange = function(checkbox, checked) end,
 	})
-	UI:Checkbox(row, { compact = true, checked = true, onChange = ... })   -- a CheckMark, for list rows
+	UI:Checkbox(row, { compact = true, checked = true, onChange = ... })   -- the box alone, for list rows
 
 The box lights up on hover and darkens while pressed (theme.checkbox). The
 tick is Blizzard's own, the addon list's checkmark-minimal. With width, the
@@ -21,9 +21,9 @@ local State = FUI.State
 
 local Checkbox = FUI.Widget:Extend("Checkbox")
 
--- compact = true: a CheckMark (the box alone, cheap enough for list rows).
+-- compact = true: the box alone, cheap enough for list rows (see below).
 function Checkbox:New(context, parent, opts)
-	if opts and opts.compact then return FUI.Widgets.CheckMark:New(context, parent, opts) end
+	if opts and opts.compact then return Checkbox.Compact:New(context, parent, opts) end
 	return FUI.Widget.New(self, context, parent, opts)
 end
 
@@ -104,5 +104,112 @@ end
 function Checkbox:OnRelease()
 	self.box:Release()
 	self:ReleaseFormText()
+	self.opts.onChange = nil
+end
+
+--[[
+compact = true: the box alone, cheap enough for every row of a list. It
+draws what a Checkbox's Box draws at its smallest (two cells): the four
+chamfered corners with their outer halo (".solid" pieces of Rails.tga),
+the fill (theme.checkbox) and the same Blizzard tick, as plain textures
+on its own frame: no Box, overlay frame, shadows or wash. It has no
+label, no inner shadow and no hover look (a row's wash shows); its line
+keeps theme.checkbox.normal's colour when checked.
+
+	local box = UI:Checkbox(row, {
+		compact = true,
+		size = UI:BorderSize(list:GetFrame()) * 2,   -- measured once per list; else once per box
+		fill = false,                                -- no fill: four client calls less
+		checked = true,
+		onChange = function(checkbox, checked) end,
+	})
+	box:SetChecked(false, true)                      -- silent: no onChange
+
+Client calls: making one costs CreateFrame and 35 calls (31 with fill =
+false; one more without size). Checking or unchecking costs 1 (the
+tick's SetShown), the same value again none; SetEnabled and a theme
+change cost 6. size: its side, two border sizes (Context:BorderSize),
+so its texels land on whole pixels.
+]]
+local Compact = FUI.Class.Extend(Checkbox, "CompactCheckbox")
+Checkbox.Compact = Compact
+
+local CORNERS = { { "tl", "TOPLEFT" }, { "tr", "TOPRIGHT" }, { "bl", "BOTTOMLEFT" }, { "br", "BOTTOMRIGHT" } }
+
+local function Click(frame)
+	local checkbox = frame.checkbox
+	if not checkbox.state.disabled then checkbox:SetChecked(not checkbox.state.checked) end
+end
+
+-- Like Widget:New, without Apply and RaiseAbove: OnCreate draws it all,
+-- and it lifts no frames of its own.
+function Compact:New(context, parent, opts)
+	local checkbox = setmetatable({ context = context, opts = opts or {}, state = {} }, self)
+	checkbox.state.disabled = checkbox.opts.disabled == true
+	checkbox.state.checked = checkbox.opts.checked == true
+	checkbox:OnCreate(parent, checkbox.opts)
+	context:Register(checkbox)
+	return checkbox
+end
+
+function Compact:OnCreate(parent, opts)
+	local frame = CreateFrame("Button", nil, parent)
+	self.frame = frame
+	frame.checkbox = self
+	local size = opts.size or 2 * self.context:BorderSize(parent)
+	local cell, texel = size / 2, size / 28
+	frame:SetSize(size, size)
+	if opts.fill ~= false then
+		local inset = self.context.theme.border.inset * texel
+		self.fill = frame:CreateTexture(nil, "BACKGROUND")
+		self.fill:SetPoint("TOPLEFT", inset, -inset)
+		self.fill:SetPoint("BOTTOMRIGHT", -inset, inset)
+	end
+	self.corners = {}
+	for index, corner in ipairs(CORNERS) do
+		local texture = frame:CreateTexture(nil, "ARTWORK")
+		FUI.Pieces.SetRail(texture, "chamfer." .. corner[1] .. ".solid")
+		texture:SetPoint(corner[2])
+		texture:SetSize(cell, cell)
+		self.corners[index] = texture
+	end
+	-- Checkbox's tick: inside the line, with a little room to the walls.
+	local tick = size - 2 * (self.context.theme.border.inset + 1) * texel
+	self.check = frame:CreateTexture(nil, "OVERLAY")
+	self.check:SetSize(tick, tick)
+	self.check:SetPoint("CENTER", TICK_OFFSET_X * tick, TICK_OFFSET_Y * tick)
+	self.check:SetShown(self.state.checked)
+	self:ApplyState()
+	frame:SetScript("OnClick", Click)
+end
+
+function Compact:OnApply() end
+
+function Compact:ApplyState()
+	local styles = self.context.theme.checkbox
+	local style = self.state.disabled and styles.disabled or styles.normal
+	if self.fill then self.fill:SetColorTexture(self.context:ColorRGBA(style.fill)) end
+	local r, g, b, a = self.context:ColorRGBA(style.border)
+	for _, corner in ipairs(self.corners) do corner:SetVertexColor(r, g, b, a) end
+	self.check:SetAtlas(self.state.disabled and "checkmark-minimal-disabled" or "checkmark-minimal")
+end
+
+function Compact:SetChecked(checked, silent)
+	checked = checked == true
+	if self.state.checked == checked then return end
+	self.state.checked = checked
+	self.check:SetShown(checked)
+	if not silent and self.opts.onChange then self.opts.onChange(self, checked) end
+end
+
+function Compact:SetEnabled(enabled)
+	enabled = enabled ~= false
+	if self.state.disabled == not enabled then return end
+	self.state.disabled = not enabled
+	self.frame:EnableMouse(enabled)
+	self:ApplyState()
+end
+
+function Compact:OnRelease()
 	self.opts.onChange = nil
 end
