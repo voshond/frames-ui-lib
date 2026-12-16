@@ -140,6 +140,8 @@ option.
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor, tooltip })`, or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
+| Badge | `UI:Badge(parent, { text, color, textColor, height, style })`, then `:SetText(text)`, `:SetColor(color, textColor)`; a small label on a flat fill with its corners cut by a pixel, as wide as its text: levels, counts, chain steps |
+| ProgressBar | `UI:ProgressBar(parent, { width, height, value, max, color, track, text })`, then `:SetValue(value, max)`, `:GetValue()`, `:SetColor(color)`, `:SetText(text)`; two textures and a font string, no StatusBar; `text = true` shows "value / max" |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit, onArrow, onEnter, onEscape })` (onEnter/onEscape returning false keep the field as it is), `UI:SearchBox(parent, { width, placeholder, scopes = { { value, label } }, scope, onChange, onScopeChange })`, then `:SetScope(v)`, `:GetScope()`; the scope picker is a compact Select in the field's right end, behind a divider |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values`; an option with `font = path` shows its label in that font (row and button), `texture = path` (tinted by `textureColor`) a strip of that art behind it, for media pickers; `bare = true` (no border of its own) and `anchor = frame` (the list hangs under it) for a Select inside another control |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
@@ -304,7 +306,7 @@ style) in the manifest and run the bake. It downloads the SVG into
 data in the manifest too. The bake needs `rsvg-convert`, ImageMagick and
 `curl`.
 
-Planned next: pills, sidebars, icon grids, sliders and tooltips.
+Planned next: sidebars and icon grids.
 
 ## Development
 

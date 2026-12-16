@@ -52,6 +52,8 @@ Theme.defaults = {
 		closeFill = { 0.24, 0.25, 0.28, 1 },
 		closeFillHover = { 0.32, 0.33, 0.37, 1 },
 		danger = { 1, 0.35, 0.3, 1 },
+		-- Done: a full progress bar, a finished step.
+		success = { 0.3, 0.75, 0.35, 1 },
 		-- A Toggle's track: green when on, red when off.
 		toggleOn = { 0.2, 0.52, 0.27, 1 },
 		toggleOnHover = { 0.25, 0.61, 0.32, 1 },
@@ -238,6 +240,10 @@ Theme.defaults = {
 		gutter = "sunken", rail = "borderDisabled", thumb = "border", thumbHover = "borderHover",
 		stepper = { normal = "textMuted", hover = "heading", pressed = "accent", disabled = "textDisabled" },
 	},
+	-- A ProgressBar: the empty track, the filled part, its text.
+	progress = { track = "sunken", fill = "accent", text = "heading" },
+	-- A Badge (pill): its fill and text when the caller gives none.
+	badge = { fill = "surfaceHover", text = "heading" },
 	-- The glow around selected and focused controls (its reach is in the art).
 	glow = { opacity = 0.55 },
 	-- duration: colour fades and scrolls. slide: the spring a SegmentButton's
