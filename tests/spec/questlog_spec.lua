@@ -296,3 +296,135 @@ describe("VirtualList #components", function()
 	end)
 end)
 
+describe("ContextMenu #components", function()
+	local function Rows(menu, depth)
+		local level = menu.levels[depth or 1]
+		local rows = {}
+		for _, row in ipairs(level.rows) do
+			if row.item then rows[#rows + 1] = row end
+		end
+		return rows
+	end
+
+	it("opens at the cursor with titles, ticks, icons and separators", function()
+		local _, UI = Setup()
+		Mock.cursor.x, Mock.cursor.y = 300, 400
+		local menu = UI:OpenMenu({
+			{ text = "Quest", isTitle = true },
+			{ text = "Track", checked = true },
+			{ text = "Share", icon = 132320, checked = false },
+			{ separator = true },
+			{ text = "Abandon" },
+		})
+		assert.is_true(UI:IsMenuOpen())
+		assert.is_true(menu.frame:IsShown())
+		local level = menu.levels[1]
+		assert.same({ "TOPLEFT", UIParent, "BOTTOMLEFT", 300, 400 }, State(level).points[1])
+		local rows = Rows(menu)
+		assert.equals(5, #rows)
+		assert.same(UI.theme.colors.category, State(rows[1].text).textColor)
+		assert.is_true(State(rows[2].check).shown)
+		assert.is_false(State(rows[3].check).shown)
+		assert.is_true(State(rows[3].icon).shown)
+		assert.is_true(State(rows[4].line).shown)
+		assert.equals(9, rows[4]:GetHeight())
+	end)
+
+	it("calls onClick and closes; titles and disabled items do nothing", function()
+		local _, UI = Setup()
+		local clicked = {}
+		local items = {
+			{ text = "Title", isTitle = true, onClick = function() clicked[#clicked + 1] = "title" end },
+			{ text = "Off", disabled = true, onClick = function() clicked[#clicked + 1] = "off" end },
+			{ text = "Go", onClick = function(item, menu) clicked[#clicked + 1] = item.text; assert.is_not_nil(menu) end },
+		}
+		local menu = UI:OpenMenu(items)
+		local rows = Rows(menu)
+		rows[1]:RunScript("OnClick", "LeftButton")
+		rows[2]:RunScript("OnClick", "LeftButton")
+		assert.is_true(menu:IsOpen())
+		rows[3]:RunScript("OnClick", "LeftButton")
+		assert.same({ "Go" }, clicked)
+		assert.is_false(menu:IsOpen())
+		assert.is_false(menu.frame:IsShown())
+	end)
+
+	it("keeps open with keepOpen and asks checked functions again", function()
+		local _, UI = Setup()
+		local tracked = false
+		local menu = UI:OpenMenu({
+			{ text = "Track", keepOpen = true, checked = function() return tracked end, onClick = function() tracked = not tracked end },
+		})
+		local row = Rows(menu)[1]
+		assert.is_false(State(row.check).shown)
+		row:RunScript("OnClick", "LeftButton")
+		assert.is_true(menu:IsOpen())
+		assert.is_true(State(row.check).shown)
+	end)
+
+	it("opens submenus on hover and closes them on another row", function()
+		local _, UI = Setup()
+		local picked
+		local menu = UI:OpenMenu({
+			{ text = "Map", submenu = { { text = "Here", onClick = function() picked = "here" end } } },
+			{ text = "Other" },
+		})
+		local rows = Rows(menu)
+		assert.is_true(State(rows[1].arrow).shown)
+		rows[1]:RunScript("OnEnter")
+		local child = menu.levels[2]
+		assert.is_true(child:IsShown())
+		assert.same({ "TOPLEFT", rows[1] }, { State(child).points[1][1], State(child).points[1][2] })
+		rows[2]:RunScript("OnEnter")
+		assert.is_false(child:IsShown())
+		rows[1]:RunScript("OnClick", "LeftButton")
+		assert.is_true(child:IsShown())
+		Rows(menu, 2)[1]:RunScript("OnClick", "LeftButton")
+		assert.equals("here", picked)
+		assert.is_false(menu:IsOpen())
+	end)
+
+	it("closes on a click outside and on Escape, and reuses its frames", function()
+		local _, UI = Setup()
+		local menu = UI:OpenMenu({ { text = "A" } })
+		local level = menu.levels[1]
+		menu.frame:RunScript("OnClick", "LeftButton")
+		assert.is_false(menu:IsOpen())
+		local again = UI:OpenMenu({ { text = "B" }, { text = "C" } })
+		assert.equals(menu, again)
+		assert.equals(level, again.levels[1])
+		menu.frame:RunScript("OnKeyDown", "A")
+		assert.is_true(menu:IsOpen())
+		menu.frame:RunScript("OnKeyDown", "ESCAPE")
+		assert.is_false(menu:IsOpen())
+	end)
+
+	it("opens under an anchor", function()
+		local _, UI = Setup()
+		local button = UI:Button(UIParent, { text = "More" })
+		local menu = UI:OpenMenu({ { text = "A" } }, { anchor = button })
+		assert.same({ "TOPLEFT", button:GetFrame(), "BOTTOMLEFT", 0, -2 }, State(menu.levels[1]).points[1])
+	end)
+
+	it("opens on a right click on a widget or frame from AttachMenu", function()
+		local _, UI = Setup()
+		local frame = CreateFrame("Frame", nil, UIParent)
+		local asked
+		UI:AttachMenu(frame, function(target)
+			asked = target
+			return { { text = "Inspect" } }
+		end)
+		frame:RunScript("OnMouseUp", "LeftButton")
+		assert.is_false(UI:IsMenuOpen())
+		frame:RunScript("OnMouseUp", "RightButton")
+		assert.equals(frame, asked)
+		assert.is_true(UI:IsMenuOpen())
+		assert.equals("Inspect", Rows(UI.menu)[1].text:GetText())
+		UI:CloseMenu()
+		local icon = UI:Icon(UIParent, { texture = 134400 })
+		UI:AttachMenu(icon, { { text = "Link" } })
+		icon:GetFrame():RunScript("OnMouseUp", "RightButton")
+		assert.equals("Link", Rows(UI.menu)[1].text:GetText())
+	end)
+end)
+

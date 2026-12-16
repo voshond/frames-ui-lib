@@ -37,4 +37,5 @@ Components/Toggle.lua
 Components/ProgressBar.lua
 Components/Badge.lua
 Components/VirtualList.lua
+Components/ContextMenu.lua
 Core/Finish.lua

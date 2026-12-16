@@ -152,6 +152,7 @@ option.
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max, fixed } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)`, `:SetPaneShown(key, shown)` (a hidden pane and its rail go away; the others take the room), `:IsPaneShown(key)`; a `fixed` pane's rails don't drag and only `SetSizes` sizes it |
 | VirtualList | `UI:VirtualList(parent, { width, height, rowTypes = { [type] = { height, header, highlight, create(row, list), bind(row, item, list) } }, items, selected, onClick, onRightClick, onEnter, onLeave, onToggle })`, then `:SetItems(items)`, `:ScrollToItem(item)`, `:SetSelected(item)`, `:SetCollapsed(item, collapsed)`, `:RefreshItem(item)`, `:Rebind()`, `:GetRow(item)`; rows of the caller's own types, pooled per type, made only for what is in view |
+| ContextMenu | `UI:OpenMenu(items, { anchor, point, relativePoint, x, y })` (at the cursor without an anchor), `UI:CloseMenu()`, `UI:IsMenuOpen()`, `UI:AttachMenu(target, items)` (a right click on a widget or frame; items may be a `function(target)`); items `{ text, icon, checked, disabled, isTitle, separator, submenu, onClick(item, menu), keepOpen, tooltip }` |
 | ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)`; its bar is a darker gutter with arrow steppers, a rail and a three-sliced thumb |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
@@ -263,6 +264,13 @@ its type) with `collapsed = true` hides the items after it up to the next
 header of its `level` or less. A left click on a header turns it, after
 `onToggle`, which can refuse by returning false. The list writes
 `item.collapsed` on the caller's item.
+
+A ContextMenu opens at the cursor or under an anchor, with submenus that
+open on hover. A click outside, Escape or a choice closes it. Each context
+has one menu: its frames and rows are made once and reused by every menu
+after. `checked = true` or `false` gives the menu a tick column; a
+`checked` function is asked on every opening, and again after a
+`keepOpen` click.
 
 A SplitPanel puts panes side by side (or top to bottom with `orientation =
 "vertical"`) with a rail between each pair, which the user drags. A rail

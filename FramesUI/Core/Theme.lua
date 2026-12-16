@@ -240,6 +240,9 @@ Theme.defaults = {
 		gutter = "sunken", rail = "borderDisabled", thumb = "border", thumbHover = "borderHover",
 		stepper = { normal = "textMuted", hover = "heading", pressed = "accent", disabled = "textDisabled" },
 	},
+	-- A ContextMenu: its rows take theme.option; titles, separators, the
+	-- tick of a checked item and the arrow of an item with a submenu.
+	menu = { title = "category", separator = "borderDisabled", check = "accent", arrow = "textMuted", disabled = "textDisabled" },
 	-- A VirtualList: the wash under the mouse, the chosen row's fill and bar.
 	virtual = { hover = "hover", selected = "selected", marker = "accent" },
 	-- A ProgressBar: the empty track, the filled part, its text.

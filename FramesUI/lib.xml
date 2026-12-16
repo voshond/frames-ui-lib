@@ -37,5 +37,6 @@
 	<Script file="Components\ProgressBar.lua"/>
 	<Script file="Components\Badge.lua"/>
 	<Script file="Components\VirtualList.lua"/>
+	<Script file="Components\ContextMenu.lua"/>
 	<Script file="Core\Finish.lua"/>
 </Ui>
