@@ -102,7 +102,7 @@ function Rows.NavHeader(context, opts)
 			row.rail = context:Rail(row, {
 				axis = "h", from = { row, "BOTTOMLEFT", 0, 4 * texel }, to = { row, "BOTTOMRIGHT", 0, 4 * texel }, ends = "none",
 			})
-			-- Light rising from the rail, brightest in the middle.
+			-- Light rising from the rail.
 			row.bloom = row:CreateTexture(nil, "ARTWORK")
 			Pieces.SetBloom(row.bloom)
 			row.bloom:SetAllPoints()
@@ -122,6 +122,7 @@ function Rows.NavHeader(context, opts)
 			row.text:SetShadowOffset(1, -1)
 			row.text:SetText(item.text or item.name or "")
 			row.rail:SetColor(styles.rail)
+			Pieces.SetHeaderBloomSide(row.bloom, item.haloSide or opts.haloSide)
 			row.bloom:SetVertexColor(context:ColorRGBA(styles.halo))
 			if collapsible then
 				BindBadge(row, item, list, row.chevron, "LEFT", GAP)

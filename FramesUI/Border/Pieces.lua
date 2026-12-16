@@ -299,6 +299,16 @@ function Pieces.SetIcon(texture, name)
 	texture:SetTexCoord(index * icons.cell / icons.width, (index + 1) * icons.cell / icons.width, 0, 1)
 end
 
+-- Stretch one half across the header so the fade runs the full width.
+-- Keep the vertical coordinates intact so the peak stays on the rail.
+local HEADER_U = { center = { 0, 1 }, left = { 0.5, 1 }, right = { 1, 0.5 } }
+
+function Pieces.SetHeaderBloomSide(texture, side)
+	local u = HEADER_U[side or "center"]
+	if not u then error("FramesUI: no header halo side " .. tostring(side), 2) end
+	texture:SetTexCoord(u[1], u[2], 0, 1)
+end
+
 --[[
 Light rising from an edge (Art/Bloom.tga, baked rising from the bottom),
 turned with texture coordinates so it rises from `from`: "bottom"
