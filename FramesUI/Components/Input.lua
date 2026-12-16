@@ -366,15 +366,17 @@ end
 function TextBox:OnApply(theme)
 	local frame = self.control
 	frame:SetSize(self:LayoutWidth(240), self.opts.height or 96)
-	local pad = self.box:GetInset() + PADDING
+	-- The area fills the border, its bar flush with it; the text keeps the padding.
+	local inset = self.box:GetInset()
 	self.area:ClearAllPoints()
-	self.area:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -pad)
-	self.area:SetSize(frame:GetWidth() - 2 * pad, frame:GetHeight() - 2 * pad)
+	self.area:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+	self.area:SetSize(frame:GetWidth() - 2 * inset, frame:GetHeight() - 2 * inset)
 	self.edit:SetFont(self.context:Font("body"))
+	self.edit:SetTextInsets(PADDING, PADDING, PADDING, PADDING)
 	self.placeholder:SetFont(self.context:Font("body"))
 	self.placeholder:ClearAllPoints()
-	self.placeholder:SetPoint("TOPLEFT", self.scroll, "TOPLEFT")
-	self.placeholder:SetPoint("TOPRIGHT", self.scroll, "TOPRIGHT")
+	self.placeholder:SetPoint("TOPLEFT", self.scroll, "TOPLEFT", PADDING, -PADDING)
+	self.placeholder:SetPoint("TOPRIGHT", self.scroll, "TOPRIGHT", -PADDING, -PADDING)
 	self.placeholder:SetShown(self.edit:GetText() == "")
 	self:LayoutField()
 end
@@ -384,10 +386,10 @@ function TextBox:ScrollTo(offset)
 	self.area:ScrollTo(offset, true)
 end
 
--- Scrolls just enough to show the cursor's line: top and height from the
--- text's top.
+-- Scrolls just enough to show the cursor's line and the padding around it:
+-- top and height from the text's top.
 function TextBox:ScrollToCursor(top, height)
-	self.area:ScrollIntoView(top, height, true)
+	self.area:ScrollIntoView(top - PADDING, height + 2 * PADDING, true)
 end
 
 function TextBox:OnRelease()
