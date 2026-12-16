@@ -18,6 +18,20 @@ local Motion = FUI.Motion
 local Highlight = {}
 FUI.Highlight = Highlight
 
+-- wash -> its colour writer, made the first time it is set.
+local writers = setmetatable({}, { __mode = "k" })
+-- The colour a wash moves to; Motion.Color reads it at once.
+local target = {}
+
+local function Writer(wash)
+	local write = writers[wash]
+	if not write then
+		write = function(r, g, b, a) wash:SetVertexColor(r, g, b, a) end
+		writers[wash] = write
+	end
+	return write
+end
+
 function Highlight.Wash(box)
 	local wash = Pieces.Texture(box.host, "wash")
 	wash:SetColorTexture(1, 1, 1, 1)
@@ -35,6 +49,6 @@ end
 -- token: a colour token or table, the theme's "hover" by default.
 function Highlight.SetWash(context, wash, shown, token)
 	local color = context:Color(token or "hover")
-	local target = { color[1], color[2], color[3], shown and (color[4] or 1) or 0 }
-	Motion.Color(context, wash, "wash", target, function(r, g, b, a) wash:SetVertexColor(r, g, b, a) end)
+	target[1], target[2], target[3], target[4] = color[1], color[2], color[3], shown and (color[4] or 1) or 0
+	Motion.Color(context, wash, "wash", target, Writer(wash))
 end
