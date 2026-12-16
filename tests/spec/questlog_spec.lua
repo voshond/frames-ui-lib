@@ -496,6 +496,104 @@ describe("VirtualList #components", function()
 	end)
 end)
 
+describe("Nav rows in a VirtualList #components", function()
+	-- The texture coordinates a symbol has (plain finish).
+	local function SymbolCoords(name)
+		local texture = UIParent:CreateTexture()
+		LibStub("FramesUI-1.0").Pieces.SetSymbol(texture, name, "plain")
+		return State(texture).texCoords
+	end
+
+	local function NavItems()
+		return {
+			{ type = "zone", text = "Redridge Mountains", badge = "15-26", badgeColor = { 1, 0.82, 0, 1 } },
+			{ type = "quest", text = "Blackrock Menace", checked = false, badge = "21" },
+			{ type = "quest", text = "Shadow Magic", depth = 1 },
+			{ type = "group", text = "Elsewhere" },
+			{ type = "quest", text = "Look to the Stars", checked = true },
+		}
+	end
+
+	local function NavRowList(UI, items, opts)
+		opts = opts or {}
+		opts.width, opts.height, opts.items = 240, opts.height or 200, items
+		opts.rowTypes = {
+			zone = UI:NavHeaderRow({ height = 28 }),
+			group = UI:NavHeaderRow({ height = 24, collapsible = false }),
+			quest = UI:NavItemRow({ check = true, onCheck = opts.onCheck }),
+		}
+		return UI:VirtualList(UIParent, opts)
+	end
+
+	it("draws a header's title, badge and chevron, and turns the chevron as it folds", function()
+		local _, UI = Setup({ preset = "gold" })
+		local items = NavItems()
+		local list = NavRowList(UI, items)
+		local row = list:GetRow(items[1])
+		assert.equals(28, row:GetHeight())
+		assert.equals("Redridge Mountains", row.text:GetText())
+		assert.same(UI.theme.colors.category, State(row.text).textColor)
+		assert.equals("15-26", row.badge:GetText())
+		assert.same({ 1, 0.82, 0, 1 }, State(row.badge.middle).vertexColor)
+		assert.same(SymbolCoords("keyboard_arrow_up"), State(row.chevron).texCoords)
+		assert.is_nil(row.highlight)
+		row:RunScript("OnClick", "LeftButton")
+		assert.is_true(items[1].collapsed)
+		assert.is_nil(list:GetRow(items[2]))
+		assert.same(SymbolCoords("keyboard_arrow_down"), State(row.chevron).texCoords)
+		-- Motion is off in specs: the turn lands at once.
+		assert.equals(0, State(row.chevron).rotation)
+		list:SetCollapsed(items[1], false)
+		assert.same(SymbolCoords("keyboard_arrow_up"), State(row.chevron).texCoords)
+		-- A header that only groups: no chevron, its badge at the right edge.
+		local group = list:GetRow(items[4])
+		assert.is_false(State(group.chevron).shown)
+		assert.is_nil(group.badge)
+	end)
+
+	it("draws items indented, with a badge and a checkbox that doesn't choose the row", function()
+		local _, UI = Setup()
+		local items = NavItems()
+		local checks, clicks = {}, {}
+		local list = NavRowList(UI, items, {
+			onCheck = function(_, item, checked) checks[#checks + 1] = { item.text, checked } end,
+			onClick = function(_, item) clicks[#clicks + 1] = item.text end,
+		})
+		local row = list:GetRow(items[2])
+		assert.equals(20, row:GetHeight())
+		assert.equals("Blackrock Menace", row.text:GetText())
+		assert.equals("21", row.badge:GetText())
+		assert.is_true(row.mark:IsShown())
+		assert.is_false(row.mark:GetChecked())
+		row.mark:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_true(items[2].checked)
+		assert.same({ { "Blackrock Menace", true } }, checks)
+		assert.same({}, clicks)
+		-- No checked field: no box; depth indents the text.
+		local deeper = list:GetRow(items[3])
+		assert.is_false(deeper.mark:IsShown())
+		assert.equals(8 + 12, State(deeper.text).points[1][4])
+		assert.is_true(list:GetRow(items[5]).mark:GetChecked())
+	end)
+
+	it("keeps the list's call budget per scroll step", function()
+		local _, UI = Setup()
+		-- Rows of 20, as the VirtualList specs measure them.
+		local items = { { type = "zone", text = "Zone", height = 20 } }
+		for index = 1, 100 do items[#items + 1] = { type = "quest", text = "Quest " .. index, checked = index % 2 == 0 } end
+		local list = NavRowList(UI, items, { height = 100 })
+		list.area:ScrollTo(41, true)
+		assert.equals(0, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(45, true) end))
+		list.area:ScrollTo(0, true)
+		list.area:ScrollTo(20, true)
+		list.area:ScrollTo(0, true)
+		-- Back and forth: the rows show their own items again, unbound.
+		assert.equals(2, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(20, true) end))
+		-- A pooled row taking a new item: bound (in Rows), anchored, shown.
+		assert.equals(5, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(40, true) end))
+	end)
+end)
+
 describe("ContextMenu #components", function()
 	local function Rows(menu, depth)
 		local level = menu.levels[depth or 1]
