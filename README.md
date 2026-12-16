@@ -190,7 +190,9 @@ the walls' light adds up and turns round. It follows chamfers and corners in
 any orientation. On a box it leaves join and through corners out: the wall's
 light narrows to a wedge over its last cell on a light foot
 (`light.foot.<edge>.<end>` in the rail art) and hugs the line to its tip, so
-a tab's light runs down its walls and fades at their foot. Under a rail it falls below the line. The chosen tab of `Tabs` is
+a tab's light runs down its walls and fades at their foot. At a through
+corner the foot starts where a chamfered join's would, one cell in, so it
+fades before the line of the box the tab joins. Under a rail it falls below the line. The chosen tab of `Tabs` is
 lit in `theme.tab.selected.light`.
 
 Tabs sit on a Panel's header rail. The chosen tab has an open bottom: its

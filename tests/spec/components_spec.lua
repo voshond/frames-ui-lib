@@ -2113,6 +2113,31 @@ describe("Light #components", function()
 		assert.is_nil(box.lights["foot.right.n"])
 	end)
 
+	it("starts a side tab's top foot where its chamfered bottom foot starts", function()
+		local _, UI = Setup()
+		local frame = CreateFrame("Frame", nil, UIParent)
+		frame:SetSize(80, 40)
+		local box = UI:Box(frame, {
+			corners = { tl = "through", bl = "joinChamfer" }, open = { left = true },
+		})
+		box:SetLight(true, "accent")
+		local size, texel = box:GetMetrics()
+		-- A foot's outer x from the box's left: its edge piece's start plus its offset.
+		local function Outer(edge)
+			return (box:EdgeSpan(edge, size)) + State(box.lights["foot." .. edge .. ".w"]).points[1][4]
+		end
+		assert.is_true(math.abs(Outer("top") - (size - 2 * texel)) < 1e-6)
+		assert.is_true(math.abs(Outer("top") - Outer("bottom")) < 1e-6)
+		local top, bottom = box.lights["foot.top.w"], box.lights["foot.bottom.w"]
+		assert.is_true(math.abs(top:GetWidth() - bottom:GetWidth()) < 1e-6)
+		-- The straight light starts where each foot ends.
+		for _, edge in ipairs({ "top", "bottom" }) do
+			local foot = box.lights["foot." .. edge .. ".w"]
+			local light = State(box.lights["edge." .. edge]).points[1]
+			assert.is_true(math.abs(Outer(edge) + foot:GetWidth() - (box:EdgeSpan(edge, size)) - light[4]) < 1e-6, edge)
+		end
+	end)
+
 	it("runs light along a rail's pieces", function()
 		local _, UI = Setup()
 		local host = CreateFrame("Frame", nil, UIParent)

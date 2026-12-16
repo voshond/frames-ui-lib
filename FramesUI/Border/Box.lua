@@ -421,33 +421,50 @@ local EDGE_ENDS = {
 local FOOT_POINTS = { n = "TOPLEFT", s = "BOTTOMLEFT", w = "TOPLEFT", e = "TOPRIGHT" }
 local FOOT_TRIM = { n = "top", s = "bottom", w = "left", e = "right" }
 
--- Reserve up to 20 texels per foot. On short edges share the available
--- span between the feet and omit the straight light when they fill it.
+-- How far a foot's edge piece runs on past where a join's would start: a
+-- whole cell beside a "through" corner, nothing beside a join.
+local function Skip(box, corner, size)
+	return CornerStyle(box.opts, corner) == "through" and size or 0
+end
+
+--[[
+Reserve up to 20 texels per foot. On short edges share the available
+span between the feet and omit the straight light when they fill it.
+A foot at a "through" corner starts where a chamfered join's would: the
+edge piece runs on through the corner's cell into the box it joins, and
+the light fades before that box's line.
+]]
 local function PlaceFeet(box, edge, part, size, placed)
 	local ends = EDGE_ENDS[edge]
-	local count = 0
+	local count, skipped = 0, 0
 	for _, ending in ipairs(ends) do
-		if not box:Lit("corner." .. ending[1]) then count = count + 1 end
+		if not box:Lit("corner." .. ending[1]) then
+			count = count + 1
+			skipped = skipped + Skip(box, ending[1], size)
+		end
 	end
 	if count == 0 then return nil, true end
 
 	local vertical = edge == "left" or edge == "right"
 	local start, finish = box:EdgeSpan(edge, size)
-	local span = (vertical and box.host:GetHeight() or box.host:GetWidth()) - start - finish
+	local span = (vertical and box.host:GetHeight() or box.host:GetWidth()) - start - finish - skipped
 	if span <= 0 then return nil, false end
 	local length = math.min(20 * part.texel, span / count)
 	local trim = {}
 	for _, ending in ipairs(ends) do
 		local corner, side = ending[1], ending[2]
 		if not box:Lit("corner." .. corner) then
-			trim[FOOT_TRIM[side]] = length
+			local skip = Skip(box, corner, size)
+			trim[FOOT_TRIM[side]] = skip + length
 			local key = "foot." .. edge .. "." .. side
 			local light = Owned(box, box.lights, key, "light")
 			Pieces.SetRail(light, "light." .. key)
 			-- A chamfered join has two more texels before the line turns.
-			local tip = CornerStyle(box.opts, corner) == "joinChamfer" and 2 * part.texel or 0
-			local x = side == "w" and -tip or side == "e" and tip or 0
-			local y = side == "s" and -tip or side == "n" and tip or 0
+			local style = CornerStyle(box.opts, corner)
+			local tip = (style == "joinChamfer" or style == "through") and 2 * part.texel or 0
+			local out = tip - skip
+			local x = side == "w" and -out or side == "e" and out or 0
+			local y = side == "s" and -out or side == "n" and out or 0
 			local point = FOOT_POINTS[side]
 			light:ClearAllPoints()
 			light:SetPoint(point, part.target, point, x, y)
