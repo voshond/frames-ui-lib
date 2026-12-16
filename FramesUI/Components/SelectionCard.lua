@@ -21,9 +21,9 @@ badges and a selection indicator, and an optional description under it.
 
 The card is a Button's box: hover, pressed, selected and disabled take
 theme.buttons[variant] ("default"), so a selected card has the selected
-fill, the accent border and its glow. The indicator is a Badge-shaped
-square at the title row's right end: dark while not chosen, the accent
-with a tick while chosen, so a row of cards keeps its layout.
+fill, the accent border and its glow. The indicator is a Checkbox without
+a label at the title row's right end, ticked while the card is chosen. It
+takes no mouse: it lights up with the card's hover and dims with it.
 
 Ownership: the card never selects itself. A click calls onClick; its owner
 (a ChoiceGroup, or the caller) calls SetSelected. The content frame is the
@@ -39,7 +39,6 @@ local SelectionCard = Widget:Extend("SelectionCard")
 
 local WIDTH, CONTENT_HEIGHT = 160, 64
 local TITLE_GAP, TEXT_GAP, BADGE_GAP = 6, 2, 4
-local INDICATOR = 16
 -- How visible a disabled card's preview and badges stay.
 local DISABLED_ALPHA = 0.5
 
@@ -60,10 +59,8 @@ function SelectionCard:OnCreate(parent, opts)
 	self.detail = self.context:Text(frame, { style = "description", wrap = true, justifyV = "TOP" })
 	self.badges = {}
 	if opts.indicator ~= false then
-		self.indicator = self.context:Badge(frame, { height = INDICATOR })
-		self.check = self.indicator:GetFrame():CreateTexture(nil, "OVERLAY")
-		FUI.Pieces.SetIcon(self.check, "check")
-		self.check:SetAllPoints()
+		self.indicator = self.context:Checkbox(frame, {})
+		self.indicator:GetFrame():EnableMouse(false)
 	end
 	State.Track(self, frame)
 	frame:SetScript("OnClick", function(_, mouseButton)
@@ -167,10 +164,10 @@ function SelectionCard:ApplyState()
 	self.content:SetAlpha(disabled and DISABLED_ALPHA or 1)
 	for _, badge in ipairs(self.badges) do badge:GetFrame():SetAlpha(disabled and DISABLED_ALPHA or 1) end
 	if self.indicator then
-		local fill = (disabled and "surfaceDisabled") or (selected and "accent") or "background"
-		self.indicator:SetColor(fill)
-		self.check:SetShown(selected == true)
-		self.check:SetVertexColor(self.context:ColorRGBA(disabled and "textDisabled" or "onAccent"))
+		self.indicator:SetChecked(selected, true)
+		self.indicator:SetEnabled(not disabled)
+		self.indicator:SetState("hover", self.state.hover)
+		self.indicator:SetState("pressed", self.state.pressed)
 	end
 end
 

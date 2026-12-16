@@ -14,10 +14,11 @@ it is as wide as its text and padding, at least as wide as tall. style:
 the text style ("small"). It takes no mouse unless tooltip is given (see
 Widget.ShowTooltip).
 
-The shape is a flat rectangle with its corners cut by one physical pixel:
-a body one pixel in from each side, and a column on each side one pixel
-shorter at both ends. Three flat textures, no art, so it stays crisp and
-even at any width and in any colour.
+The shape is a rectangle with its corners cut by one physical pixel: a
+body one pixel in from each side, and a column on each side one pixel
+shorter at both ends. All three take a button's bevelled fill (lighter
+at the top; cropped to match on the columns), tinted, so it stays crisp
+and even at any width and in any colour.
 ]]
 local Widget = FUI.Widget
 
@@ -31,7 +32,6 @@ function Badge:OnCreate(parent, opts)
 	self.left = frame:CreateTexture(nil, "BACKGROUND")
 	self.middle = frame:CreateTexture(nil, "BACKGROUND")
 	self.right = frame:CreateTexture(nil, "BACKGROUND")
-	for _, texture in ipairs({ self.left, self.middle, self.right }) do texture:SetColorTexture(1, 1, 1, 1) end
 	self.text = frame:CreateFontString(nil, "OVERLAY")
 	self.text:SetPoint("CENTER")
 	self.text:SetWordWrap(false)
@@ -63,6 +63,10 @@ function Badge:OnApply(theme)
 	self.right:ClearAllPoints()
 	self.right:SetPoint("TOPLEFT", frame, "TOPRIGHT", -pixel, -pixel)
 	self.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, pixel)
+	local crop = pixel / height
+	FUI.Pieces.SetFill(self.middle)
+	FUI.Pieces.SetFill(self.left, crop, 1 - crop)
+	FUI.Pieces.SetFill(self.right, crop, 1 - crop)
 	local width = Widget.TextWidth(self.text)
 	self.frame:SetSize(math.max(height, FUI.Pixel.Snap(frame, width + 2 * PADDING)), height)
 	self:MeasureLater(Widget.Unmeasured(self.text))

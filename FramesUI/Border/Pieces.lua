@@ -132,11 +132,25 @@ function Pieces.SetLayer(texture, layer)
 end
 
 -- A button's bevelled background (Art/Fill.tga): tint it with SetVertexColor.
-function Pieces.SetFill(texture)
+-- top and bottom crop it (0..1), for a part shorter than the whole fill.
+function Pieces.SetFill(texture, top, bottom)
 	local fill = FUI.Atlas.fill
 	local middle = fill.width / 2
 	texture:SetTexture(FUI:Media(fill.file))
-	texture:SetTexCoord((middle - 1) / fill.width, (middle + 1) / fill.width, 0, 1)
+	texture:SetTexCoord((middle - 1) / fill.width, (middle + 1) / fill.width, top or 0, bottom or 1)
+end
+
+--[[
+A bar's fill: the client texture at `file` (theme.progress.texture), or
+a flat white without one. Tint it with SetVertexColor.
+]]
+function Pieces.SetGrain(texture, file)
+	if file then
+		texture:SetTexture(file)
+		texture:SetTexCoord(0, 1, 0, 1)
+	else
+		texture:SetColorTexture(1, 1, 1, 1)
+	end
 end
 
 -- One physical pixel in the region's units.
@@ -187,6 +201,21 @@ function Pieces.SetRail(texture, name)
 	drawn[texture] = cell
 	texture:SetTexture(FUI:Media(rails.file), "CLAMP", "CLAMP", "NEAREST")
 	texture:SetTexCoord(AtlasCoords(rails, cell, FUI.Atlas.crop, FUI.Atlas.cell))
+end
+
+--[[
+Columns `left` to `right` (texels of the 14 a piece draws) of a line
+piece: one part of a junction whose arms take different colours.
+]]
+function Pieces.SetRailPart(texture, name, left, right)
+	local rails, Atlas = FUI.Atlas.rails, FUI.Atlas
+	local cell = rails.pieces[name]
+	if not cell then error("FramesUI: no border piece " .. tostring(name), 2) end
+	drawn[texture] = nil
+	texture:SetTexture(FUI:Media(rails.file), "CLAMP", "CLAMP", "NEAREST")
+	local x, y = cell[1] * Atlas.cell + Atlas.crop, cell[2] * Atlas.cell + Atlas.crop
+	texture:SetTexCoord((x + left) / rails.width, (x + right) / rails.width,
+		y / rails.height, (y + Atlas.cell - 2 * Atlas.crop) / rails.height)
 end
 
 -- A straight line of `kind` ("top", "bottom", "left", "right", "h", "v").

@@ -51,16 +51,22 @@ end
 A resize grip: diagonal strokes that size a window from its bottom-right
 corner while held.
 
-	UI:ResizeGrip(window, { target = window, minWidth = 240, minHeight = 160 })
+	UI:ResizeGrip(window, { target = window, minWidth = 240, minHeight = 160,
+		onResize = function(grip, width, height) end })   -- after a drag: the size to save
 		:SetPoint("BOTTOMRIGHT", -4, 4)
 
-minWidth and minHeight (240 and 120 by default), maxWidth and maxHeight
-bound the size. The size lands on whole pixels when the drag ends. Panels
-make one with resizable = true.
+target is any frame (a Panel's or the caller's own); it becomes
+resizable. minWidth and minHeight (240 and 120 by default), maxWidth and
+maxHeight bound the size. The size lands on whole pixels when the drag
+ends, and onResize gets it. Panels make one with resizable = true.
 ]]
 local ResizeGrip = DragHandle:Extend("ResizeGrip")
 
 ResizeGrip.glyph = "resize"
+
+function ResizeGrip:OnRelease()
+	self.opts.onResize = nil
+end
 
 local MIN_WIDTH, MIN_HEIGHT = 240, 120
 
@@ -79,6 +85,8 @@ function ResizeGrip:Wire(target)
 		if not self.sizing then return end
 		self.sizing = false
 		target:StopMovingOrSizing()
-		target:SetSize(Pixel.Snap(target, target:GetWidth()), Pixel.Snap(target, target:GetHeight()))
+		local width, height = Pixel.Snap(target, target:GetWidth()), Pixel.Snap(target, target:GetHeight())
+		target:SetSize(width, height)
+		if self.opts.onResize then self.opts.onResize(self, width, height) end
 	end)
 end
