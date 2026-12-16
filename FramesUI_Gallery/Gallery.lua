@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 --[[
 The FramesUI gallery: every border piece and component, in game. /fui
-opens it; /fui <page> opens a page (pieces, compare, components, windows,
+opens it; /fui <page> opens a page (pieces, compare, components, choices, windows,
 layout, sketch, symbols, settings, quests).
 Pages build the first time they show.
 ]]
@@ -13,7 +13,7 @@ ns.UI = UI
 local Gallery = { pages = {}, order = {} }
 ns.Gallery = Gallery
 
-local WIDTH, HEIGHT = 1060, 620
+local WIDTH, HEIGHT = 1140, 620
 local PRESETS = { "grey", "gold", "bagsmith" }
 
 -- Runs apply now and again on every theme change, for page art that is
