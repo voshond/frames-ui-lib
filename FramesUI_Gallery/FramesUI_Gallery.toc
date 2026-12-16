@@ -15,3 +15,4 @@ Pages\Layout.lua
 Pages\Sketch.lua
 Pages\Symbols.lua
 Pages\Settings.lua
+Pages\Quests.lua
