@@ -150,6 +150,22 @@ local PIECES = {
 	{ name = "tee.v3.w", base = { "v", 3 }, node = { 3, 3 }, arms = { W = true } },
 	{ name = "cross.v3", base = { "v", 3 }, node = { 3, 3 }, arms = { E = true, W = true } },
 	{ name = "tee.v12.w", base = { "v", 12 }, node = { 12, 3 }, arms = { W = true } },
+	-- A line leaving a box's bottom wall downwards (a Diagram's link).
+	{ name = "tee.h12.s", base = { "h", 12 }, node = { 3, 12 }, arms = { S = true } },
+	--[[
+	Free-standing lines (a Diagram's links): the rest of the turns, and
+	branches, named by the directions their arms leave in. Not overlays: each
+	draws its whole junction, and the strips between them stop at their cells,
+	so every texel of line and shadow comes from one piece and the shadow
+	is as wide on both sides of every line.
+	]]
+	{ name = "turn.se", node = { 3, 3 }, arms = { S = true, E = true } },
+	{ name = "turn.sw", node = { 3, 3 }, arms = { S = true, W = true } },
+	{ name = "branch.new", node = { 3, 3 }, arms = { N = true, E = true, W = true } },
+	{ name = "branch.esw", node = { 3, 3 }, arms = { E = true, S = true, W = true } },
+	{ name = "branch.nes", node = { 3, 3 }, arms = { N = true, E = true, S = true } },
+	{ name = "branch.nsw", node = { 3, 3 }, arms = { N = true, S = true, W = true } },
+	{ name = "branch.nesw", node = { 3, 3 }, arms = { N = true, E = true, S = true, W = true } },
 	-- Straight lines: box edges (texel 3 for top and left, 12 for bottom and
 	-- right) and rails. Uniform along their length, so they stretch.
 	{ name = "strip.h3", polyline = { { -FAR, 3.5 }, { FAR, 3.5 } }, clip = { E = true, W = true }, outside = { N = 3 } },
