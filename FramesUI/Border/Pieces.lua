@@ -335,8 +335,10 @@ function Pieces.SetBloom(texture, from)
 	SetLight(texture, from, FUI.Atlas.bloom)
 end
 
-function Pieces.SetBeam(texture, from)
-	SetLight(texture, from, FUI.Atlas.beam)
+function Pieces.SetBeam(texture, from, style)
+	local art = style == "strong" and FUI.Atlas.beamStrong or FUI.Atlas.beam
+	if style and style ~= "strong" then error("FramesUI: no beam style " .. tostring(style), 2) end
+	SetLight(texture, from, art)
 end
 
 -- A baked symbol of Art/Symbols.tga (scripts/bake-symbols.lua) by its

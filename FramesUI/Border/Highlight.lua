@@ -52,3 +52,20 @@ function Highlight.SetWash(context, wash, shown, token)
 	target[1], target[2], target[3], target[4] = color[1], color[2], color[3], shown and (color[4] or 1) or 0
 	Motion.Color(context, wash, "wash", target, Writer(wash))
 end
+
+-- Flat by default. A beam lights the whole edge with a hotspot at its centre.
+function Highlight.RowTexture(texture, edge, style)
+	texture:SetAllPoints()
+	if edge then
+		Pieces.SetBeam(texture, edge, style)
+	else
+		texture:SetColorTexture(1, 1, 1, 1)
+	end
+end
+
+-- Keep the theme hue while making the strong beam more visible.
+function Highlight.RowColor(context, texture, token, edge, style)
+	local r, g, b, a = context:ColorRGBA(token)
+	if edge and style == "strong" then a = math.min(1, a * 2) end
+	texture:SetVertexColor(r, g, b, a)
+end
