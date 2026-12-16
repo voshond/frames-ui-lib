@@ -6,6 +6,9 @@ A push button in the tooltip border.
 
 	UI:Button(parent, {
 		text = "Post",
+		hoverHalo = { beamEdge = "topBottom", intensity = 0.45 }, -- replaces the wash
+		-- Use "left", "right", "top" or "bottom" for a single beam.
+		-- For all edges use { style = "edge" or "wide", intensity = 0.2 }
 		variant = "primary",     -- "default", "primary", "ghost" or "tab" (a side tab, in its panel's colours)
 		size = "md",             -- "sm", "md", "lg": the theme's control heights
 		icon = 134400,           -- optional, a texture path or file ID, left of the text
@@ -46,7 +49,15 @@ function Button:OnCreate(parent, opts)
 	local frame = CreateFrame("Button", nil, parent)
 	self.frame = frame
 	frame:RegisterForClicks("LeftButtonUp")
-	self.box = self.context:Box(frame, Button.BoxOptions(opts))
+	local boxOpts = Button.BoxOptions(opts)
+	boxOpts.hoverHalo = opts.hoverHalo
+	self.box = self.context:Box(frame, boxOpts)
+	if opts.hoverHalo then
+		frame:HookScript("OnHide", function()
+			self.state.pressed = false
+			self:SetState("hover", false)
+		end)
+	end
 	self.wash = FUI.Highlight.Wash(self.box)
 	-- Glyphs and plain symbols are white and take the text's colour.
 	self.tinted = opts.glyph ~= nil or (opts.symbol ~= nil and opts.finish == "plain")
@@ -131,7 +142,12 @@ function Button.ApplyStyle(widget, label)
 	local style = styles[widget:GetStateName(styles)] or styles.normal
 	widget.box:SetColors(style.fill, style.border)
 	local state = widget.state
-	FUI.Highlight.SetWash(widget.context, widget.wash, state.hover and not state.pressed and not state.disabled)
+	local hovered = state.hover and not state.pressed and not state.disabled
+	if widget.box.opts.hoverHalo then
+		widget.box:SetHoverHalo(hovered)
+	else
+		FUI.Highlight.SetWash(widget.context, widget.wash, hovered)
+	end
 	widget:SetGlow(style.glow ~= nil, style.glow)
 	if label then
 		Motion.Color(widget.context, label, "text", widget.context:Color(style.text), function(r, g, b, a)
