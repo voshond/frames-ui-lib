@@ -154,6 +154,37 @@ function Widget.TextWidth(fontString)
 	return width
 end
 
+-- True while a font string with text measures 0 wide: its font is used for
+-- the first time and the client measures it a frame later.
+function Widget.Unmeasured(fontString)
+	local text = fontString:GetText()
+	return text ~= nil and text ~= "" and Widget.TextWidth(fontString) <= 0
+end
+
+--[[
+Widgets sized from their text apply again on OnShow, but a frame created
+already shown never fires it. While `unmeasured` is true, MeasureLater
+applies the widget again on the next frame: one timer at a time, a few
+frames at most.
+]]
+local MEASURE_TRIES = 5
+
+function Widget:MeasureLater(unmeasured)
+	if not unmeasured then
+		self.measureTries = nil
+		return
+	end
+	if self.measurePending or self.released then return end
+	local tries = (self.measureTries or 0) + 1
+	if tries > MEASURE_TRIES then return end
+	self.measureTries = tries
+	self.measurePending = true
+	C_Timer.After(0, function()
+		self.measurePending = nil
+		if not self.released then self:Apply() end
+	end)
+end
+
 -- A font string's height, or its font's size while the client has not laid
 -- it out yet.
 function Widget.TextHeight(fontString)

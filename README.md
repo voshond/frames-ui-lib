@@ -197,7 +197,9 @@ Tabs sit on a Panel's header rail. The chosen tab has an open bottom: its
 walls turn into the header rail through chamfered join corners, so it opens
 into the panel. The other tabs stand on the rail, their walls meeting it in
 T junctions (theme `tab`). Every tab fits its label, and the labels stay put
-when a tab opens. `left` or `right` places them from the panel's edge. A Panel's
+when a tab opens. A label in a font used for the first time measures 0 wide
+until the next frame: Tabs, Button and SegmentButton then size again on
+their next frame (and on OnShow), also inside a panel created already shown. `left` or `right` places them from the panel's edge. A Panel's
 header runs between its top line and its header rail, so a title, tab
 labels and buttons in it are centred between the lines.
 

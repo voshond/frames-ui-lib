@@ -1055,6 +1055,48 @@ describe("Tabs #components", function()
 		assert.same({ "b" }, seen)
 		assert.equals("a", tabs:GetValue())
 	end)
+
+	-- A font used for the first time measures its text a frame late, and a
+	-- panel created already shown never fires OnShow.
+	it("sizes its tabs again on the next frame while a label measures 0", function()
+		local FUI, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 500, height = 300, title = "Window" })
+		local textWidth = FUI.Widget.TextWidth
+		FUI.Widget.TextWidth = function() return 0 end
+		local tabs = UI:Tabs(panel, { tabs = { { value = "a", label = "Alpha" }, { value = "b", label = "Beta" } }, value = "a" })
+		tabs:Apply()
+		local first = tabs.tabs[1]
+		local unmeasured = first:GetWidth()
+		assert.equals(FUI.Pixel.Snap(panel:GetFrame(), 24), unmeasured)
+		assert.equals(1, #Helpers.Mock.timers)
+		FUI.Widget.TextWidth = textWidth
+		Helpers.Mock.RunTimers()
+		assert.equals(FUI.Pixel.Snap(panel:GetFrame(), textWidth(first.text) + 24), first:GetWidth())
+		assert.is_true(first:GetWidth() > unmeasured)
+		assert.equals(0, #Helpers.Mock.timers)
+	end)
+
+	it("stops measuring again after a few frames and once released", function()
+		local FUI, UI = Setup()
+		local panel = UI:Panel(UIParent, { width = 500, height = 300, title = "Window" })
+		local textWidth = FUI.Widget.TextWidth
+		FUI.Widget.TextWidth = function() return 0 end
+		local tabs = UI:Tabs(panel, { tabs = { { value = "a", label = "Alpha" } }, value = "a" })
+		local frames = 0
+		while #Helpers.Mock.timers > 0 do
+			frames = frames + 1
+			Helpers.Mock.RunTimers()
+		end
+		assert.equals(5, frames)
+		tabs = UI:Tabs(panel, { tabs = { { value = "a", label = "Alpha" } }, value = "a" })
+		tabs:Release()
+		FUI.Widget.TextWidth = textWidth
+		local applied = false
+		tabs.OnApply = function() applied = true end
+		Helpers.Mock.RunTimers()
+		assert.is_false(applied)
+		assert.equals(0, #Helpers.Mock.timers)
+	end)
 end)
 
 describe("Slider #components", function()
