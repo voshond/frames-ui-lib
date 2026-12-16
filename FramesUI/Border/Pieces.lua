@@ -39,9 +39,11 @@ Pieces.LAYERS = {
 	wash = { "BACKGROUND", -5 },
 	inset = { "BORDER", -3, top = true },
 	railShadow = { "BORDER", -2, top = true },
-	-- Just under the line, so the line stays crisp over its light.
-	light = { "BORDER", -1, top = true },
 	line = { "BORDER", 0, top = true },
+	-- Over the line, so a chamfer's darker inner step and the line's halo
+	-- don't cut dark spots into it. It starts past the line's own texels,
+	-- so the line stays crisp.
+	light = { "BORDER", 1, top = true },
 	glow = { "BORDER", 1, top = true },
 	overlay = { "BORDER", 2, top = true },
 }

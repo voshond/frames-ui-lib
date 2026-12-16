@@ -1991,13 +1991,13 @@ describe("Light #components", function()
 		assert.equals(FUI:Media("Shadows"), State(light).texture)
 		assert.equals("ADD", State(light).blendMode)
 		assert.same(accent, State(light).vertexColor)
-		-- Just under the line.
+		-- Over the line, so a chamfer's inner step never cuts into it.
 		assert.equals("BORDER", State(light).layer)
 		local layer
 		for _, call in ipairs(light.__calls) do
 			if call[1] == "SetDrawLayer" then layer = { call[2], call[3] } end
 		end
-		assert.same({ "BORDER", -1 }, layer)
+		assert.same({ "BORDER", 1 }, layer)
 		assert.is_not_nil(box.lights["edge.top"])
 		box:SetLight(false)
 		assert.equals(0, State(light).vertexColor[4])

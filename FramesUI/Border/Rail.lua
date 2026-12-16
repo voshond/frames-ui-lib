@@ -144,7 +144,7 @@ function Rail:ApplyShadow(key, target, name, texel)
 end
 
 -- Light running along the line on its inner side (below it, or right of a
--- vertical rail): the pieces' light tier, tinted and added under the line.
+-- vertical rail): the pieces' light tier, tinted and added beside the line.
 function Rail:SetLight(shown, token)
 	self.lightShown = shown == true
 	if token then self.lightToken = token end
