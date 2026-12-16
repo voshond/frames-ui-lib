@@ -22,7 +22,8 @@ FramesUI/            the library; the only folder an addon embeds
   Components/        widgets
 FramesUI_Gallery/    demo addon: /fui shows every piece and component
 symbols/             manifest.lua and the SVG sources of the baked symbols
-scripts/             generate-art.lua, bake-symbols.lua, install.sh, proof.sh, run-tests.sh
+scripts/             generate-art.lua, bake-symbols.lua, install.sh, proof.sh, run-tests.sh,
+                     performance-probe.lua
 tests/               specs and proof scenarios (wow-ui-testing)
 ```
 
@@ -304,6 +305,7 @@ Planned next: pills, sidebars, icon grids, sliders and tooltips.
 luajit scripts/generate-art.lua    # rebuild the border art after changing the generator
 luajit scripts/bake-symbols.lua    # bake the symbols after changing symbols/manifest.lua
 scripts/run-tests.sh               # specs (fetches wow-ui-testing into .wut/)
+luajit scripts/performance-probe.lua  # bytes, client calls and objects per operation, in the mock
 scripts/proof.sh                   # renders the gallery pages to .proof/index.html
 scripts/install.sh --host arch     # installs FramesUI_Gallery into the Forever client on arch
 ```
