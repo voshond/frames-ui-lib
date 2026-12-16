@@ -62,6 +62,8 @@ Theme.defaults = {
 		-- A darker band over a fill: a scroll bar's gutter, a list's section
 		-- headers.
 		sunken = { 0, 0, 0, 0.28 },
+		-- The drop shadow under text that sits on light (a header's halo).
+		textShadow = { 0, 0, 0, 1 },
 		transparent = { 0, 0, 0, 0 },
 	},
 	fonts = {
@@ -217,13 +219,14 @@ Theme.defaults = {
 	-- bar (marker), hover shows the wash. Headers are category labels over a
 	-- rail with soft light rising from it (halo: its colour, Art/Bloom.tga
 	-- tinted); a header pinned to the top draws on backing first, as the rows
-	-- scroll under it.
+	-- scroll under it. A header's text has a drop shadow (shadow, offset 1, -1)
+	-- so it reads over the halo.
 	nav = {
 		normal = { fill = "transparent", text = "text" },
 		hover = { fill = "transparent", text = "heading" },
 		selected = { fill = "selected", text = "heading", marker = "accent" },
 		disabled = { fill = "transparent", text = "textDisabled" },
-		header = { fill = "transparent", text = "category", rail = "border", halo = "accent", backing = "background" },
+		header = { fill = "transparent", text = "category", rail = "border", halo = "accent", backing = "background", shadow = "textShadow" },
 		-- The chevron of an item with deeper items.
 		toggle = { normal = "textMuted", hover = "heading" },
 	},

@@ -2113,6 +2113,31 @@ describe("Light #components", function()
 		assert.is_nil(box.lights["foot.right.n"])
 	end)
 
+	it("starts a side tab's top foot where its chamfered bottom foot starts", function()
+		local _, UI = Setup()
+		local frame = CreateFrame("Frame", nil, UIParent)
+		frame:SetSize(80, 40)
+		local box = UI:Box(frame, {
+			corners = { tl = "through", bl = "joinChamfer" }, open = { left = true },
+		})
+		box:SetLight(true, "accent")
+		local size, texel = box:GetMetrics()
+		-- A foot's outer x from the box's left: its edge piece's start plus its offset.
+		local function Outer(edge)
+			return (box:EdgeSpan(edge, size)) + State(box.lights["foot." .. edge .. ".w"]).points[1][4]
+		end
+		assert.is_true(math.abs(Outer("top") - (size - 2 * texel)) < 1e-6)
+		assert.is_true(math.abs(Outer("top") - Outer("bottom")) < 1e-6)
+		local top, bottom = box.lights["foot.top.w"], box.lights["foot.bottom.w"]
+		assert.is_true(math.abs(top:GetWidth() - bottom:GetWidth()) < 1e-6)
+		-- The straight light starts where each foot ends.
+		for _, edge in ipairs({ "top", "bottom" }) do
+			local foot = box.lights["foot." .. edge .. ".w"]
+			local light = State(box.lights["edge." .. edge]).points[1]
+			assert.is_true(math.abs(Outer(edge) + foot:GetWidth() - (box:EdgeSpan(edge, size)) - light[4]) < 1e-6, edge)
+		end
+	end)
+
 	it("runs light along a rail's pieces", function()
 		local _, UI = Setup()
 		local host = CreateFrame("Frame", nil, UIParent)
@@ -2308,6 +2333,36 @@ describe("NavList backing #components", function()
 		plain.area:ScrollTo(100, true)
 		local background = UI.theme.colors.background
 		assert.same({ background[1], background[2], background[3], 1 }, State(plain.sticky.backing).vertexColor)
+	end)
+
+	it("shades header text, the pinned one too, and clears it on a reused row", function()
+		local _, UI = Setup()
+		local items = {}
+		for section = 1, 4 do
+			items[#items + 1] = { text = "Section " .. section, header = true }
+			for entry = 1, 10 do items[#items + 1] = { id = section .. "." .. entry, text = "Entry " .. entry } end
+		end
+		-- The last shadow offset set on a font string, and its colour.
+		local function Shadow(text)
+			local offset, color
+			for _, call in ipairs(text.__calls) do
+				if call[1] == "SetShadowOffset" then offset = { call[2], call[3] } end
+				if call[1] == "SetShadowColor" then color = { call[2], call[3], call[4], call[5] } end
+			end
+			return offset, color
+		end
+		local nav = UI:NavList(UIParent, { items = items, height = 200 })
+		local row = nav.rows[1]
+		assert.is_true(row.item.header)
+		local offset, color = Shadow(row.text)
+		assert.same({ 1, -1 }, offset)
+		assert.same(UI.theme.colors.textShadow, color)
+		nav:Bind(row, items[2])
+		nav:StyleRow(row)
+		assert.same({ 0, 0 }, (Shadow(row.text)))
+		nav.area:ScrollTo(100, true)
+		assert.is_true(State(nav.sticky).shown)
+		assert.same({ 1, -1 }, (Shadow(nav.sticky.text)))
 	end)
 end)
 
