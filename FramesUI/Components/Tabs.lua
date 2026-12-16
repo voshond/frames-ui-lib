@@ -19,6 +19,21 @@ The panel needs a header (a title or header = height). The tabs take over
 its header rail: it runs from each wall to the chosen tab. Colours:
 theme.tab (the chosen tab's border is the rail's; light inside it:
 theme.tab.selected.light).
+
+On a frame that is not a Panel (a SplitPanel pane, say), give the header's
+height: the tabs draw the header rail themselves.
+
+	local tabs = UI:Tabs(frame, {
+		header = 32,                             -- the rail's cell starts this far below frame's top
+		border = nil, fill = "panel",            -- as a Panel's opts.border and opts.fill
+		tabs = { ... }, value = "quests", left = 12, size = "sm",
+	})
+
+frame's edges sit where a box's lines would be, as for SplitPanel
+border = false: on a split pane, anchor it at TOPLEFT (-lead, lead) and
+size it pane + lead + trail (SplitPanel:Edges). The walls must already be
+there: the rail ends in tees on them. Without a chosen tab it runs whole
+from wall to wall.
 ]]
 local Pixel = FUI.Pixel
 
@@ -26,26 +41,34 @@ local Tabs = FUI.Widget:Extend("Tabs")
 
 local PADDING, GAP = 12, 4
 
-function Tabs:OnCreate(panel, opts)
-	assert(panel.header, "FramesUI: Tabs need a panel with a header")
-	self.panel = panel
-	local host = panel:GetFrame()
+function Tabs:OnCreate(target, opts)
+	if opts.header or not target.GetFrame then
+		-- On a plain frame: no panel rail to take over.
+		assert(opts.header, "FramesUI: Tabs on a frame need opts.header")
+		self.host, self.header = target, opts.header
+		self.fill, self.border = opts.fill or "panel", opts.border
+	else
+		assert(target.header, "FramesUI: Tabs need a panel with a header")
+		self.host, self.header = target:GetFrame(), target.headerHeight
+		self.fill, self.border = target.opts.fill or "panel", target.opts.border
+		self.panelRail = target.rail
+		self.panelRail:SetShown(false)
+	end
+	local host, header = self.host, self.header
 	local frame = CreateFrame("Frame", nil, host)
 	self.frame = frame
 	self.tabs = {}
 	for index, spec in ipairs(opts.tabs or {}) do self.tabs[index] = self:CreateTab(spec) end
 	self.value = opts.value or (opts.tabs and opts.tabs[1] and opts.tabs[1].value)
 	-- The header rail in two parts, from each wall to the chosen tab.
-	panel.rail:SetShown(false)
-	local header = panel.headerHeight
 	self.leftEnd, self.rightEnd = { host, "BOTTOMLEFT", 0, 0 }, { host, "BOTTOMRIGHT", 0, 0 }
 	self.leftRail = self.context:Rail(host, {
 		axis = "h", from = { host, "TOPLEFT", 0, -header }, to = self.leftEnd,
-		ends = { "tee", "none" }, shadow = "inner", border = panel.opts.border,
+		ends = { "tee", "none" }, shadow = "inner", border = self.border,
 	})
 	self.rightRail = self.context:Rail(host, {
 		axis = "h", from = self.rightEnd, to = { host, "TOPRIGHT", 0, -header },
-		ends = { "none", "tee" }, shadow = "inner", border = panel.opts.border,
+		ends = { "none", "tee" }, shadow = "inner", border = self.border,
 	})
 	-- Labels in a font loaded for the first time measure a frame late
 	-- (OnApply measures them again on the next frame too).
@@ -64,14 +87,14 @@ function Tabs:CreateTab(spec)
 		corners = { tl = "chamfer", tr = "chamfer", bl = false, br = false },
 		open = { bottom = true }, fill = "background", shadow = false, halo = "outer", shine = true,
 	})
-	local border = self.panel.opts.border
+	local border = self.border
 	tab.tees = {
 		self.context:Piece(tab, { name = "tee.h3.n", at = { tab, "BOTTOMLEFT", 0, 0 }, shadow = "inner", border = border }),
 		self.context:Piece(tab, { name = "tee.h3.n", at = { tab, "BOTTOMRIGHT", 0, 0 }, shadow = "inner", border = border }),
 	}
 	tab.open = self.context:Box(tab, {
 		corners = { tl = "chamfer", tr = "chamfer", bl = "joinChamfer", br = "joinChamfer" },
-		open = { bottom = true }, fill = self.panel.opts.fill or "panel", shadow = "inner", shine = true,
+		open = { bottom = true }, fill = self.fill, shadow = "inner", shine = true,
 	})
 	tab.text = tab:CreateFontString(nil, "OVERLAY")
 	tab.text:SetWordWrap(false)
@@ -86,9 +109,8 @@ function Tabs:CreateTab(spec)
 end
 
 function Tabs:OnApply(theme)
-	local panel, host = self.panel, self.panel:GetFrame()
+	local host, header = self.host, self.header
 	local size, texel = FUI.Pieces.Metrics(host, theme.border.size)
-	local header = panel.headerHeight
 	-- From under the panel's top line to the bottom of the rail's row.
 	--[[
 	As tall as a button above the rail: a button's lines are its cell's
@@ -146,13 +168,18 @@ function Tabs:Layout()
 		tab.text:SetPoint("CENTER", tab, "CENTER", 0, (size - 7 * texel) / 2)
 		if open then chosen = tab end
 	end
-	-- Without a chosen tab the panel's own rail runs whole.
-	self.panel.rail:SetShown(chosen == nil)
 	if chosen then
-		self.leftEnd[1], self.leftEnd[3], self.leftEnd[4] = chosen, 0, size
+		self.leftEnd[1], self.leftEnd[2], self.leftEnd[3], self.leftEnd[4] = chosen, "BOTTOMLEFT", 0, size
 		self.rightEnd[1], self.rightEnd[3], self.rightEnd[4] = chosen, 0, size
+		self.leftRail.opts.ends[2] = "none"
+	elseif not self.panelRail then
+		-- Without a chosen tab the left rail runs whole, wall to wall.
+		self.leftEnd[1], self.leftEnd[2], self.leftEnd[3], self.leftEnd[4] = self.host, "TOPRIGHT", 0, -self.header
+		self.leftRail.opts.ends[2] = "tee"
 	end
-	self.leftRail:SetShown(chosen ~= nil)
+	-- Without a chosen tab a panel's own rail runs whole.
+	if self.panelRail then self.panelRail:SetShown(chosen == nil) end
+	self.leftRail:SetShown(chosen ~= nil or not self.panelRail)
 	self.rightRail:SetShown(chosen ~= nil)
 	self:ApplyState()
 end
@@ -164,7 +191,7 @@ function Tabs:ApplyState()
 		if self.state.disabled then name = "disabled" end
 		local style = styles[name]
 		tab.closed:SetColors(style.fill, style.border)
-		tab.open:SetColors(self.panel.opts.fill or "panel", self.panel.opts.border or "border")
+		tab.open:SetColors(self.fill, self.border or "border")
 		-- Light inside the chosen tab's walls and top, down to their foot.
 		local light = not self.state.disabled and styles.selected.light or nil
 		tab.open:SetLight(light ~= nil, light)
@@ -196,6 +223,6 @@ function Tabs:OnRelease()
 	end
 	self.leftRail:Release()
 	self.rightRail:Release()
-	self.panel.rail:SetShown(true)
+	if self.panelRail then self.panelRail:SetShown(true) end
 	self.opts.onChange = nil
 end
