@@ -332,6 +332,12 @@ shows its tick, any other its icon, in an Icon's chamfered border. A
 `keepOpen` click. Separators are rails, and a title stands on a rail with
 a halo, as a NavList header.
 
+NavList headers, NavHeaderRow items and menu titles accept `haloSide`.
+The default `"center"` keeps the peak in the middle of the bottom line.
+With `"left"` or `"right"`, the light peaks at that end and fades across
+the full width. NavList and NavHeaderRow options can set the default for
+their headers. An item can override it.
+
 A Diagram is a canvas of node frames the caller lays out (x, y, width and
 height in canvas units, y downwards) and binds; without a renderer it
 shows `node.text`. Each node is a box (`frame.box`) in theme `diagram.node`:

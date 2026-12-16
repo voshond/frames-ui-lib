@@ -205,10 +205,26 @@ local function GlowGrid(size)
 	end
 end
 
+local function HeaderHalos()
+	local UI = Helpers.LoadGallery().UI
+	local list = UI:VirtualList(UIParent, {
+		width = 280, height = 108,
+		rowTypes = { section = UI:NavHeaderRow({ height = 36, collapsible = false }) },
+		items = {
+			{ type = "section", text = "Redridge Mountains" },
+			{ type = "section", text = "Redridge Mountains", haloSide = "left" },
+			{ type = "section", text = "Redridge Mountains", haloSide = "right" },
+		},
+	})
+	list:GetFrame():SetPoint("CENTER", UIParent, "CENTER")
+	return list:GetFrame()
+end
+
 return {
 	{ name = "gallery-glow", build = Page("glow"), options = { pad = 24, scale = SCALE } },
 	{ name = "rail-glow", build = GlowGrid(12), options = { pad = 8, scale = SCALE } },
 	{ name = "rail-glow-large", build = GlowGrid(20), options = { pad = 8, scale = SCALE } },
+	{ name = "header-halos", build = HeaderHalos, options = { pad = 12, scale = 2 * SCALE } },
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },
