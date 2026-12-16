@@ -62,9 +62,11 @@ local function QuestRow(UI)
 				compact = true,
 				onChange = function(_, checked) if row.item then row.item.tracked = checked end end,
 			})
-			row.track:SetPoint("TOPLEFT", PAD, -2)
+			-- Centred on the row, as the icon is; the title line stays on top.
+			row.track:SetPoint("LEFT", PAD, 0)
+			local track = row.track:GetFrame()
 			row.level = UI:Badge(row, {})
-			row.level:SetPoint("LEFT", row.track:GetFrame(), "RIGHT", 4, 0)
+			row.level:SetPoint("LEFT", row, "TOPLEFT", PAD + track:GetWidth() + 4, -(2 + track:GetHeight() / 2))
 			row.text = UI:Text(row, { style = "body" })
 			row.text:SetPoint("LEFT", row.level:GetFrame(), "RIGHT", 6, 0)
 			row.text:SetPoint("RIGHT", row, "RIGHT", -(PAD + 30), 0)
