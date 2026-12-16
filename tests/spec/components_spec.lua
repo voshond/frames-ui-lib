@@ -57,6 +57,161 @@ describe("Buttons #components", function()
 	end)
 end)
 
+--[[
+A stand-in for UIPanelButtonTemplate as TradeFrameTradeButton uses it: Left,
+Middle and Right art whose file the template's mouse scripts swap, a
+highlight texture, a label, a hidden WarningIcon, and the button's own
+OnClick and OnEnter. The mock has no Enable/Disable events, so SetEnabled
+fires OnEnable and OnDisable here as the client does.
+]]
+local function NativeButton(opts)
+	opts = opts or {}
+	local button = CreateFrame("Button", nil, UIParent)
+	button:SetSize(85, 22)
+	for _, key in ipairs({ "Left", "Middle", "Right" }) do
+		button[key] = button:CreateTexture(nil, "BACKGROUND")
+		button[key]:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+	end
+	button:SetHighlightTexture("Interface\\Buttons\\UI-Panel-Button-Highlight")
+	local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	label:SetText("Trade")
+	label:SetTextColor(1, 0.82, 0, 1)
+	label.GetTextColor = function(self) return unpack(self.__state.textColor) end
+	button:SetFontString(label)
+	button.WarningIcon = button:CreateTexture(nil, "ARTWORK")
+	button.WarningIcon:Hide()
+	local enabled = opts.enabled ~= false
+	button.IsEnabled = function() return enabled end
+	button.SetEnabled = function(self, value)
+		if enabled == value then return end
+		enabled = value
+		self:RunScript(value and "OnEnable" or "OnDisable")
+	end
+	button.clicks, button.entered = 0, 0
+	button:SetScript("OnClick", function(self) self.clicks = self.clicks + 1 end)
+	button:SetScript("OnEnter", function(self) self.entered = self.entered + 1 end)
+	button:SetScript("OnMouseDown", function(self)
+		if enabled then self.Left:SetTexture("Interface\\Buttons\\UI-Panel-Button-Down") end
+	end)
+	return button
+end
+
+describe("ButtonSkin #components", function()
+	it("styles a native button and leaves its scripts, label and regions alone", function()
+		local _, UI = Setup()
+		local button = NativeButton()
+		local skin = UI:ButtonSkin(button, { variant = "primary" })
+		local colors = UI.theme.colors
+		assert.same(colors.accent, State(skin.box.fill).vertexColor)
+		assert.same(colors.onAccent, State(button:GetFontString()).textColor)
+		assert.equals("Trade", button:GetFontString():GetText())
+		for _, key in ipairs({ "Left", "Middle", "Right" }) do assert.equals(0, button[key]:GetAlpha()) end
+		assert.equals(0, button:GetHighlightTexture():GetAlpha())
+		assert.equals(1, button.WarningIcon:GetAlpha())
+		assert.is_false(button.WarningIcon:IsShown())
+		button:RunScript("OnClick", "LeftButton")
+		assert.equals(1, button.clicks)
+		button:RunScript("OnEnter")
+		assert.equals(1, button.entered)
+		assert.is_true(skin.state.hover)
+		assert.same(colors.accentHover, State(skin.box.fill).vertexColor)
+		button:RunScript("OnMouseDown", "LeftButton")
+		assert.equals("Interface\\Buttons\\UI-Panel-Button-Down", State(button.Left).texture)
+		assert.equals(0, button.Left:GetAlpha())
+		assert.same(colors.accentPressed, State(skin.box.fill).vertexColor)
+		button:RunScript("OnMouseUp", "LeftButton")
+		button:RunScript("OnLeave")
+		assert.same(colors.accent, State(skin.box.fill).vertexColor)
+	end)
+
+	it("follows the button's own enabled state", function()
+		local _, UI = Setup()
+		local colors = UI.theme.colors
+		local off = UI:ButtonSkin(NativeButton({ enabled = false }), { variant = "primary" })
+		assert.is_false(off:IsEnabled())
+		assert.same(colors.textDisabled, State(off:GetFrame():GetFontString()).textColor)
+		local button = NativeButton()
+		local skin = UI:ButtonSkin(button, { variant = "primary" })
+		button:SetEnabled(false)
+		assert.is_true(skin.state.disabled)
+		assert.same(colors.borderDisabled, State(skin.box.corners.tl).vertexColor)
+		skin:SetEnabled(true)
+		assert.is_true(button:IsEnabled())
+		assert.same(colors.accent, State(skin.box.fill).vertexColor)
+		assert.same(colors.onAccent, State(button:GetFontString()).textColor)
+	end)
+
+	it("keeps the button's size, thin under two cells, or takes a control height", function()
+		local _, UI = Setup()
+		local skin = UI:ButtonSkin(NativeButton())
+		assert.equals(22, skin:GetHeight())
+		assert.is_false(skin.box.opts.thin == true)
+		-- Its owner makes it shorter than two cells.
+		skin:GetFrame():SetHeight(1.6 * skin.box:GetMetrics())
+		assert.is_true(skin.box.opts.thin)
+		local tall = UI:ButtonSkin(NativeButton(), { size = "md", width = 100 })
+		assert.equals(28, tall:GetHeight())
+		assert.equals(100, tall:GetWidth())
+		assert.is_false(tall.box.opts.thin == true)
+	end)
+
+	it("restyles on theme changes and new variants", function()
+		local _, UI = Setup()
+		local button = NativeButton()
+		local skin = UI:ButtonSkin(button, { variant = "primary" })
+		local accent = { 0.2, 0.4, 0.6, 1 }
+		UI:SetTheme({ colors = { accent = accent } })
+		assert.same(accent, State(skin.box.fill).vertexColor)
+		skin:SetVariant("default")
+		assert.same(UI.theme.colors.surface, State(skin.box.fill).vertexColor)
+		assert.same(UI.theme.colors.text, State(button:GetFontString()).textColor)
+	end)
+
+	it("hooks and draws once when styled again", function()
+		local FUI, UI = Setup()
+		local button = NativeButton()
+		local skin = UI:ButtonSkin(button, { variant = "primary" })
+		local box, wash = skin.box, skin.wash
+		local other = FUI:New("Other")
+		local again = other:ButtonSkin(button, { variant = "default" })
+		assert.equals(skin, again)
+		assert.equals(box, again.box)
+		assert.equals(wash, again.wash)
+		assert.equals(other, again.context)
+		assert.same(other.theme.colors.surface, State(box.fill).vertexColor)
+		local changes = 0
+		local SetState = skin.SetState
+		skin.SetState = function(...) changes = changes + 1 return SetState(...) end
+		button:RunScript("OnEnter")
+		assert.equals(1, changes)
+		assert.equals(1, button.entered)
+	end)
+
+	it("puts the stock look back on Release, and styles again after it", function()
+		local _, UI = Setup()
+		local button = NativeButton()
+		local skin = UI:ButtonSkin(button, { variant = "primary" })
+		skin:Release()
+		for _, key in ipairs({ "Left", "Middle", "Right" }) do assert.equals(1, button[key]:GetAlpha()) end
+		assert.equals(1, button:GetHighlightTexture():GetAlpha())
+		assert.is_false(skin.box.fill:IsShown())
+		assert.is_false(skin.box.corners.tl:IsShown())
+		assert.is_false(skin.wash:IsShown())
+		assert.same({ 1, 0.82, 0, 1 }, State(button:GetFontString()).textColor)
+		assert.is_true(button:IsShown())
+		button:RunScript("OnEnter")
+		assert.same({ 1, 0.82, 0, 1 }, State(button:GetFontString()).textColor)
+		button:RunScript("OnLeave")
+		button:RunScript("OnClick", "LeftButton")
+		assert.equals(1, button.clicks)
+		local again = UI:ButtonSkin(button, { variant = "primary" })
+		assert.equals(skin, again)
+		assert.is_true(again.box.fill:IsShown())
+		assert.equals(0, button.Left:GetAlpha())
+		assert.same(UI.theme.colors.onAccent, State(button:GetFontString()).textColor)
+	end)
+end)
+
 describe("Highlights #components", function()
 	it("washes a hovered button, as unit-frames' mouseover highlight does", function()
 		local _, UI = Setup()

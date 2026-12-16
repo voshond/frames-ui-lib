@@ -33,15 +33,20 @@ local Button = FUI.Widget:Extend("Button")
 
 local PADDING, ICON_GAP, MIN_WIDTH = 12, 6, 48
 
+-- A button's box options from its own (ButtonSkin shares them).
+function Button.BoxOptions(opts)
+	return {
+		corners = opts.corners, open = opts.open, fill = "surface", shadow = opts.shadow or false,
+		shine = opts.shine ~= false, halo = opts.halo or "outer",
+		inset = opts.inset ~= false, bevel = opts.bevel,
+	}
+end
+
 function Button:OnCreate(parent, opts)
 	local frame = CreateFrame("Button", nil, parent)
 	self.frame = frame
 	frame:RegisterForClicks("LeftButtonUp")
-	self.box = self.context:Box(frame, {
-		corners = opts.corners, open = opts.open, fill = "surface", shadow = opts.shadow or false,
-		shine = opts.shine ~= false, halo = opts.halo or "outer",
-		inset = opts.inset ~= false, bevel = opts.bevel,
-	})
+	self.box = self.context:Box(frame, Button.BoxOptions(opts))
 	self.wash = FUI.Highlight.Wash(self.box)
 	-- Glyphs and plain symbols are white and take the text's colour.
 	self.tinted = opts.glyph ~= nil or (opts.symbol ~= nil and opts.finish == "plain")
@@ -116,16 +121,28 @@ function Button:LayoutContent(offset)
 	end
 end
 
+--[[
+Colours the box, wash, glow and label (a FontString, or nil) of a button
+widget for its variant and state, and returns the style
+(theme.buttons[variant][state]). ButtonSkin shares it.
+]]
+function Button.ApplyStyle(widget, label)
+	local styles = widget.context.theme.buttons[widget:GetVariant()]
+	local style = styles[widget:GetStateName(styles)] or styles.normal
+	widget.box:SetColors(style.fill, style.border)
+	local state = widget.state
+	FUI.Highlight.SetWash(widget.context, widget.wash, state.hover and not state.pressed and not state.disabled)
+	widget:SetGlow(style.glow ~= nil, style.glow)
+	if label then
+		Motion.Color(widget.context, label, "text", widget.context:Color(style.text), function(r, g, b, a)
+			label:SetTextColor(r, g, b, a)
+		end)
+	end
+	return style
+end
+
 function Button:ApplyState()
-	local styles = self.context.theme.buttons[self:GetVariant()]
-	local style = styles[self:GetStateName(styles)] or styles.normal
-	self.box:SetColors(style.fill, style.border)
-	local state = self.state
-	FUI.Highlight.SetWash(self.context, self.wash, state.hover and not state.pressed and not state.disabled)
-	self:SetGlow(style.glow ~= nil, style.glow)
-	Motion.Color(self.context, self.text, "text", self.context:Color(style.text), function(r, g, b, a)
-		self.text:SetTextColor(r, g, b, a)
-	end)
+	local style = Button.ApplyStyle(self, self.text)
 	if self.tinted then
 		Motion.Color(self.context, self.icon, "glyph", self.context:Color(style.text), function(r, g, b, a)
 			self.icon:SetVertexColor(r, g, b, a)
@@ -299,4 +316,158 @@ function CornerClose:OnRelease()
 	self.across:Release()
 	self.turn:Release()
 	self.opts.onClick = nil
+end
+
+--[[
+FramesUI's button look on a button another addon or Blizzard made, such as
+a UIPanelButtonTemplate:
+
+	local skin = UI:ButtonSkin(TradeFrameTradeButton, { variant = "primary" })
+	skin:SetVariant("default")
+	skin:Release()                 -- the stock look again
+
+The button stays its owner's: its scripts, clicks, label, tooltip and other
+regions (TradeFrameTradeButton's WarningIcon) are left alone. The skin hides
+only the stock art, by alpha: the template's Left, Middle and Right and the
+button's normal, pushed, disabled and highlight textures. Blizzard's
+handlers keep swapping their files underneath.
+
+Options: variant, corners, open, shadow, inset and bevel as on Button.
+size or height sets the button's height to that control height; without
+them it keeps its own (a box under two cells, as the template's 22, draws
+thin). width sets its width. Both are blocked in combat on a protected
+button.
+
+States follow the button: hover and pressed from its mouse scripts, disabled
+from IsEnabled, OnEnable and OnDisable, so the owner's SetEnabled restyles it.
+The label keeps its font objects; the skin colours it with the variant's
+text colour on every state change.
+
+Hooks can't be removed, so each button gets them once: styling it again
+(also after Release, also from another addon's context) restyles the same
+skin with the new options, on the same box and wash.
+]]
+local ButtonSkin = FUI.Widget:Extend("ButtonSkin")
+
+-- button -> its skin.
+local skins = setmetatable({}, { __mode = "k" })
+local STOCK_KEYS = { "Left", "Middle", "Right" }
+local STOCK_GETTERS = { "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }
+
+ButtonSkin.GetVariant = Button.GetVariant
+ButtonSkin.ControlHeight = Button.ControlHeight
+
+function ButtonSkin:SetVariant(variant)
+	self.opts.variant = variant
+	if not self.released then self:ApplyState() end
+end
+
+function ButtonSkin:New(context, button, opts)
+	local skin = skins[button]
+	if skin then
+		skin:Restyle(context, opts)
+		return skin
+	end
+	skin = FUI.Widget.New(self, context, button, opts)
+	skins[button] = skin
+	return skin
+end
+
+function ButtonSkin:OnCreate(button, opts)
+	self.frame = button
+	self.stock = {}
+	self.box = self.context:Box(button, Button.BoxOptions(opts))
+	self.wash = FUI.Highlight.Wash(self.box)
+	local label = button:GetFontString()
+	if label and label.GetTextColor then self.labelColor = { label:GetTextColor() } end
+	self:ReadState()
+	State.Track(self, button)
+	button:HookScript("OnEnable", function() self:SetState("disabled", false) end)
+	button:HookScript("OnDisable", function()
+		self.state.pressed = false
+		self:SetState("disabled", true)
+	end)
+	-- A mouse up missed while hidden leaves no pressed state behind.
+	button:HookScript("OnShow", function()
+		self.state.pressed = false
+		if not self.released then self:Apply() end
+	end)
+	-- The owner resizes it: the box turns thin or back.
+	button:HookScript("OnSizeChanged", function()
+		if not self.released and not self.applying then self:Apply() end
+	end)
+end
+
+-- Disabled from the button itself; hover and pressed start clear.
+function ButtonSkin:ReadState()
+	local button = self.frame
+	self.state.hover, self.state.pressed = false, false
+	self.state.disabled = button.IsEnabled ~= nil and not button:IsEnabled()
+end
+
+-- Hides a stock region by alpha, remembering the alpha it had.
+local function HideStock(skin, region)
+	if not region or not region.SetAlpha then return end
+	if skin.stock[region] == nil then skin.stock[region] = region:GetAlpha() end
+	region:SetAlpha(0)
+end
+
+function ButtonSkin:OnApply(theme)
+	local button = self.frame
+	if self.opts.size or self.opts.height then button:SetHeight(self:ControlHeight()) end
+	if self.opts.width then button:SetWidth(self.opts.width) end
+	local thin = (button:GetHeight() or 0) < 2 * self.box:GetMetrics()
+	if thin ~= (self.box.opts.thin == true) then
+		self.box.opts.thin = thin
+		self.box:Apply()
+	end
+	FUI.Highlight.PlaceWash(self.wash, self.box)
+	for _, key in ipairs(STOCK_KEYS) do HideStock(self, button[key]) end
+	for _, getter in ipairs(STOCK_GETTERS) do
+		if button[getter] then HideStock(self, button[getter](button)) end
+	end
+end
+
+function ButtonSkin:ApplyState()
+	Button.ApplyStyle(self, self.frame:GetFontString())
+end
+
+-- Styles the button again with new options, from `context`.
+function ButtonSkin:Restyle(context, opts)
+	local box = self.box
+	if context ~= self.context then
+		self.context:Unregister(self)
+		self.context:Unregister(box)
+		self.context, box.context = context, context
+	end
+	self.opts = opts or {}
+	box.opts = Button.BoxOptions(self.opts)
+	self.released = nil
+	context:Register(box)
+	context:Register(self)
+	box:SetShown(true)
+	box:Apply()
+	self.wash:Show()
+	self:ReadState()
+	self:Apply()
+end
+
+-- The stock look again: the box and wash hide, the stock art and the
+-- label's colour come back. The hooks stay and do nothing until restyled.
+function ButtonSkin:Release()
+	if self.released then return end
+	self.released = true
+	self.context:Unregister(self)
+	self.context:Unregister(self.box)
+	self.box:SetShown(false)
+	self.wash:Hide()
+	for region, alpha in pairs(self.stock) do region:SetAlpha(alpha) end
+	self.stock = {}
+	local label = self.frame:GetFontString()
+	if label and self.labelColor then
+		-- Instant, so a colour still moving stops here.
+		Motion.Color(self.context, label, "text", self.labelColor, function(r, g, b, a)
+			label:SetTextColor(r, g, b, a)
+		end, true)
+	end
 end
