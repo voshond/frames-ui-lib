@@ -653,53 +653,183 @@ local function ChainDiagram(UI, opts)
 	return diagram, function() return creates end, binds
 end
 
-local function ShownSegments(diagram)
-	local shown = {}
-	for _, segment in ipairs(diagram.segments) do
-		if State(segment).shown ~= false then shown[#shown + 1] = segment end
-	end
-	return shown
+-- The mock screen's pixel in UIParent's units (tests/helpers.lua), and a
+-- value on whole pixels of a region `scale` times as large.
+local PIXEL = 768 / 1080
+local function Snap(value, scale)
+	local pixel = PIXEL / (scale or 1)
+	return math.floor(value / pixel + 0.5) * pixel
+end
+
+local function Near(expected, actual)
+	assert.is_true(math.abs(expected - actual) < 1e-6, string.format("expected %s, got %s", expected, actual))
+end
+
+-- The link textures in use: pieces and strips, and shadows.
+local function Strokes(diagram)
+	local strokes = {}
+	for index = 1, diagram.usedStrokes do strokes[index] = diagram.strokes[index] end
+	return strokes
+end
+
+local function Names(strokes)
+	local names = {}
+	for index, stroke in ipairs(strokes) do names[index] = stroke.name end
+	return names
 end
 
 describe("Diagram #components", function()
-	it("places and binds pooled node frames on the canvas", function()
+	it("places and binds pooled node frames on the canvas, on whole pixels", function()
 		local _, UI = Setup()
 		local diagram, creates, binds = ChainDiagram(UI)
 		assert.equals(4, creates())
 		assert.same({ 1, 2, 3, 4 }, binds)
 		local frame = diagram:GetNodeFrame(2)
 		assert.equals("Two", frame.text:GetText())
-		-- The padding (24) around the graph.
-		assert.same({ "TOPLEFT", diagram.canvas, "TOPLEFT", 24, -104 }, State(frame).points[1])
-		assert.equals(100, frame:GetWidth())
+		-- The padding (24) around the graph, snapped to the canvas's pixels.
+		local point = State(frame).points[1]
+		assert.same({ "TOPLEFT", diagram.canvas, "TOPLEFT" }, { point[1], point[2], point[3] })
+		Near(Snap(24), point[4])
+		Near(-Snap(104), point[5])
+		Near(Snap(124) - Snap(24), frame:GetWidth())
 		diagram:SetGraph(Chain())
 		assert.equals(4, creates())
 	end)
 
-	it("joins parents and children with elbows that share a turn", function()
+	it("draws each node in a box, chosen ones with the accent line and glow", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI, { selected = 3 })
+		local box = diagram:GetNodeFrame(1).box
+		assert.equals("border", box.borderToken)
+		assert.equals("outer", box.opts.shadow)
+		assert.equals("accent", diagram:GetNodeFrame(3).box.borderToken)
+		assert.is_true(diagram:GetNodeFrame(3).box.glowShown)
+		diagram:GetNodeFrame(1):RunScript("OnEnter")
+		assert.equals("borderHover", box.borderToken)
+		diagram:GetNodeFrame(1):RunScript("OnLeave")
+		diagram:SetSelected(1)
+		assert.equals("accent", box.borderToken)
+		assert.is_false(diagram:GetNodeFrame(3).box.glowShown)
+		assert.equals(1, diagram:GetSelected())
+		-- A node of the caller's marked selected keeps the look.
+		local graph = Chain()
+		graph.nodes[4].selected = true
+		diagram:SetGraph(graph)
+		assert.equals("accent", diagram:GetNodeFrame(4).box.borderToken)
+		-- box = false: the caller draws the nodes.
+		local bare = ChainDiagram(UI, { box = false })
+		assert.is_nil(bare:GetNodeFrame(1).box)
+	end)
+
+	it("shows node.text without a renderer", function()
+		local _, UI = Setup()
+		local diagram = UI:Diagram(UIParent, { width = 400, height = 300 })
+		local graph = Chain()
+		graph.nodes[1].text = "Start"
+		diagram:SetGraph(graph)
+		assert.equals("Start", diagram:GetNodeFrame(1).text:GetText())
+	end)
+
+	it("joins parents and children with border lines, turns and branches", function()
 		local _, UI = Setup()
 		local diagram = ChainDiagram(UI)
-		-- Down, across and down; 3 sits right above 4, so that link has no bar.
-		local segments = ShownSegments(diagram)
-		assert.equals(8, #segments)
-		-- Node 1's bottom middle is (174, 54) on the canvas; its children's
-		-- tops are at 104, so the turn is at 79.
-		local down = segments[1]
-		assert.same({ "TOPLEFT", diagram.canvas, "TOPLEFT", 173, -53 }, State(down).points[1])
-		assert.equals(2, State(down).width)
-		assert.equals(79 - 54 + 2, State(down).height)
-		assert.same(UI.theme.colors.border, State(down).vertexColor)
-		assert.same(UI.theme.colors.accent, State(segments[4]).vertexColor)
-		-- Accent links draw over plain ones.
-		local function Sublevel(segment)
+		local strokes = Strokes(diagram)
+		-- Node 1: its stem, the bar (a turn into 2, a branch under 1, a turn
+		-- into 3, the strips between) and a drop into each child. Node 3 sits
+		-- right above 4: one straight line.
+		assert.same({
+			"strip.v3", "turn.se", "strip.h3", "branch.new", "strip.h3", "turn.sw", "strip.v3", "strip.v3", "strip.v3",
+		}, Names(strokes))
+		local cell, texel = diagram.cell, diagram.texel
+		assert.equals(14 * texel, cell)
+		local function Left(region) return State(region).points[1][4] end
+		local function Top(region) return -State(region).points[1][5] end
+		-- Every line of a family on the same columns and row: the stem and
+		-- the branch, each drop and its turn.
+		Near(Left(strokes[1]), Left(strokes[4]))
+		Near(Left(strokes[2]), Left(strokes[7]))
+		Near(Left(strokes[6]), Left(strokes[8]))
+		for index = 2, 6 do Near(Top(strokes[2]), Top(strokes[index])) end
+		-- Strips run from one piece's cell to the next.
+		Near(Left(strokes[2]) + cell, Left(strokes[3]))
+		Near(Left(strokes[4]) - Left(strokes[2]) - cell, State(strokes[3]).width)
+		-- The stem leaves node 1's bottom, the drops end at the children's tops.
+		local one, two = diagram.places[1], diagram.places[2]
+		Near(one.y + one.height, Top(strokes[1]))
+		Near(Top(strokes[2]), Top(strokes[1]) + State(strokes[1]).height)
+		Near(two.y, Top(strokes[7]) + State(strokes[7]).height)
+		-- The line's middle sits under the node's middle, within a pixel.
+		assert.is_true(math.abs(Left(strokes[1]) + 2.5 * texel - (one.x + one.width / 2)) <= PIXEL / 2 + 1e-9)
+		-- Tees on the boxes: out of node 1's bottom, into node 2's top.
+		local frame1, frame2 = diagram:GetNodeFrame(1), diagram:GetNodeFrame(2)
+		assert.same({ "BOTTOMLEFT", frame1, "BOTTOMLEFT" }, { unpack(State(frame1.tees.bottom).points[1], 1, 3) })
+		assert.same({ "TOPLEFT", frame2, "TOPLEFT" }, { unpack(State(frame2.tees.top).points[1], 1, 3) })
+		Near(Left(strokes[1]) - one.x, State(frame1.tees.bottom).points[1][4])
+		assert.is_nil(frame2.tees.bottom)
+	end)
+
+	it("shades every line on both sides with one shadow tier", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI)
+		-- Nine strokes and five tees, one shadow each.
+		assert.equals(14, diagram.usedShades)
+		local pad, texel = LibStub("FramesUI-1.0").Atlas.pad, diagram.texel
+		local shade = diagram.shades[1]
+		assert.same({ 0, 0, 0, 1 }, State(shade).vertexColor)
+		-- A strip's shadow runs past it by the same pad on either side.
+		local points = State(shade).points
+		Near(-pad * texel, points[1][4])
+		Near(pad * texel, points[2][4])
+		UI:SetTheme({ colors = {}, diagram = { shadow = false } })
+		assert.equals(0, diagram.usedShades)
+		assert.is_false(State(shade).shown)
+	end)
+
+	it("colours a link's parts over plain ones", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI)
+		local strokes = Strokes(diagram)
+		-- 1 -> 3 is accent: the stem, the bar from 1 to 3 and the drop into 3.
+		local colors = {}
+		for index, stroke in ipairs(strokes) do colors[index] = stroke.color or false end
+		assert.same({ "accent", false, false, "accent", "accent", "accent", false, "accent", false }, colors)
+		assert.same(UI.theme.colors.border, State(strokes[2]).vertexColor)
+		assert.same(UI.theme.colors.accent, State(strokes[5]).vertexColor)
+		local function Sublevel(stroke)
 			local sublevel
-			for _, call in ipairs(segment.__calls) do
+			for _, call in ipairs(stroke.__calls) do
 				if call[1] == "SetDrawLayer" then sublevel = call[3] end
 			end
 			return sublevel
 		end
-		assert.equals(0, Sublevel(segments[1]))
-		assert.equals(1, Sublevel(segments[4]))
+		assert.equals(0, Sublevel(strokes[2]))
+		assert.equals(1, Sublevel(strokes[5]))
+		-- A plain tee takes its box's line colour, a coloured one the link's.
+		assert.same(UI.theme.colors.border, State(diagram:GetNodeFrame(2).tees.top).vertexColor)
+		assert.same(UI.theme.colors.accent, State(diagram:GetNodeFrame(3).tees.top).vertexColor)
+		diagram:SetSelected(2)
+		assert.same(UI.theme.colors.accent, State(diagram:GetNodeFrame(2).tees.top).vertexColor)
+	end)
+
+	it("measures boxes and lines again once a zoom settles", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI)
+		local frame = diagram:GetNodeFrame(2)
+		local texel = diagram.texel
+		local applied = 0
+		local apply = frame.box.Apply
+		frame.box.Apply = function(box) applied = applied + 1; return apply(box) end
+		diagram:SetZoom(0.5, true)
+		-- Twice the canvas units per pixel: whole pixels again at 0.5.
+		Near(2 * texel, diagram.texel)
+		local point = State(frame).points[1]
+		Near(Snap(24, 0.5), point[4])
+		-- Its box measures again (the mock's frames don't inherit the scale).
+		assert.equals(1, applied)
+		-- The same zoom again measures nothing: only the pane's size is read.
+		local calls = Helpers.CountClientCalls("Components/Diagram", function() diagram:SetZoom(0.5, true) end)
+		assert.equals(4, calls)
+		assert.equals(1, applied)
 	end)
 
 	it("fits the graph into the pane, down to minZoom", function()
@@ -739,7 +869,8 @@ describe("Diagram #components", function()
 		diagram.frame:RunScript("OnMouseWheel", -1)
 		Helpers.keys.shift = false
 		assert.same({ 40, 40 }, { diagram:GetScroll() })
-		assert.same({ "TOPLEFT", diagram.frame, "TOPLEFT", -40, 40 }, State(diagram.canvas).points[1])
+		-- The canvas moves in whole pixels.
+		assert.same({ "TOPLEFT", diagram.frame, "TOPLEFT", -Snap(40), Snap(40) }, State(diagram.canvas).points[1])
 		diagram:ScrollTo(-500, 9999, true)
 		-- The canvas is 348 by 238: the view stops at its edges.
 		assert.same({ 0, 138 }, { diagram:GetScroll() })
@@ -792,6 +923,6 @@ describe("Diagram #components", function()
 		local _, UI = Setup()
 		local diagram = ChainDiagram(UI)
 		UI:SetTheme({ preset = "gold" })
-		assert.same(UI.theme.colors.border, State(ShownSegments(diagram)[1]).vertexColor)
+		assert.same(UI.theme.colors.border, State(Strokes(diagram)[2]).vertexColor)
 	end)
 end)

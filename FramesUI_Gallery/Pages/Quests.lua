@@ -153,8 +153,8 @@ for _, node in ipairs(CHAIN.nodes) do node.width, node.height = 180, 40 end
 
 local function ChainNode(UI)
 	return {
+		-- The diagram draws each node's box (frame.box) and its chosen look.
 		create = function(frame)
-			frame.box = UI:Box(frame, { fill = "surface", shine = true, halo = "outer" })
 			frame.text = UI:Text(frame, { style = "label" })
 			frame.text:SetPoint("LEFT", 10, 0)
 			frame.step = UI:Badge(frame, { color = "accentMuted" })
@@ -163,7 +163,6 @@ local function ChainNode(UI)
 		bind = function(frame, node)
 			frame.text:SetText(node.title)
 			frame.step:SetText(node.step)
-			frame.box:SetGlow(node.selected == true, "accent")
 		end,
 	}
 end
@@ -178,10 +177,6 @@ local function Chain(UI, page)
 	local pad = box:GetInset()
 	local diagram = UI:Diagram(holder, {
 		width = CHAIN_WIDTH - 2 * pad, height = CHAIN_HEIGHT - 2 * pad, minZoom = 0.5,
-		-- Boxes draw on whole pixels: at a new zoom they measure again.
-		onZoom = function(chain)
-			for _, frame in ipairs(chain.frames) do frame.box:Apply() end
-		end,
 	})
 	diagram:SetPoint("TOPLEFT", pad, -pad)
 	diagram:SetGraph(CHAIN, ChainNode(UI), { focus = "gryan" })

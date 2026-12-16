@@ -254,9 +254,19 @@ Theme.defaults = {
 	},
 	-- A Badge: its fill and text when the caller gives none.
 	badge = { fill = "surfaceHover", text = "heading" },
-	-- A Diagram: its background (transparent: what it sits on shows), and
-	-- the connectors between nodes, width in canvas units at zoom 1.
-	diagram = { fill = "transparent", line = "border", width = 2 },
+	-- A Diagram: its background (transparent: what it sits on shows), the
+	-- links between nodes (line) and the shadow tier on both sides of them,
+	-- and the nodes' boxes: at rest, under the mouse, and chosen (also a
+	-- node with selected = true), with their shadow tier.
+	diagram = {
+		fill = "transparent", line = "border", shadow = "outer",
+		node = {
+			shadow = "outer",
+			normal = { fill = "surface", border = "border" },
+			hover = { fill = "surfaceHover", border = "borderHover" },
+			selected = { fill = "surface", border = "accent", glow = "accent" },
+		},
+	},
 	-- The glow around selected and focused controls (its reach is in the art).
 	glow = { opacity = 0.55 },
 	-- duration: colour fades and scrolls. slide: the spring a SegmentButton's
