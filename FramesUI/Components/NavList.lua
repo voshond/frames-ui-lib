@@ -3,7 +3,8 @@ if not FUI.__building then return end
 
 --[[
 Optional beamEdge = "left", "right", "top" or "bottom" replaces flat
-hover and selection with directional light. The beam replaces the left bar. Selection wins on hover.
+hover and selection with directional light. The beam replaces the left bar. Selection wins on hover. Set beamStyle = "strong"
+for a brighter beam with a wider hotspot.
 
 A sidebar list to pick a page from, as in Blizzard's settings: gold
 category headers with their entries under them.
@@ -186,7 +187,7 @@ function NavList:NewRow(parent)
 	row.fill:SetAllPoints()
 	row.fill:SetColorTexture(1, 1, 1, 1)
 	row.wash = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-	FUI.Highlight.RowTexture(row.wash, self.opts.beamEdge)
+	FUI.Highlight.RowTexture(row.wash, self.opts.beamEdge, self.opts.beamStyle)
 	row.wash:SetVertexColor(1, 1, 1, 0)
 	row.marker = row:CreateTexture(nil, "ARTWORK")
 	row.marker:SetColorTexture(1, 1, 1, 1)
@@ -356,7 +357,7 @@ function NavList:StyleRow(row)
 	local hovered = row.hover and not item.header and not self.state.disabled
 	if self.opts.beamEdge then
 		row.wash:SetShown(selected or hovered or false)
-		row.wash:SetVertexColor(context:ColorRGBA(selected and styles.selected.fill or "hover"))
+		FUI.Highlight.RowColor(context, row.wash, selected and styles.selected.fill or "hover", self.opts.beamEdge, self.opts.beamStyle)
 	else
 		FUI.Highlight.SetWash(context, row.wash, hovered)
 	end

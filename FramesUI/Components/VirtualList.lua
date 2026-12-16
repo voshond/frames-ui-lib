@@ -3,7 +3,8 @@ if not FUI.__building then return end
 
 --[[
 Optional beamEdge = "left", "right", "top" or "bottom" replaces flat
-hover and selection with directional light. The beam replaces the left bar. Selection wins on hover.
+hover and selection with directional light. The beam replaces the left bar. Selection wins on hover. Set beamStyle = "strong"
+for a brighter beam with a wider hotspot.
 
 A long list that only makes the rows in view, with row types of the
 caller's own: a quest log, a bag, a roster.
@@ -148,8 +149,8 @@ end
 
 function VirtualList:StyleRow(row)
 	local styles = self.context.theme.virtual
-	if row.highlight then row.highlight:SetVertexColor(self.context:ColorRGBA(styles.hover)) end
-	row.selectedFill:SetVertexColor(self.context:ColorRGBA(styles.selected))
+	if row.highlight then FUI.Highlight.RowColor(self.context, row.highlight, styles.hover, self.opts.beamEdge, self.opts.beamStyle) end
+	FUI.Highlight.RowColor(self.context, row.selectedFill, styles.selected, self.opts.beamEdge, self.opts.beamStyle)
 	row.marker:SetVertexColor(self.context:ColorRGBA(styles.marker))
 end
 
@@ -291,7 +292,7 @@ function VirtualList:NewRow(name)
 	row.type = name
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row.selectedFill = row:CreateTexture(nil, "BACKGROUND", nil, -8)
-	FUI.Highlight.RowTexture(row.selectedFill, self.opts.beamEdge)
+	FUI.Highlight.RowTexture(row.selectedFill, self.opts.beamEdge, self.opts.beamStyle)
 	row.selectedFill:Hide()
 	row.marker = row:CreateTexture(nil, "BACKGROUND", nil, -7)
 	row.marker:SetColorTexture(1, 1, 1, 1)
@@ -303,7 +304,7 @@ function VirtualList:NewRow(name)
 	if rowType.highlight ~= false then
 		-- The client shows a Button's HIGHLIGHT layer under the mouse by itself.
 		row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
-		FUI.Highlight.RowTexture(row.highlight, self.opts.beamEdge)
+		FUI.Highlight.RowTexture(row.highlight, self.opts.beamEdge, self.opts.beamStyle)
 	end
 	row:SetScript("OnClick", function(_, mouseButton) self:Click(row, mouseButton) end)
 	if self.opts.onDoubleClick then

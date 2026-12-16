@@ -1,6 +1,6 @@
 local Helpers = require("helpers")
 
-local ART = { "Rails.tga", "Shadows.tga", "Beam.tga", "Atlas.lua" }
+local ART = { "Rails.tga", "Shadows.tga", "Beam.tga", "BeamStrong.tga", "Atlas.lua" }
 
 -- An uncompressed 32-bit TGA: width, height and a pixel reader (grey, alpha).
 local function ReadTga(bytes)
@@ -57,6 +57,17 @@ describe("Generated border art #art", function()
 		end
 		assert.is_true(Alpha(width / 2, edge) > 1.5 * Alpha(width / 4, edge))
 		assert.is_true(Alpha(width / 2, height / 2) < Alpha(0, edge))
+	end)
+
+	it("gives the strong beam a wider and deeper hotspot", function()
+		local _, _, normal = ReadTga(Helpers.ReadFile("FramesUI/Art/Beam.tga"))
+		local _, _, strong = ReadTga(Helpers.ReadFile("FramesUI/Art/BeamStrong.tga"))
+		local _, normalWidth = normal(32, 127)
+		local _, strongWidth = strong(32, 127)
+		local _, normalDepth = normal(64, 64)
+		local _, strongDepth = strong(64, 64)
+		assert.is_true(strongWidth > normalWidth)
+		assert.is_true(strongDepth > normalDepth)
 	end)
 
 	it("draws every opaque line texel in one grey, so pieces never step or stripe", function()

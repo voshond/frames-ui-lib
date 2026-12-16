@@ -1081,6 +1081,35 @@ describe("Row beams #components", function()
 		assert.is_true(row.highlight:IsShown())
 	end)
 
+	it("keeps strong beams brighter through theme changes and row reuse", function()
+		local FUI, UI = Setup()
+		local first, second = { type = "quest" }, { type = "quest" }
+		local list = UI:VirtualList(UIParent, {
+			beamEdge = "right", beamStyle = "strong", rowTypes = { quest = UI:NavItemRow() },
+			items = { first }, selected = first,
+		})
+		local row = list:GetRow(first)
+		assert.is_not_nil(State(row.selectedFill).texture:find("BeamStrong", 1, true))
+		assert.equals(math.min(1, UI.theme.colors.selected[4] * 2), State(row.selectedFill).vertexColor[4])
+		assert.is_false(row.highlight:IsShown())
+		list:SetItems({ second })
+		assert.equals(row, list:GetRow(second))
+		assert.is_true(row.highlight:IsShown())
+		list:SetSelected(second)
+		UI:SetTheme({ preset = "gold" })
+		assert.equals(math.min(1, UI.theme.colors.selected[4] * 2), State(row.selectedFill).vertexColor[4])
+		assert.is_false(row.highlight:IsShown())
+		assert.is_false(FUI.motion)
+		local nav = UI:NavList(UIParent, {
+			beamEdge = "top", beamStyle = "strong", items = { { id = "a" } }, value = "a",
+		})
+		local navRow = nav.rows[1]
+		local selected = State(navRow.wash).vertexColor
+		navRow:GetScript("OnEnter")(navRow)
+		assert.same(selected, State(navRow.wash).vertexColor)
+		assert.equals(math.min(1, UI.theme.colors.selected[4] * 2), selected[4])
+	end)
+
 	it("uses one tint for a hovered selection and clears it on a header", function()
 		local _, UI = Setup()
 		local nav = UI:NavList(UIParent, {
