@@ -20,6 +20,7 @@ tooltip border's line and halo, on whole pixels.
 		bevel = true,                 -- a fill lighter at the top
 		instant = true,               -- colours, glow and light jump, never animate (unit frames)
 		overlay = false,              -- lines on the host itself, no overlay frame (leaf hosts)
+		thin = true,                  -- shorter than two cells: no side edges (a ProgressBar's track)
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
@@ -60,6 +61,12 @@ box's fill (joined) or the frame's edge (through).
 shine: cards and buttons; halo "outer": boxes with a bright fill (buttons,
 checkboxes), where the line's inner halo would darken the fill's edge.
 fillInset sets how far the fill sits inside the frame, in texels (3).
+thin = true is for a box between about 17 and 27 texels tall, less than
+two cells: its top and bottom corners overlap, and their own wall lines
+join the top and bottom edges, so the left and right edges (which would
+have a negative length) are left out. Under 17 texels a corner's wall
+would reach past the other edge. With halo = "outer" and no inset, the
+overlapping cells draw the same line and only the outer halo doubles.
 box:SetShape({ corners =, open =, edgeStart = }) restyles the box in place.
 SetColors, SetGlow, SetLight and SetShown do nothing when nothing changes,
 so a unit frame can call them on every event.
@@ -144,6 +151,12 @@ end
 
 local function IsOpen(opts, edge)
 	return opts.open ~= nil and opts.open[edge] == true
+end
+
+-- Whether an edge draws: not open, and not a thin box's wall (its
+-- corners' own lines are the wall).
+local function EdgeShown(opts, edge)
+	return not IsOpen(opts, edge) and not (opts.thin and (edge == "left" or edge == "right"))
 end
 
 local function IsJoin(style)
@@ -264,15 +277,15 @@ function Box:EdgeSpan(edge, size)
 end
 
 function Box:ApplyEdge(edge, size, texel)
-	local open = IsOpen(self.opts, edge)
 	local texture = Owned(self, self.edges, edge, "line")
 	local fromPoint, fromX, fromY, toPoint, toX, toY = EDGE_POINTS[edge](size, self:EdgeSpan(edge, size))
 	texture:ClearAllPoints()
 	texture:SetPoint("TOPLEFT", self.host, fromPoint, fromX, fromY)
 	texture:SetPoint("BOTTOMRIGHT", self.host, toPoint, toX, toY)
 	Pieces.SetStrip(texture, edge, self:Variant(edge == "top"))
-	texture:SetShown(not open)
-	self:ApplyShadow("edge." .. edge, texture, not open and Pieces.StripShadow(edge), texel)
+	local shown = EdgeShown(self.opts, edge)
+	texture:SetShown(shown)
+	self:ApplyShadow("edge." .. edge, texture, shown and Pieces.StripShadow(edge), texel)
 end
 
 -- The shadow of one piece; name false hides it.
@@ -570,7 +583,7 @@ function Box:ShowPieces(shown)
 	for _, list in ipairs({ self.corners, self.edges }) do
 		for key, texture in pairs(list) do
 			local visible = shown
-			if list == self.edges then visible = shown and not IsOpen(self.opts, key) end
+			if list == self.edges then visible = shown and EdgeShown(self.opts, key) end
 			if list == self.corners then visible = shown and Drawn(CornerStyle(self.opts, key)) end
 			texture:SetShown(visible)
 		end
