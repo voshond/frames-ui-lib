@@ -939,6 +939,17 @@ describe("Diagram #components", function()
 		local calls = Helpers.CountClientCalls("Components/Diagram", function() diagram:SetZoom(0.5, true) end)
 		assert.equals(4, calls)
 		assert.equals(1, applied)
+		-- Ctrl+wheel steps measure once, after the wheel rests.
+		Helpers.keys.control = true
+		diagram.frame:RunScript("OnMouseWheel", 1)
+		diagram.frame:RunScript("OnMouseWheel", 1)
+		Helpers.keys.control = false
+		assert.equals(1, applied)
+		diagram.lines:RunScript("OnUpdate", 0.1)
+		assert.equals(1, applied)
+		diagram.lines:RunScript("OnUpdate", 0.1)
+		assert.equals(2, applied)
+		assert.is_nil(diagram.lines:GetScript("OnUpdate"))
 	end)
 
 	it("fits the graph into the pane, down to minZoom", function()

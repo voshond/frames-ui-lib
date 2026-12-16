@@ -65,9 +65,10 @@ graph smaller than the pane sits in its middle.
 
 The canvas is scaled, so a node's content zooms with it. Boxes and lines
 land on whole pixels: once a zoom settles, the nodes are placed on whole
-pixels again and every box and link measures again (Box:Apply), so a
-zoom step costs about a box's Apply per node; 60 nodes stay well under a
-frame. The diagram clips its canvas and draws no border: put a Box on a
+pixels again and every box and link measures again (Box:Apply). That
+costs about 125 client calls per node (7600 for 60 nodes), once per
+SetZoom, and once per run of Ctrl+wheel steps: the wheel waits until it
+has rested 0.15 seconds. A pan step costs 3. The diagram clips its canvas and draws no border: put a Box on a
 frame around it, as with a ScrollArea. Pans and zooms from code ease where
 motion is on; wheel and drag steps are instant. Colours: theme.diagram.
 ]]
@@ -80,6 +81,8 @@ local Diagram = FUI.Widget:Extend("Diagram")
 local WIDTH, HEIGHT, PADDING, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP, WHEEL = 400, 300, 24, 0.4, 1.5, 1.15, 40
 -- How far the cursor moves before a press is a drag, in screen units.
 local DRAG_THRESHOLD = 4
+-- How long the wheel rests before nodes and links measure for its zoom.
+local WHEEL_SETTLE = 0.15
 -- The lines' frame sits over the node frames (their fills and shadows),
 -- under the overlays their boxes' lines draw on (10 levels up).
 local LINE_LEVELS = 2
@@ -559,7 +562,11 @@ function Diagram:WriteView(x, y, zoom)
 	if zoom ~= shown.zoom then
 		shown.zoom = zoom
 		self.canvas:SetScale(zoom)
-		if zoom == self.view.zoom then self:Restyle() end
+		if self.wheeling then
+			self:RestyleLater()
+		elseif zoom == self.view.zoom then
+			self:Restyle()
+		end
 	end
 	if x ~= shown.x or y ~= shown.y then
 		shown.x, shown.y = x, y
@@ -635,11 +642,28 @@ local function KeyDown(name)
 	return down ~= nil and down() == true
 end
 
+--[[
+Measures nodes and links once the wheel has rested WHEEL_SETTLE seconds:
+a run of Ctrl+wheel steps costs one Restyle, not one per step. Until
+then the boxes and lines show scaled, off whole pixels.
+]]
+function Diagram:RestyleLater()
+	local waited = 0
+	self.lines:SetScript("OnUpdate", function(_, elapsed)
+		waited = waited + (elapsed or 0)
+		if waited < WHEEL_SETTLE then return end
+		self.lines:SetScript("OnUpdate", nil)
+		self:Restyle()
+	end)
+end
+
 function Diagram:Wheel(delta)
 	local view = self.view
 	if KeyDown("IsControlKeyDown") then
 		local x, y = self:CursorInPane()
+		self.wheeling = true
 		self:SetZoom(view.zoom * (delta > 0 and ZOOM_STEP or 1 / ZOOM_STEP), true, x, y)
+		self.wheeling = false
 	elseif KeyDown("IsShiftKeyDown") then
 		self:Go(view.x - delta * WHEEL / view.zoom, view.y, view.zoom, true)
 	else
@@ -684,6 +708,7 @@ end
 
 function Diagram:OnRelease()
 	self:StopPan()
+	self.lines:SetScript("OnUpdate", nil)
 	for _, frame in ipairs(self.frames) do
 		if frame.box then frame.box:Release() end
 	end
