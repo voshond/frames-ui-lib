@@ -187,6 +187,11 @@ describe("Generated border art #art", function()
 		assert.is_true(Alpha("glow", line - 4) > 0)
 		assert.is_true(Alpha("outer", line + 4) > 0)
 		assert.equals(0, Alpha("glow", line + 4))
+		assert.equals(0, Alpha("glowInner", line - 4))
+		assert.is_true(Alpha("glowInner", line + 4) > 0)
+		for x = 0, span - 1 do
+			assert.equals(Alpha("glowBoth", x), Alpha("glow", x) + Alpha("glowInner", x))
+		end
 	end)
 
 	it("turns a side tab's bottom line down into the wall it stands on", function()

@@ -114,8 +114,12 @@ end
 -- A glow around the widget's border, in a colour token (the theme's accent
 -- by default). Selected buttons show it themselves. Widgets without a border
 -- have none.
-function Widget:SetGlow(shown, token)
-	if self.box then self.box:SetGlow(shown, token) end
+function Widget:SetGlow(shown, token, side, opacity)
+	if self.box then self.box:SetGlow(shown, token, side, opacity) end
+end
+
+function Widget:SetGlowMix(shown, token, inner, outer)
+	if self.box then self.box:SetGlowMix(shown, token, inner, outer) end
 end
 
 function Widget:Release()
