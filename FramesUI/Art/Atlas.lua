@@ -450,6 +450,7 @@ FUI.Atlas = {
 	} },
 	fill = { file = "Fill", width = 8, height = 64 },
 	bloom = { file = "Bloom", width = 128, height = 32 },
+	beam = { file = "Beam", width = 128, height = 128 },
 	icons = { file = "Icons", width = 256, height = 32, cell = 32, glyphs = {
 		check = 0,
 		chevron = 1,

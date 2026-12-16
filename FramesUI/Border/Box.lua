@@ -24,6 +24,7 @@ tooltip border's line and halo, on whole pixels.
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
+	box:SetHoverHalo(true)                         -- with hoverHalo = { style = "wide", intensity = 0.4 }
 	box:SetLight(true, "accent")                    -- light running inside the lines
 
 Corner styles:
@@ -130,6 +131,11 @@ function Box:New(context, host, opts)
 	Pieces.InitGlow(box, box.channels.glow)
 	box.writeLight = function(r, g, b, a)
 		for _, light in pairs(box.lights) do light:SetVertexColor(r, g, b, a) end
+	end
+	if box.opts.hoverHalo then
+		box.hoverPieces = {}
+		if box.opts.overlay ~= false then Pieces.Overlay(host):EnableMouse(false) end
+		host:HookScript("OnHide", function() box:SetHoverHalo(false) end)
 	end
 	context:Register(box)
 	box:Apply()
@@ -365,12 +371,58 @@ function Box:Apply()
 	if self.opts.overlay ~= false then Pieces.Overlay(self.host) end
 	self:ApplyFill(size, texel)
 	self:ApplyInset()
+	if self.hoverPieces then self:ApplyHoverHalo() end
 	self:ApplyColors()
 	-- The outline may have changed: the glow follows it again.
 	self.glowPlaced = false
 	self:ApplyGlow()
 	self:ApplyLight()
 	if self.shown == false then self:ShowPieces(false) end
+end
+
+local function PlaceBeam(box, key, edge, opts)
+	local beam = Owned(box, box.hoverPieces, key, "light")
+	Pieces.SetBeam(beam, edge)
+	beam:ClearAllPoints()
+	beam:SetAllPoints(box.fill)
+	local r, g, b, a = box.context:ColorRGBA(opts.color or "selected")
+	beam:SetVertexColor(r, g, b, opts.intensity or a)
+end
+
+-- Build during layout. Unit frames can then toggle the textures without
+-- measuring or changing the protected host during combat.
+function Box:ApplyHoverHalo()
+	local opts = self.opts.hoverHalo
+	if opts.beamEdge then
+		if opts.beamEdge == "topBottom" then
+			PlaceBeam(self, "beam", "top", opts)
+			PlaceBeam(self, "bottomBeam", "bottom", opts)
+		else
+			PlaceBeam(self, "beam", opts.beamEdge, opts)
+		end
+		self:SetHoverHalo(self.hoverShown)
+		return
+	end
+	local tier = opts.style == "wide" and "light" or "inset"
+	local r, g, b = self.context:ColorRGBA(opts.color or "hover")
+	for key, part in pairs(self.outline) do
+		local texture = Owned(self, self.hoverPieces, key, "light")
+		Pieces.SetShadow(texture, tier, part.name)
+		Pieces.PlaceShadow(texture, part.target, part.texel)
+		texture:SetVertexColor(r, g, b, opts.intensity or 0.4)
+	end
+	self:SetHoverHalo(self.hoverShown)
+end
+
+function Box:SetHoverHalo(shown)
+	if not self.hoverPieces then return end
+	self.hoverShown = shown == true and self.shown ~= false and not self.released
+	for key, texture in pairs(self.hoverPieces) do
+		local active = self.outline[key] ~= nil
+		local edge = self.opts.hoverHalo.beamEdge
+		if edge then active = key == "beam" or (edge == "topBottom" and key == "bottomBeam") end
+		texture:SetShown(self.hoverShown and active)
+	end
 end
 
 -- The inner shadow: each piece's halo in the inset tier, inside only.
@@ -541,6 +593,7 @@ end
 -- Shows or hides every piece the box draws.
 function Box:ShowPieces(shown)
 	self.shown = shown
+	if not shown then self:SetHoverHalo(false) end
 	for _, list in ipairs({ self.corners, self.edges }) do
 		for key, texture in pairs(list) do
 			local visible = shown
