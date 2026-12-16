@@ -139,7 +139,7 @@ option.
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
-| Icon | `UI:Icon(parent, { texture, size, count, borderColor })`, or `{ symbol, finish, color, border = false }` for a baked symbol |
+| Icon | `UI:Icon(parent, { texture, size, count, borderColor, tooltip })`, or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit, onArrow, onEnter, onEscape })` (onEnter/onEscape returning false keep the field as it is), `UI:SearchBox(parent, { width, placeholder, scopes = { { value, label } }, scope, onChange, onScopeChange })`, then `:SetScope(v)`, `:GetScope()`; the scope picker is a compact Select in the field's right end, behind a divider |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values`; an option with `font = path` shows its label in that font (row and button), `texture = path` (tinted by `textureColor`) a strip of that art behind it, for media pickers; `bare = true` (no border of its own) and `anchor = frame` (the list hangs under it) for a Select inside another control |
 | SegmentButton | `UI:SegmentButton(parent, { options, value, width, onChange })`, then `:SetValue(value)`, `:GetValue()` |
@@ -242,7 +242,9 @@ eases it three lines at a time. A 4-unit bar on the right shows while the
 content is taller than the area: drag its thumb, or click its track to move
 a page. The content is as wide as the area, less the bar while it shows.
 `area:Fit(list)` keeps the content as tall as a widget, so a List, a column
-of Checkboxes or any other content scrolls. A ScrollArea draws no border,
+of Checkboxes or any other content scrolls. A scroll step costs the client
+four calls: the content's height (twice), the offset and the thumb's point;
+the arrows recolour only at the ends of the range. A ScrollArea draws no border,
 because a scroll frame clips the border's overlay too: put a Box on a frame
 around it, as the gallery's Windows page does.
 

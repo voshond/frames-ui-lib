@@ -222,6 +222,55 @@ function Widget.AttachTooltip(frame, title, text)
 end
 
 --[[
+Fills GameTooltip from a spec and shows it, owned by `owner`:
+
+	"Title"                                    -- a title
+	{ title = "Title", text = "wrapped line" } -- a title and a line
+	{ hyperlink = link }                       -- an item, spell or quest link
+	{ itemID = 6948 }
+	{ spellID = 8690 }
+	function(tooltip, widget) end              -- fills the tooltip itself
+
+anchor: a GameTooltip anchor ("ANCHOR_RIGHT" by default). A function that
+adds nothing still shows an empty tooltip; return false from it to show none.
+]]
+function Widget.ShowTooltip(owner, spec, widget, anchor)
+	if not spec then return end
+	local tooltip = GameTooltip
+	tooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
+	if type(spec) == "function" then
+		if spec(tooltip, widget) == false then
+			tooltip:Hide()
+			return
+		end
+	elseif type(spec) == "string" then
+		tooltip:SetText(spec, 1, 1, 1)
+	elseif spec.hyperlink then
+		tooltip:SetHyperlink(spec.hyperlink)
+	elseif spec.itemID then
+		tooltip:SetItemByID(spec.itemID)
+	elseif spec.spellID then
+		tooltip:SetSpellByID(spec.spellID)
+	elseif spec.title then
+		tooltip:SetText(spec.title, 1, 1, 1)
+		if spec.text then tooltip:AddLine(spec.text, nil, nil, nil, true) end
+	end
+	tooltip:Show()
+end
+
+-- GameTooltip on hover from widget:GetTooltip() (see ShowTooltip), read on
+-- every hover so the widget can change it.
+function Widget.AttachGameTooltip(frame, widget)
+	frame:EnableMouse(true)
+	frame:HookScript("OnEnter", function(self)
+		Widget.ShowTooltip(self, widget:GetTooltip(), widget, widget.opts.tooltipAnchor)
+	end)
+	frame:HookScript("OnLeave", function()
+		if widget:GetTooltip() then GameTooltip:Hide() end
+	end)
+end
+
+--[[
 Form text, as shadcn's FormLabel, FormDescription and FormMessage. A
 control is a stack of three parts:
 

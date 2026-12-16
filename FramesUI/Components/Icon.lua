@@ -22,6 +22,13 @@ marks it (a proc, a new item).
 overlay = false draws the border on the icon's own frame, with no overlay
 frame (see Box): one frame less per icon, for rows of auras. Only for an
 icon with no child frames: a cooldown swipe on it would cover the border.
+
+tooltip shows GameTooltip on hover (see Widget.ShowTooltip):
+
+	UI:Icon(parent, { texture = icon, tooltip = { hyperlink = link } })
+	UI:Icon(parent, { texture = icon, tooltip = { itemID = 6948 }, tooltipAnchor = "ANCHOR_LEFT" })
+	icon:SetTooltip(function(tooltip) tooltip:SetText("Hearthstone") end)
+	icon:SetTooltip(nil)                       -- none
 ]]
 local Icon = FUI.Widget:Extend("Icon")
 
@@ -58,6 +65,21 @@ function Icon:OnCreate(parent, opts)
 	self.count:SetPoint("BOTTOMRIGHT", -4, 4)
 	self.count:SetFont(self.context:Font("label"))
 	self:SetCount(opts.count)
+	if opts.tooltip then self:SetTooltip(opts.tooltip) end
+end
+
+-- A tooltip spec (see Widget.ShowTooltip), or nil for none. The first one
+-- turns the mouse on.
+function Icon:SetTooltip(spec)
+	self.tooltip = spec
+	if spec and not self.tooltipAttached then
+		self.tooltipAttached = true
+		FUI.Widget.AttachGameTooltip(self.frame, self)
+	end
+end
+
+function Icon:GetTooltip()
+	return self.tooltip
 end
 
 function Icon:OnApply(theme)
@@ -99,5 +121,6 @@ function Icon:SetBorderColor(token)
 end
 
 function Icon:OnRelease()
+	self.tooltip = nil
 	if self.box then self.box:Release() end
 end

@@ -18,8 +18,55 @@ Mock.Extend("FramesUI", {
 		_G.GetPhysicalScreenSize = function() return 1920, 1080 end
 		_G.GetTickTime = function() return 0.016 end
 		_G.tinsert = table.insert
+		-- Modifier keys, held while Helpers.keys says so.
+		Helpers.keys = {}
+		_G.IsShiftKeyDown = function() return Helpers.keys.shift == true end
+		_G.IsControlKeyDown = function() return Helpers.keys.control == true end
 	end,
 })
+
+--[[
+GameTooltip as a recorder: the mock's has no SetOwner or setters. Returns
+the stub; stub.calls lists { method, args... } in order.
+]]
+function Helpers.StubTooltip()
+	local stub = { calls = {}, shown = false }
+	local function Record(name)
+		return function(self, ...)
+			self.calls[#self.calls + 1] = { name, ... }
+			if name == "Show" then self.shown = true elseif name == "Hide" then self.shown = false end
+		end
+	end
+	for _, name in ipairs({ "SetOwner", "SetText", "AddLine", "SetHyperlink", "SetItemByID", "SetSpellByID", "Show", "Hide" }) do
+		stub[name] = Record(name)
+	end
+	_G.GameTooltip = stub
+	return stub
+end
+
+--[[
+Client calls the library makes from `file` (a path fragment, such as
+"Components/VirtualList") while `run` runs: method calls on mocked
+objects, counted by a debug hook.
+]]
+function Helpers.CountClientCalls(file, run)
+	local count = 0
+	-- Every mocked method is one checked wrapper; its implementation is a
+	-- tail call of it, which the hook sees as a second call.
+	local wrapper = debug.getinfo(UIParent.Show, "S")
+	if jit then jit.off() end
+	debug.sethook(function()
+		local callee = debug.getinfo(2, "S")
+		if not (callee and callee.source == wrapper.source and callee.linedefined == wrapper.linedefined) then return end
+		local caller = debug.getinfo(3, "S")
+		if caller and caller.source:find(file, 1, true) then count = count + 1 end
+	end, "c")
+	local ok, err = pcall(run)
+	debug.sethook()
+	if jit then jit.on() end
+	assert(ok, err)
+	return count
+end
 
 -- C_Texture.GetAtlasInfo knows the atlases the library and the gallery use
 -- (tests/proof/atlases.lua), as the client does.
