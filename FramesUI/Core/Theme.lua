@@ -223,7 +223,7 @@ Theme.defaults = {
 		hover = { fill = "transparent", text = "heading" },
 		selected = { fill = "selected", text = "heading", marker = "accent" },
 		disabled = { fill = "transparent", text = "textDisabled" },
-		header = { fill = "transparent", text = "category", rail = "border", halo = "category", backing = "background" },
+		header = { fill = "transparent", text = "category", rail = "border", halo = "accent", backing = "background" },
 		-- The chevron of an item with deeper items.
 		toggle = { normal = "textMuted", hover = "heading" },
 	},
