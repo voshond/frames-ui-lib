@@ -183,6 +183,7 @@ function Rail:ApplyLight(names, texel)
 end
 
 Rail.SetGlow = Pieces.SetGlow
+Rail.SetGlowMix = Pieces.SetGlowMix
 Rail.ApplyGlow = Pieces.ApplyGlow
 
 function Rail:Apply()
@@ -255,6 +256,9 @@ function Rail:SetShown(shown)
 		self:Apply()
 	else
 		for _, glow in pairs(self.glows) do glow:Hide() end
+		if self.innerGlow then
+			for _, glow in pairs(self.innerGlow.glows) do glow:Hide() end
+		end
 		for _, texture in pairs(self.textures) do texture:Hide() end
 	end
 end

@@ -202,9 +202,17 @@ vertical rail means to its right. Opacity ranges from 0 to 1 and defaults
 to `theme.glow.opacity`. The colour's alpha multiplies it. The border's
 `halo` option still controls the dark ring independently.
 
+Use `SetGlowMix(shown, token, inner, outer)` to set the two opacities
+independently. For example, `SetGlowMix(true, "accent", 0.25, 1)` gives a
+faint inner glow and a full outer glow. Calling `SetGlow` returns to the
+single-opacity mode. The gallery page `/fui glow` compares the strengths and
+has sliders for a custom combination.
+
 For combat updates, create the box or rail with `instant = true` and call
 `SetGlow(true, "accent", "inner", 0)` before combat. Keep the same side
-and change the token or opacity to update only the texture tint.
+and change the token or opacity to update only the texture tint. For mixed
+strengths, call `SetGlowMix(true, "accent", 0, 0)` before combat and update
+the token and strengths in combat.
 
 Light runs inside a line, as inside Blizzard's chosen tabs:
 `box:SetLight(true, token)` and `rail:SetLight(true, token)` draw light

@@ -323,6 +323,34 @@ describe("Border boxes #border", function()
 		end
 	end)
 
+	it("mixes independent strengths without layout during tint updates", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, { instant = true })
+		local rail = UI:Rail(frame, {
+			axis = "h", ends = "tee", instant = true,
+			from = { frame, "TOPLEFT" }, to = { frame, "TOPRIGHT" },
+		})
+		for _, owner in ipairs({ box, rail }) do
+			owner:SetGlowMix(true, "accent", 0, 0)
+			local function Unexpected() error("mixed glow changed layout") end
+			for _, list in ipairs({ owner.glows, owner.innerGlow.glows }) do
+				for _, glow in pairs(list) do
+					glow.SetPoint, glow.ClearAllPoints, glow.SetTexCoord = Unexpected, Unexpected, Unexpected
+				end
+			end
+			owner:SetGlowMix(true, "accent", 0.25, 1)
+			for _, glow in pairs(owner.glows) do Near(1, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0.25, State(glow).vertexColor[4]) end
+			owner:SetGlowMix(true, "accent", 1, 0)
+			for _, glow in pairs(owner.glows) do Near(0, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(1, State(glow).vertexColor[4]) end
+			owner:SetGlow(true, "accent", "outer", 1)
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0, State(glow).vertexColor[4]) end
+			owner:SetShown(false)
+			for _, glow in pairs(owner.innerGlow.glows) do assert.is_false(State(glow).shown) end
+		end
+	end)
+
 	it("keeps the glow flush where a tab joins a rail after scaling", function()
 		local _, UI, frame = Setup()
 		local tab = UI:Box(frame, {

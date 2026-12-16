@@ -206,6 +206,7 @@ local function GlowGrid(size)
 end
 
 return {
+	{ name = "gallery-glow", build = Page("glow"), options = { pad = 24, scale = SCALE } },
 	{ name = "rail-glow", build = GlowGrid(12), options = { pad = 8, scale = SCALE } },
 	{ name = "rail-glow-large", build = GlowGrid(20), options = { pad = 8, scale = SCALE } },
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },

@@ -390,6 +390,7 @@ function Box:ApplyInset()
 end
 
 Box.SetGlow = Pieces.SetGlow
+Box.SetGlowMix = Pieces.SetGlowMix
 Box.PlaceGlow = Pieces.PlaceGlow
 Box.ApplyGlow = Pieces.ApplyGlow
 
@@ -550,6 +551,10 @@ function Box:ShowPieces(shown)
 	end
 	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
 	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
+	if self.innerGlow then
+		self.innerGlow.shown = shown
+		for key, texture in pairs(self.innerGlow.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
+	end
 	for key, texture in pairs(self.lights) do
 		texture:SetShown(shown and self.lightPlaced[key] == true)
 	end

@@ -118,6 +118,10 @@ function Widget:SetGlow(shown, token, side, opacity)
 	if self.box then self.box:SetGlow(shown, token, side, opacity) end
 end
 
+function Widget:SetGlowMix(shown, token, inner, outer)
+	if self.box then self.box:SetGlowMix(shown, token, inner, outer) end
+end
+
 function Widget:Release()
 	if self.released then return end
 	self.released = true
