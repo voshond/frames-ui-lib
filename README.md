@@ -154,7 +154,7 @@ option.
 | Toggle | `UI:Toggle(parent, { label, value, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetEnabled(b)`; a switch smaller than a SegmentButton, green on and red off, its knob sliding on the theme's spring |
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max, fixed } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)`, `:SetPaneShown(key, shown)` (a hidden pane and its rail go away; the others take the room), `:IsPaneShown(key)`; a `fixed` pane's rails don't drag and only `SetSizes` sizes it |
-| VirtualList | `UI:VirtualList(parent, { width, height, rowTypes = { [type] = { height, header, highlight, create(row, list), bind(row, item, list) } }, items, selected, onClick, onRightClick, onEnter, onLeave, onToggle })`, then `:SetItems(items)`, `:ScrollToItem(item)`, `:SetSelected(item)`, `:SetCollapsed(item, collapsed)`, `:RefreshItem(item)`, `:Rebind()`, `:GetRow(item)`; rows of the caller's own types, pooled per type, made only for what is in view |
+| VirtualList | `UI:VirtualList(parent, { width, height, rowTypes = { [type] = { height (a number or function(item, list)), header, highlight, create(row, list), bind(row, item, list) } }, items (`item.height` overrides), selected, onClick, onRightClick, onEnter, onLeave, onToggle })`, then `:SetItems(items)`, `:ScrollToItem(item)`, `:SetSelected(item)`, `:SetCollapsed(item, collapsed)`, `:RefreshItem(item)`, `:Rebind()`, `:GetRow(item)`; rows of the caller's own types, pooled per type, made only for what is in view |
 | ContextMenu | `UI:OpenMenu(items, { anchor, point, relativePoint, x, y })` (at the cursor without an anchor), `UI:CloseMenu()`, `UI:IsMenuOpen()`, `UI:AttachMenu(target, items)` (a right click on a widget or frame; items may be a `function(target)`); items `{ text, icon, checked, disabled, isTitle, separator, submenu, onClick(item, menu), keepOpen, tooltip }` |
 | Diagram | `UI:Diagram(parent, { width, height, minZoom, maxZoom, padding, unit, onNodeClick, onNodeEnter, onNodeLeave, onZoom })`, then `:SetGraph({ nodes = { { id, x, y, width, height } }, links = { { from, to, color } } }, { create(frame), bind(frame, node) }, { fit, focus })`, `:SetZoom(zoom)`, `:GetZoom()`, `:CenterOn(id)`, `:Fit()`, `:ScrollTo(x, y)`, `:GetNodeFrame(id)`, `:Rebind()`; a canvas of nodes joined by elbow lines that pans and zooms |
 | ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)`; its bar is a darker gutter with arrow steppers, a rail and a three-sliced thumb |
@@ -258,7 +258,10 @@ around it, as the gallery's Windows page does.
 
 A VirtualList makes only the rows in view, from row types the caller
 defines: each type has a height, `create(row)` (once per pooled row) and
-`bind(row, item)`. Rows sit at fixed places in the scrolled content, so a
+`bind(row, item)`. A height is a number or `function(item, list)`, and a
+number in `item.height` wins over both. The list measures items on
+`SetItems`, `RefreshItem` and `Rebind`, never on a scroll step; a row whose
+height changed is resized and the rows below it move. Rows sit at fixed places in the scrolled content, so a
 scroll step that brings no row in or out makes no client call. A row that
 comes in takes the row that showed the same item last when that row is
 free, binds only when its item changed, and is anchored again only when its
