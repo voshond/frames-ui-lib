@@ -38,5 +38,6 @@
 	<Script file="Components\Badge.lua"/>
 	<Script file="Components\VirtualList.lua"/>
 	<Script file="Components\ContextMenu.lua"/>
+	<Script file="Components\Diagram.lua"/>
 	<Script file="Core\Finish.lua"/>
 </Ui>

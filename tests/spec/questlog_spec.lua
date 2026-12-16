@@ -428,3 +428,170 @@ describe("ContextMenu #components", function()
 	end)
 end)
 
+-- A chain: 1 above 2 and 3, 3 above 4.
+local function Chain()
+	return {
+		nodes = {
+			{ id = 1, x = 100, y = 0, width = 100, height = 30, title = "One" },
+			{ id = 2, x = 0, y = 80, width = 100, height = 30, title = "Two" },
+			{ id = 3, x = 200, y = 80, width = 100, height = 30, title = "Three" },
+			{ id = 4, x = 200, y = 160, width = 100, height = 30, title = "Four" },
+		},
+		links = { { from = 1, to = 2 }, { from = 1, to = 3, color = "accent" }, { from = 3, to = 4 } },
+	}
+end
+
+local function ChainDiagram(UI, opts)
+	opts = opts or {}
+	opts.width, opts.height = opts.width or 400, opts.height or 300
+	local diagram = UI:Diagram(UIParent, opts)
+	local creates, binds = 0, {}
+	diagram:SetGraph(Chain(), {
+		create = function(frame) creates = creates + 1; frame.text = Label(UI, frame) end,
+		bind = function(frame, node) binds[#binds + 1] = node.id; frame.text:SetText(node.title) end,
+	}, { fit = opts.fit })
+	return diagram, function() return creates end, binds
+end
+
+local function ShownSegments(diagram)
+	local shown = {}
+	for _, segment in ipairs(diagram.segments) do
+		if State(segment).shown ~= false then shown[#shown + 1] = segment end
+	end
+	return shown
+end
+
+describe("Diagram #components", function()
+	it("places and binds pooled node frames on the canvas", function()
+		local _, UI = Setup()
+		local diagram, creates, binds = ChainDiagram(UI)
+		assert.equals(4, creates())
+		assert.same({ 1, 2, 3, 4 }, binds)
+		local frame = diagram:GetNodeFrame(2)
+		assert.equals("Two", frame.text:GetText())
+		-- The padding (24) around the graph.
+		assert.same({ "TOPLEFT", diagram.canvas, "TOPLEFT", 24, -104 }, State(frame).points[1])
+		assert.equals(100, frame:GetWidth())
+		diagram:SetGraph(Chain())
+		assert.equals(4, creates())
+	end)
+
+	it("joins parents and children with elbows that share a turn", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI)
+		-- Down, across and down; 3 sits right above 4, so that link has no bar.
+		local segments = ShownSegments(diagram)
+		assert.equals(8, #segments)
+		-- Node 1's bottom middle is (174, 54) on the canvas; its children's
+		-- tops are at 104, so the turn is at 79.
+		local down = segments[1]
+		assert.same({ "TOPLEFT", diagram.canvas, "TOPLEFT", 173, -53 }, State(down).points[1])
+		assert.equals(2, State(down).width)
+		assert.equals(79 - 54 + 2, State(down).height)
+		assert.same(UI.theme.colors.border, State(down).vertexColor)
+		assert.same(UI.theme.colors.accent, State(segments[4]).vertexColor)
+		-- Accent links draw over plain ones.
+		local function Sublevel(segment)
+			local sublevel
+			for _, call in ipairs(segment.__calls) do
+				if call[1] == "SetDrawLayer" then sublevel = call[3] end
+			end
+			return sublevel
+		end
+		assert.equals(0, Sublevel(segments[1]))
+		assert.equals(1, Sublevel(segments[4]))
+	end)
+
+	it("fits the graph into the pane, down to minZoom", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI, { width = 400, height = 300 })
+		assert.equals(1, diagram:GetZoom())
+		local small = ChainDiagram(UI, { width = 174, height = 120, minZoom = 0.2 })
+		assert.is_true(math.abs(small:GetZoom() - 0.5) < 1e-9)
+		local tiny = ChainDiagram(UI, { width = 40, height = 40, minZoom = 0.4 })
+		assert.equals(0.4, tiny:GetZoom())
+		assert.equals(0.4, State(tiny.canvas).scale)
+	end)
+
+	it("zooms with SetZoom and Ctrl+wheel, within its bounds", function()
+		local _, UI = Setup()
+		local zooms = {}
+		local diagram = ChainDiagram(UI, { width = 200, height = 150, onZoom = function(_, zoom) zooms[#zooms + 1] = zoom end })
+		diagram:SetZoom(1, true)
+		assert.equals(1, diagram:GetZoom())
+		diagram:SetZoom(5, true)
+		assert.equals(1.5, diagram:GetZoom())
+		assert.equals(1.5, State(diagram.canvas).scale)
+		Helpers.keys.control = true
+		diagram.frame:RunScript("OnMouseWheel", -1)
+		Helpers.keys.control = false
+		assert.is_true(math.abs(diagram:GetZoom() - 1.5 / 1.15) < 1e-9)
+		assert.equals(diagram:GetZoom(), zooms[#zooms])
+	end)
+
+	it("scrolls with the wheel, Shift+wheel and a drag, and stays on the graph", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI, { width = 200, height = 100, fit = false })
+		diagram:ScrollTo(0, 0, true)
+		diagram.frame:RunScript("OnMouseWheel", -1)
+		assert.same({ 0, 40 }, { diagram:GetScroll() })
+		Helpers.keys.shift = true
+		diagram.frame:RunScript("OnMouseWheel", -1)
+		Helpers.keys.shift = false
+		assert.same({ 40, 40 }, { diagram:GetScroll() })
+		assert.same({ "TOPLEFT", diagram.frame, "TOPLEFT", -40, 40 }, State(diagram.canvas).points[1])
+		diagram:ScrollTo(-500, 9999, true)
+		-- The canvas is 348 by 238: the view stops at its edges.
+		assert.same({ 0, 138 }, { diagram:GetScroll() })
+		Mock.cursor.x, Mock.cursor.y = 100, 100
+		diagram.frame:RunScript("OnMouseDown", "LeftButton")
+		Mock.cursor.x, Mock.cursor.y = 70, 80
+		diagram.frame:RunScript("OnUpdate", 0.016)
+		diagram.frame:RunScript("OnMouseUp", "LeftButton")
+		assert.same({ 30, 118 }, { diagram:GetScroll() })
+		assert.is_nil(diagram.frame:GetScript("OnUpdate"))
+	end)
+
+	it("centres a node, and centres a graph smaller than the pane", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI, { width = 200, height = 100, fit = false })
+		assert.is_true(diagram:CenterOn(4, true))
+		-- Node 4's middle is (274, 199); the view is 200 by 100.
+		assert.same({ 148, 138 }, { diagram:GetScroll() })
+		assert.is_false(diagram:CenterOn(99, true))
+		local wide = ChainDiagram(UI, { width = 600, height = 400, fit = false })
+		assert.same({ (348 - 600) / 2, (238 - 400) / 2 }, { wide:GetScroll() })
+	end)
+
+	it("calls back on node clicks and hover, but not after a drag", function()
+		local _, UI = Setup()
+		local heard = {}
+		local diagram = ChainDiagram(UI, {
+			onNodeClick = function(_, node, _, button) heard[#heard + 1] = { "click", node.id, button } end,
+			onNodeEnter = function(_, node) heard[#heard + 1] = { "enter", node.id } end,
+			onNodeLeave = function(_, node) heard[#heard + 1] = { "leave", node.id } end,
+		})
+		local frame = diagram:GetNodeFrame(3)
+		frame:RunScript("OnEnter")
+		frame:RunScript("OnMouseDown", "LeftButton")
+		frame:RunScript("OnMouseUp", "LeftButton")
+		frame:RunScript("OnClick", "LeftButton")
+		frame:RunScript("OnClick", "RightButton")
+		frame:RunScript("OnLeave")
+		assert.same({ { "enter", 3 }, { "click", 3, "LeftButton" }, { "click", 3, "RightButton" }, { "leave", 3 } }, heard)
+		Mock.cursor.x, Mock.cursor.y = 0, 0
+		frame:RunScript("OnMouseDown", "LeftButton")
+		Mock.cursor.x = 50
+		diagram.frame:RunScript("OnUpdate", 0.016)
+		frame:RunScript("OnMouseUp", "LeftButton")
+		frame:RunScript("OnClick", "LeftButton")
+		assert.equals(4, #heard)
+	end)
+
+	it("restyles its lines with the theme", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI)
+		UI:SetTheme({ preset = "gold" })
+		assert.same(UI.theme.colors.border, State(ShownSegments(diagram)[1]).vertexColor)
+	end)
+end)

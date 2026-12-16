@@ -249,6 +249,9 @@ Theme.defaults = {
 	progress = { track = "sunken", fill = "accent", text = "heading" },
 	-- A Badge (pill): its fill and text when the caller gives none.
 	badge = { fill = "surfaceHover", text = "heading" },
+	-- A Diagram: its background (transparent: what it sits on shows), and
+	-- the connectors between nodes, width in canvas units at zoom 1.
+	diagram = { fill = "transparent", line = "border", width = 2 },
 	-- The glow around selected and focused controls (its reach is in the art).
 	glow = { opacity = 0.55 },
 	-- duration: colour fades and scrolls. slide: the spring a SegmentButton's

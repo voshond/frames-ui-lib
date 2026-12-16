@@ -153,6 +153,7 @@ option.
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max, fixed } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)`, `:SetPaneShown(key, shown)` (a hidden pane and its rail go away; the others take the room), `:IsPaneShown(key)`; a `fixed` pane's rails don't drag and only `SetSizes` sizes it |
 | VirtualList | `UI:VirtualList(parent, { width, height, rowTypes = { [type] = { height, header, highlight, create(row, list), bind(row, item, list) } }, items, selected, onClick, onRightClick, onEnter, onLeave, onToggle })`, then `:SetItems(items)`, `:ScrollToItem(item)`, `:SetSelected(item)`, `:SetCollapsed(item, collapsed)`, `:RefreshItem(item)`, `:Rebind()`, `:GetRow(item)`; rows of the caller's own types, pooled per type, made only for what is in view |
 | ContextMenu | `UI:OpenMenu(items, { anchor, point, relativePoint, x, y })` (at the cursor without an anchor), `UI:CloseMenu()`, `UI:IsMenuOpen()`, `UI:AttachMenu(target, items)` (a right click on a widget or frame; items may be a `function(target)`); items `{ text, icon, checked, disabled, isTitle, separator, submenu, onClick(item, menu), keepOpen, tooltip }` |
+| Diagram | `UI:Diagram(parent, { width, height, minZoom, maxZoom, padding, unit, onNodeClick, onNodeEnter, onNodeLeave, onZoom })`, then `:SetGraph({ nodes = { { id, x, y, width, height } }, links = { { from, to, color } } }, { create(frame), bind(frame, node) }, { fit, focus })`, `:SetZoom(zoom)`, `:GetZoom()`, `:CenterOn(id)`, `:Fit()`, `:ScrollTo(x, y)`, `:GetNodeFrame(id)`, `:Rebind()`; a canvas of nodes joined by elbow lines that pans and zooms |
 | ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)`; its bar is a darker gutter with arrow steppers, a rail and a three-sliced thumb |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
@@ -271,6 +272,18 @@ has one menu: its frames and rows are made once and reused by every menu
 after. `checked = true` or `false` gives the menu a tick column; a
 `checked` function is asked on every opening, and again after a
 `keepOpen` click.
+
+A Diagram is a canvas of node frames the caller lays out (x, y, width and
+height in canvas units, y downwards) and binds. Links are elbows: down
+from the parent's bottom middle, across, and down into the child's top
+middle, and a parent's children share the turn. The wheel scrolls,
+Shift+wheel scrolls sideways, Ctrl+wheel zooms around the cursor, and a
+drag on the background or a node pans; a press that dragged is no click.
+`SetGraph` fits the whole graph into the pane, never past zoom 1 nor below
+`minZoom`, and `focus` centres a node after. The canvas is scaled, so node
+content zooms with it: boxes in nodes measure again in `onZoom`
+(`box:Apply()`) to stay on whole pixels. Like a ScrollArea it clips and
+draws no border of its own.
 
 A SplitPanel puts panes side by side (or top to bottom with `orientation =
 "vertical"`) with a rail between each pair, which the user drags. A rail
