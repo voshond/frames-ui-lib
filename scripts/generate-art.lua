@@ -670,6 +670,32 @@ WriteTga(OUT .. "/Bloom.tga", BLOOM_WIDTH, BLOOM_HEIGHT, function(x, y)
 	return 255, Byte(Clamp(BLOOM_PEAK * glow + BLOOM_CORE * core))
 end)
 
+-- Left cell: tinted facets, bevel and halo. The right cell adds white
+-- light to the core and upper bevel, even on a saturated tint.
+local DIAMOND = 64
+WriteTga(OUT .. "/Diamond.tga", DIAMOND * 2, DIAMOND, function(x, y)
+	local half = DIAMOND / 2
+	local u = (x % DIAMOND + 0.5 - half) / (half / 3)
+	local v = (y + 0.5 - half) / (half / 3)
+	local distance = math.abs(u) + math.abs(v)
+	local bevel = distance > 0.72 and distance <= 1
+
+	if x >= DIAMOND then
+		if bevel and v < 0 then return 255, u < 0 and 210 or 135 end
+		return 255, Byte(Clamp(1 - distance / 0.65))
+	end
+	if distance > 1.24 then
+		local radius = math.sqrt(u * u + v * v) / 3
+		return 255, Byte(Clamp(1 - radius) ^ 2)
+	end
+	if distance > 1 then return 60, 235 end
+	if bevel then return v < 0 and SHINE or GREY, 255 end
+
+	-- Four triangular faces meet at the bright centre.
+	if math.abs(u) > math.abs(v) then return u < 0 and 215 or 175, 255 end
+	return v < 0 and 255 or 115, 255
+end)
+
 -- A continuous edge wash with a narrower, brighter centre. One alpha
 -- mask keeps the peak bounded even where the two profiles meet.
 local BEAM_SIZE = 128

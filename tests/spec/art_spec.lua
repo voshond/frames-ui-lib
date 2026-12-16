@@ -1,6 +1,6 @@
 local Helpers = require("helpers")
 
-local ART = { "Rails.tga", "Shadows.tga", "Beam.tga", "BeamStrong.tga", "Atlas.lua" }
+local ART = { "Rails.tga", "Shadows.tga", "Diamond.tga", "Beam.tga", "BeamStrong.tga", "Atlas.lua" }
 
 -- An uncompressed 32-bit TGA: width, height and a pixel reader (grey, alpha).
 local function ReadTga(bytes)

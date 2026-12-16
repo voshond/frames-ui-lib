@@ -169,6 +169,24 @@ local function QuestsMoved()
 	return ns.Gallery.window:GetFrame()
 end
 
+local function Diamonds()
+	local UI = Helpers.LoadLibrary():New("Host")
+	local host = CreateFrame("Frame", nil, UIParent)
+	host:SetSize(240, 104)
+	host:SetPoint("CENTER")
+	for row, fill in ipairs({ "surface", "text" }) do
+		local background = host:CreateTexture(nil, "BACKGROUND")
+		background:SetSize(240, 52)
+		background:SetPoint("TOPLEFT", host, "TOPLEFT", 0, (1 - row) * 52)
+		background:SetColorTexture(UI:ColorRGBA(fill))
+		for column, color in ipairs({ "accent", "success", "category", "danger" }) do
+			local mark = UI:Diamond(host, { color = color })
+			mark:SetPoint("CENTER", background, "LEFT", column * 60 - 30, 0)
+		end
+	end
+	return host
+end
+
 local function RowBeams()
 	local FUI = Helpers.LoadLibrary()
 	FUI.motion = false
@@ -326,6 +344,7 @@ local function HeaderHalos()
 end
 
 return {
+	{ name = "diamonds", build = Diamonds, options = { pad = 0, scale = SCALE } },
 	{ name = "beam-comparison", build = BeamComparison, options = { pad = 0, scale = SCALE } },
 	{ name = "row-beams", build = RowBeams, options = { pad = 0, scale = SCALE } },
 	{ name = "gallery-glow", build = Page("glow"), options = { pad = 24, scale = SCALE } },
