@@ -64,7 +64,7 @@ describe("ProgressBar #components", function()
 		local bar = UI:ProgressBar(UIParent, { value = 1 })
 		assert.same(colors.accent, State(bar.fill).vertexColor)
 		assert.same(colors.background, State(bar.box.fill).vertexColor)
-		assert.same(colors.borderDisabled, State(bar.box.corners.tl).vertexColor)
+		assert.same(colors.border, State(bar.box.corners.tl).vertexColor)
 		bar:SetColor("success")
 		assert.same(colors.success, State(bar.fill).vertexColor)
 		bar:SetColor({ 1, 0, 0, 1 })
@@ -365,7 +365,7 @@ describe("ContextMenu #components", function()
 		Mock.cursor.x, Mock.cursor.y = 300, 400
 		local menu = UI:OpenMenu({
 			{ text = "Quest", isTitle = true },
-			{ text = "Track", checked = true },
+			{ text = "Track", icon = 132320, checked = true },
 			{ text = "Share", icon = 132320, checked = false },
 			{ separator = true },
 			{ text = "Abandon" },
@@ -377,10 +377,18 @@ describe("ContextMenu #components", function()
 		local rows = Rows(menu)
 		assert.equals(5, #rows)
 		assert.same(UI.theme.colors.category, State(rows[1].text).textColor)
+		assert.is_false(rows[1].rail.hidden)
+		assert.is_true(State(rows[1].bloom).shown)
+		-- A tick takes its row's icon column.
 		assert.is_true(State(rows[2].check).shown)
+		assert.is_false(State(rows[2].icon).shown)
 		assert.is_false(State(rows[3].check).shown)
 		assert.is_true(State(rows[3].icon).shown)
-		assert.is_true(State(rows[4].line).shown)
+		-- Ticks and icons share one column: the text starts past it once.
+		assert.equals(26, State(rows[3].text).points[1][4])
+		assert.is_true(rows[2].rail.hidden)
+		assert.is_false(rows[4].rail.hidden)
+		assert.is_false(State(rows[4].bloom).shown)
 		assert.equals(9, rows[4]:GetHeight())
 	end)
 

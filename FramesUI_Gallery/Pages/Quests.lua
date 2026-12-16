@@ -79,7 +79,7 @@ local function QuestRow(UI)
 			row.bar = UI:ProgressBar(row, {})
 			row.bar:SetPoint("BOTTOMLEFT", PAD + 14, 5)
 			row.bar:SetPoint("BOTTOMRIGHT", -(PAD + 30), 5)
-			row.icon = UI:Icon(row, { size = 24, border = false })
+			row.icon = UI:Icon(row, { size = 24, overlay = false })
 			row.icon:SetPoint("RIGHT", -PAD, 0)
 		end,
 		bind = function(row, item)

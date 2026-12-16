@@ -240,17 +240,23 @@ Theme.defaults = {
 		gutter = "sunken", rail = "borderDisabled", thumb = "border", thumbHover = "borderHover",
 		stepper = { normal = "textMuted", hover = "heading", pressed = "accent", disabled = "textDisabled" },
 	},
-	-- A ContextMenu: its rows take theme.option; titles, separators, the
-	-- tick of a checked item and the arrow of an item with a submenu.
-	menu = { title = "category", separator = "borderDisabled", check = "accent", arrow = "textMuted", disabled = "textDisabled" },
+	-- A ContextMenu: its rows take theme.option; titles (on a rail with a
+	-- halo, as a NavList header), separator rails, the tick of a checked
+	-- item and the arrow of an item with a submenu.
+	menu = {
+		title = "category", titleRail = "border", titleHalo = "accent", titleShadow = "textShadow",
+		separator = "borderDisabled", check = "accent", arrow = "textMuted", disabled = "textDisabled",
+	},
 	-- A VirtualList: the wash under the mouse, the chosen row's fill and bar.
 	virtual = { hover = "hover", selected = "selected", marker = "accent" },
 	-- A ProgressBar: its track (the Slider's), the filled part, its text,
 	-- the dividers between segments, and a milestone before and after the
-	-- value reaches it.
+	-- value reaches it. texture: the fill's grain, a client texture tinted
+	-- with the fill colour (Blizzard's raid frame health bar); false: flat.
 	progress = {
-		track = { fill = "background", border = "borderDisabled" }, fill = "accent", text = "heading",
+		track = { fill = "background", border = "border" }, fill = "accent", text = "heading",
 		divider = "borderDisabled", milestone = "borderHover", reached = "heading",
+		texture = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill",
 	},
 	-- A Badge: its fill and text when the caller gives none.
 	badge = { fill = "surfaceHover", text = "heading" },

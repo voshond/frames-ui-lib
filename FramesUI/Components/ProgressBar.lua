@@ -17,9 +17,10 @@ cast. It takes no mouse.
 	bar:SetColor("success"); bar:SetText("Done")
 	bar:SetSegments(5); bar:SetMilestones({ 0.5 })
 
-The track is the Slider's: a box with the background fill and a muted
-line (theme.progress.track), and the fill a texture inside it, as wide as
-the box's fill times value / max (none at 0). It is no StatusBar. By
+The track is the Slider's: a box with the background fill and a shiny
+line (theme.progress.track; shine = false: a plain one), and the fill a texture inside it, as wide as
+the box's fill times value / max (none at 0). The fill has the grain of
+Blizzard's raid frame health bar (theme.progress.texture), tinted. It is no StatusBar. By
 default the box is thin (18 texels, a thin Box: about 13 units on a 1080p
 screen); with text, or thin = false, it is as tall as the Slider's track
 (two border cells), so the text fits inside. Where motion is on, the fill
@@ -45,9 +46,9 @@ function ProgressBar:OnCreate(parent, opts)
 	if self.thin == nil then self.thin = not opts.text end
 	self.box = self.context:Box(frame, {
 		corners = opts.corners, fill = "background", shadow = false, halo = "outer", inset = not self.thin, thin = self.thin,
+		shine = opts.shine ~= false,
 	})
 	self.fill = frame:CreateTexture(nil, "ARTWORK")
-	self.fill:SetColorTexture(1, 1, 1, 1)
 	-- Dividers and milestones, over the fill.
 	self.marks = {}
 	self.text = frame:CreateFontString(nil, "OVERLAY")
@@ -70,6 +71,7 @@ function ProgressBar:OnApply(theme)
 	self.frame:SetHeight(self.thin and THIN_TEXELS * texel or 2 * size)
 	self.inset = self.box:GetInset(texel)
 	local inner = self.box.fill
+	FUI.Pieces.SetGrain(self.fill, theme.progress.texture)
 	self.fill:ClearAllPoints()
 	self.fill:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, 0)
 	self.fill:SetPoint("BOTTOMLEFT", inner, "BOTTOMLEFT", 0, 0)

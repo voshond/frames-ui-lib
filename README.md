@@ -144,8 +144,8 @@ option.
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor, tooltip })`, or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
-| Badge | `UI:Badge(parent, { text, color, textColor, height, style })`, then `:SetText(text)`, `:SetColor(color, textColor)`; a small label on a flat fill with its corners cut by a pixel, as wide as its text: levels, counts, chain steps |
-| ProgressBar | `UI:ProgressBar(parent, { width, value, max, color, segments, milestones, text, thin })`, then `:SetValue(value, max)`, `:GetValue()`, `:SetColor(color)`, `:SetText(text)`, `:SetSegments(n)`, `:SetMilestones(list)`; the Slider's track, thin (18 texels) unless it shows text, filled by a texture (no StatusBar); `segments` divides it, `milestones` marks values and lights them once reached |
+| Badge | `UI:Badge(parent, { text, color, textColor, height, style })`, then `:SetText(text)`, `:SetColor(color, textColor)`; a small label on a bevelled fill with its corners cut by a pixel, as wide as its text: levels, counts, chain steps |
+| ProgressBar | `UI:ProgressBar(parent, { width, value, max, color, segments, milestones, text, thin })`, then `:SetValue(value, max)`, `:GetValue()`, `:SetColor(color)`, `:SetText(text)`, `:SetSegments(n)`, `:SetMilestones(list)`; the Slider's track, thin (18 texels) unless it shows text, filled by Blizzard's raid health bar texture, tinted (no StatusBar); `segments` divides it, `milestones` marks values and lights them once reached |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit, onArrow, onEnter, onEscape })` (onEnter/onEscape returning false keep the field as it is), `UI:SearchBox(parent, { width, placeholder, scopes = { { value, label } }, scope, onChange, onScopeChange })`, then `:SetScope(v)`, `:GetScope()`; the scope picker is a compact Select in the field's right end, behind a divider |
 | Select | `UI:Select(parent, { options, value, onChange, maxRows })`, or `multiple = true` with `values`; an option with `font = path` shows its label in that font (row and button), `texture = path` (tinted by `textureColor`) a strip of that art behind it, for media pickers; `bare = true` (no border of its own) and `anchor = frame` (the list hangs under it) for a Select inside another control |
 | SelectionCard | `UI:SelectionCard(parent, { title, description, badges, width, contentHeight = 64, indicator, padding, onClick })`, then `:GetContent()`, `:SetTitle(t)`, `:SetDescription(t)`, `:SetBadges(list)`, `:SetSelected(b)`, `:SetEnabled(b)`; a card in a Button's box with a content frame for the caller's preview, a title row with Badges and a selection indicator, and an optional wrapped description |
@@ -254,10 +254,10 @@ card glows in the accent colour. Its content frame sits on top, inside the
 padding, `contentHeight` tall (0 leaves it out). The caller draws a preview
 in it; the card only sizes it and dims it while disabled. Preview widgets
 should not take the mouse, or they eat the card's clicks. The title row
-holds the title, the badges and the indicator: a dark square, the accent
-with a tick while selected. The description wraps under the row. A card
-never selects itself: a click calls `onClick`, and its owner calls
-`SetSelected`.
+holds the title, the badges and the indicator: a Checkbox without a label,
+ticked while selected, lit by the card's hover. The description wraps
+under the row. A card never selects itself: a click calls `onClick`, and
+its owner calls `SetSelected`.
 
 A ChoiceGroup owns the choice and its controls. It keeps the chosen values
 by each option's `value`: a click on a single group's option chooses it, a
