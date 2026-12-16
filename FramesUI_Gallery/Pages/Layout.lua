@@ -59,7 +59,8 @@ local function Build(UI, page)
 
 	local side = split:Split("details", {
 		orientation = "vertical",
-		panes = { { key = "info", min = 80 }, { key = "log", size = 140, min = 80 } },
+		-- The log keeps its size: the rail above it has no grip and doesn't drag.
+		panes = { { key = "info", min = 80 }, { key = "log", size = 140, min = 80, fixed = true } },
 	})
 	Title(UI, side:GetPane("info"), "Details")
 	UI:Paragraph(side:GetPane("info"), { text = "Level 60 shaman, Orgrimmar.", width = 180 }):SetPoint("TOPLEFT", 0, -24)

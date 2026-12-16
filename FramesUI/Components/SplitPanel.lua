@@ -11,6 +11,9 @@ Panes side by side in a bordered box, split by rails the user drags.
 			{ key = "nav", size = 180, min = 120, max = 300 },
 			{ key = "main", min = 240 },       -- no size: takes the space left over
 			{ key = "info", size = 220, min = 160 },
+			-- fixed: no rail beside it drags; only SetSizes (or showing and
+			-- hiding panes) changes it, as for a header the host measures.
+			-- { key = "head", size = 40, fixed = true },
 		},
 		padding = "md",                        -- inside each pane (spacing token or number)
 		border = true,                         -- false: no box of its own (see below)
@@ -36,6 +39,10 @@ that are already there: anchor it where a box's lines would be. Over a
 Panel, that is the panel's frame below its header (TOPLEFT at 0,
 -header): the rails meet the header rail and the walls. Split(key, opts)
 splits a pane that way, its rails meeting the outer split's.
+
+A pane with fixed = true keeps its size: the rails beside it don't drag,
+show no grip, don't light up and ignore double clicks, other panes never
+squeeze it, Reset leaves it, and onResize leaves it out. SetSizes sets it.
 
 SetPaneShown(key, false) hides a pane and the rail beside it, and the panes
 left share its room. While the pane without a size is hidden, the last
@@ -95,13 +102,17 @@ function SplitPanel:CreateDivider(index)
 	divider.grip = divider:CreateTexture(nil, "ARTWORK")
 	divider.grip:SetColorTexture(1, 1, 1, 1)
 	divider:RegisterForClicks("LeftButtonUp")
-	divider:SetScript("OnEnter", function() divider.hover = true; self:ApplyState() end)
+	divider:SetScript("OnEnter", function()
+		if not divider.locked then divider.hover = true; self:ApplyState() end
+	end)
 	divider:SetScript("OnLeave", function() divider.hover = false; self:ApplyState() end)
 	divider:SetScript("OnMouseDown", function(_, button)
-		if button == "LeftButton" then self:StartDrag(index) end
+		if button == "LeftButton" and not divider.locked then self:StartDrag(index) end
 	end)
 	divider:SetScript("OnMouseUp", function() self:StopDrag() end)
-	divider:SetScript("OnDoubleClick", function() self:Reset() end)
+	divider:SetScript("OnDoubleClick", function()
+		if not divider.locked then self:Reset() end
+	end)
 	return divider
 end
 
@@ -113,7 +124,8 @@ end
 function SplitPanel:ApplyState()
 	local styles = self.context.theme.split
 	for index, divider in ipairs(self.dividers) do
-		local token = (self.dragging == index and styles.dragging) or (divider.hover and styles.hover) or styles.normal
+		local token = (self.dragging == index and styles.dragging) or (divider.hover and not divider.locked and styles.hover)
+			or styles.normal
 		divider.rail:SetColor(token)
 		local grip = divider.grip
 		Motion.Color(self.context, grip, "grip", self.context:Color(token), function(r, g, b, a)
@@ -250,7 +262,7 @@ function SplitPanel:Lengths()
 	local short = flexMin - (room - used)
 	for distance = 1, #self.panes do
 		for _, index in ipairs({ flex - distance, flex + distance }) do
-			if short > 0 and lengths[index] then
+			if short > 0 and lengths[index] and not self.panes[index].spec.fixed then
 				local give = math.min(short, lengths[index] - (self:Bounds(index)))
 				if give > 0 then
 					lengths[index] = lengths[index] - give
@@ -296,6 +308,11 @@ function SplitPanel:Layout()
 		local divider = shown[position + 1] and self.dividers[position]
 		if divider then
 			divider.a, divider.b = index, shown[position + 1]
+			-- Beside a fixed pane the rail stays put: no mouse, no grip.
+			divider.locked = self.panes[index].spec.fixed == true or self.panes[divider.b].spec.fixed == true
+			if divider.locked then divider.hover = false end
+			divider:EnableMouse(not divider.locked)
+			divider.grip:SetShown(not divider.locked)
 			-- The rail's line is its cell's fourth texel: it lands right after the pane.
 			local line = Pixel.Snap(frame, at)
 			self:PlaceDivider(divider, line - 3 * texel, line + texel / 2, size)
@@ -391,8 +408,14 @@ function SplitPanel:Resize(sizes, instant)
 	})
 end
 
+-- onResize with the sizes the user can change: fixed panes left out.
 function SplitPanel:Changed()
-	if self.opts.onResize then self.opts.onResize(self, self:GetSizes()) end
+	if not self.opts.onResize then return end
+	local sizes = self:GetSizes()
+	for _, pane in ipairs(self.panes) do
+		if pane.spec.fixed then sizes[pane.key] = nil end
+	end
+	self.opts.onResize(self, sizes)
 end
 
 -- The fixed panes' sizes by key.
@@ -418,7 +441,10 @@ end
 -- The default sizes, on the spring.
 function SplitPanel:Reset()
 	local sizes = {}
-	for key, size in pairs(self.defaults) do sizes[tonumber(key:sub(2))] = size end
+	for key, size in pairs(self.defaults) do
+		local index = tonumber(key:sub(2))
+		if not self.panes[index].spec.fixed then sizes[index] = size end
+	end
 	self:Resize(sizes)
 	self:Changed()
 end

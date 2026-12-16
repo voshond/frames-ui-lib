@@ -2247,3 +2247,67 @@ describe("NavList backing #components", function()
 		assert.same({ background[1], background[2], background[3], 1 }, State(plain.sticky.backing).vertexColor)
 	end)
 end)
+
+describe("SplitPanel fixed panes #components", function()
+	local function Near(expected, actual)
+		assert.is_true(math.abs(expected - actual) < 0.75, ("expected about %s, got %s"):format(expected, actual))
+	end
+
+	local function Nested(UI, onResize)
+		local split = UI:SplitPanel(UIParent, {
+			width = 600, height = 400, onResize = onResize,
+			panes = { { key = "nav", size = 180, min = 120 }, { key = "main", min = 200 } },
+		})
+		local inner = split:Split("main", {
+			orientation = "vertical", padding = 0, onResize = onResize,
+			panes = { { key = "head", size = 160, fixed = true }, { key = "body" } },
+		})
+		return split, inner
+	end
+
+	it("locks the rails beside a fixed pane: no drag, grip, light or reset", function()
+		local _, UI = Setup()
+		local _, inner = Nested(UI)
+		local divider = inner.dividers[1]
+		assert.is_true(divider.locked)
+		assert.is_false(State(divider.grip).shown)
+		local cursor = Helpers.Mock.cursor
+		cursor.x, cursor.y = 100, 100
+		divider:RunScript("OnMouseDown", "LeftButton")
+		assert.is_nil(inner.dragging)
+		assert.is_nil(divider:GetScript("OnUpdate"))
+		divider:RunScript("OnEnter")
+		assert.same(UI.theme.colors.border, State(divider.rail.textures.strip).vertexColor)
+		inner:SetSizes({ head = 90 })
+		divider:RunScript("OnDoubleClick")
+		Near(90, inner.panes[1]:GetHeight())
+		-- The rail still tees into the lines around the pane.
+		assert.equals("tee", divider.rail.opts.ends)
+	end)
+
+	it("sizes a fixed pane through SetSizes only, and leaves it out of onResize", function()
+		local _, UI = Setup()
+		local resized = {}
+		local outer, inner = Nested(UI, function(split, sizes) resized[#resized + 1] = { split = split, sizes = sizes } end)
+		Near(160, inner.panes[1]:GetHeight())
+		inner:SetSizes({ head = 120 })
+		Near(120, inner.panes[1]:GetHeight())
+		assert.equals(0, #resized)
+		-- Squeezed, the body gives way to its min, never the fixed head.
+		inner:SetSize(inner:GetWidth(), 150)
+		Near(120, inner.panes[1]:GetHeight())
+		-- A reset of the outer split reports its own panes, not the head.
+		outer.dividers[1]:RunScript("OnDoubleClick")
+		assert.equals(outer, resized[#resized].split)
+		assert.is_nil(resized[#resized].sizes.head)
+		inner:Changed()
+		assert.is_nil(resized[#resized].sizes.head)
+	end)
+
+	it("keeps an unfixed split's rails draggable", function()
+		local _, UI = Setup()
+		local outer = Nested(UI)
+		assert.is_false(outer.dividers[1].locked)
+		assert.is_true(State(outer.dividers[1].grip).shown)
+	end)
+end)
