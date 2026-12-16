@@ -36,4 +36,5 @@ Components/NavList.lua
 Components/Toggle.lua
 Components/ProgressBar.lua
 Components/Badge.lua
+Components/VirtualList.lua
 Core/Finish.lua

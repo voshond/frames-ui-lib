@@ -240,6 +240,8 @@ Theme.defaults = {
 		gutter = "sunken", rail = "borderDisabled", thumb = "border", thumbHover = "borderHover",
 		stepper = { normal = "textMuted", hover = "heading", pressed = "accent", disabled = "textDisabled" },
 	},
+	-- A VirtualList: the wash under the mouse, the chosen row's fill and bar.
+	virtual = { hover = "hover", selected = "selected", marker = "accent" },
 	-- A ProgressBar: the empty track, the filled part, its text.
 	progress = { track = "sunken", fill = "accent", text = "heading" },
 	-- A Badge (pill): its fill and text when the caller gives none.

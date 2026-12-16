@@ -141,3 +141,158 @@ describe("Icon tooltips #components", function()
 	end)
 end)
 
+-- A quest log: a zone header and `count` quests under it, then another zone.
+local function QuestItems(count)
+	local items = { { type = "zone", name = "Elwynn Forest" } }
+	for index = 1, count do items[#items + 1] = { type = "quest", name = "Quest " .. index } end
+	items[#items + 1] = { type = "zone", name = "Westfall" }
+	items[#items + 1] = { type = "quest", name = "The Defias" }
+	return items
+end
+
+local function QuestList(UI, items, opts)
+	local binds = {}
+	opts = opts or {}
+	opts.width, opts.height = 200, opts.height or 100
+	opts.items = items
+	opts.rowTypes = {
+		zone = { height = 20, header = true,
+			create = function(row) row.text = Label(UI, row) end,
+			bind = function(row, item) binds[#binds + 1] = item; row.text:SetText(item.name) end },
+		quest = { height = 20,
+			create = function(row) row.text = Label(UI, row) end,
+			bind = function(row, item) binds[#binds + 1] = item; row.text:SetText(item.name) end },
+	}
+	return UI:VirtualList(UIParent, opts), binds
+end
+
+describe("VirtualList #components", function()
+	it("makes only the rows in view, of the item's type", function()
+		local _, UI = Setup()
+		local items = QuestItems(100)
+		local list, binds = QuestList(UI, items)
+		-- 100 units tall, 20 a row: five rows, a sixth when one is cut.
+		assert.is_true(#list.rows <= 6)
+		assert.equals(5, #binds)
+		assert.equals("zone", list:GetRow(items[1]).type)
+		assert.equals("quest", list:GetRow(items[2]).type)
+		assert.equals("Quest 1", list:GetRow(items[2]).text:GetText())
+		assert.same({ "TOPLEFT", list.area:GetContent(), "TOPLEFT", 0, -20 }, State(list:GetRow(items[2])).points[1])
+		assert.equals(102 * 20 + 20, list.area:GetContentHeight())
+	end)
+
+	it("makes no client call on a scroll step that brings no row in or out", function()
+		local _, UI = Setup()
+		local items = QuestItems(100)
+		local list = QuestList(UI, items)
+		list.area:ScrollTo(41, true)
+		local calls = Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(45, true) end)
+		assert.equals(0, calls)
+	end)
+
+	it("binds and anchors only rows that come into view", function()
+		local _, UI = Setup()
+		local items = QuestItems(100)
+		local list, binds = QuestList(UI, items)
+		local before = #binds
+		list.area:ScrollTo(20, true)
+		-- The zone's row left the top, a new quest row came in at the bottom.
+		assert.equals(before + 1, #binds)
+		assert.equals(items[6], binds[#binds])
+		list.area:ScrollTo(0, true)
+		-- Back and forth, each row shows its own item again, unbound and unmoved.
+		local calls = Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(20, true) end)
+		assert.equals(before + 1, #binds)
+		assert.equals(2, calls)
+		-- A pooled row taking a new item: bound, anchored, shown.
+		calls = Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(40, true) end)
+		assert.equals(items[7], binds[#binds])
+		assert.equals(5, calls)
+		-- The scroll area itself: the content's height (for the range, then
+		-- for the thumb), the offset, the thumb's point.
+		calls = Helpers.CountClientCalls("Components/ScrollArea", function() list.area:ScrollTo(45, true) end)
+		assert.equals(4, calls)
+	end)
+
+	it("hides a collapsed header's items, as its caller says", function()
+		local _, UI = Setup()
+		local items = QuestItems(3)
+		local toggles = {}
+		local list = QuestList(UI, items, { onToggle = function(_, item, collapsed)
+			toggles[#toggles + 1] = { item.name, collapsed }
+			return item.name ~= "Westfall"
+		end })
+		list:GetRow(items[1]):GetScript("OnClick")(list:GetRow(items[1]), "LeftButton")
+		assert.same({ { "Elwynn Forest", true } }, toggles)
+		assert.is_true(items[1].collapsed)
+		assert.is_nil(list:GetRow(items[2]))
+		assert.equals(3 * 20, list.area:GetContentHeight())
+		-- onToggle returned false: Westfall stays open.
+		local westfall = list:GetRow(items[5])
+		westfall:GetScript("OnClick")(westfall, "LeftButton")
+		assert.is_nil(items[5].collapsed)
+		list:SetCollapsed(items[1], false)
+		assert.is_not_nil(list:GetRow(items[2]))
+		assert.equals(2, #toggles)
+	end)
+
+	it("calls back with the item on left and right clicks and hover", function()
+		local _, UI = Setup()
+		local items = QuestItems(3)
+		local heard = {}
+		local list = QuestList(UI, items, {
+			onClick = function(_, item, _, button) heard[#heard + 1] = { "click", item.name, button } end,
+			onRightClick = function(_, item) heard[#heard + 1] = { "right", item.name } end,
+			onEnter = function(_, item) heard[#heard + 1] = { "enter", item.name } end,
+			onLeave = function(_, item) heard[#heard + 1] = { "leave", item.name } end,
+		})
+		local row = list:GetRow(items[2])
+		row:RunScript("OnEnter")
+		row:RunScript("OnClick", "LeftButton")
+		row:RunScript("OnClick", "RightButton")
+		row:RunScript("OnLeave")
+		assert.same({
+			{ "enter", "Quest 1" }, { "click", "Quest 1", "LeftButton" }, { "right", "Quest 1" }, { "leave", "Quest 1" },
+		}, heard)
+	end)
+
+	it("scrolls an item into view, and says when one is hidden", function()
+		local _, UI = Setup()
+		local items = QuestItems(100)
+		local list = QuestList(UI, items)
+		assert.is_true(list:ScrollToItem(items[51], true))
+		assert.equals(50 * 20 + 20 - 100, list.area:GetScroll())
+		assert.is_not_nil(list:GetRow(items[51]))
+		list:SetCollapsed(items[1], true)
+		assert.is_false(list:ScrollToItem(items[51], true))
+	end)
+
+	it("marks the chosen item's row, and only its row", function()
+		local _, UI = Setup()
+		local items = QuestItems(5)
+		local list = QuestList(UI, items, { selected = items[2] })
+		assert.is_true(State(list:GetRow(items[2]).selectedFill).shown)
+		assert.same(UI.theme.colors.selected, State(list:GetRow(items[2]).selectedFill).vertexColor)
+		list:SetSelected(items[3])
+		assert.is_false(State(list:GetRow(items[2]).selectedFill).shown)
+		assert.is_true(State(list:GetRow(items[3]).marker).shown)
+		assert.equals(items[3], list:GetSelected())
+	end)
+
+	it("binds again on RefreshItem, Rebind and a theme change, not on SetItems with the same tables", function()
+		local _, UI = Setup()
+		local items = QuestItems(5)
+		local list, binds = QuestList(UI, items)
+		local count = #binds
+		list:SetItems(items)
+		assert.equals(count, #binds)
+		items[2].name = "Renamed"
+		list:RefreshItem(items[2])
+		assert.equals("Renamed", list:GetRow(items[2]).text:GetText())
+		list:Rebind()
+		assert.equals(count + 1 + 5, #binds)
+		UI:SetTheme({ preset = "gold" })
+		assert.equals(count + 1 + 10, #binds)
+	end)
+end)
+

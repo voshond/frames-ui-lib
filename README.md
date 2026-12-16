@@ -151,6 +151,7 @@ option.
 | Toggle | `UI:Toggle(parent, { label, value, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetEnabled(b)`; a switch smaller than a SegmentButton, green on and red off, its knob sliding on the theme's spring |
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max, fixed } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)`, `:SetPaneShown(key, shown)` (a hidden pane and its rail go away; the others take the room), `:IsPaneShown(key)`; a `fixed` pane's rails don't drag and only `SetSizes` sizes it |
+| VirtualList | `UI:VirtualList(parent, { width, height, rowTypes = { [type] = { height, header, highlight, create(row, list), bind(row, item, list) } }, items, selected, onClick, onRightClick, onEnter, onLeave, onToggle })`, then `:SetItems(items)`, `:ScrollToItem(item)`, `:SetSelected(item)`, `:SetCollapsed(item, collapsed)`, `:RefreshItem(item)`, `:Rebind()`, `:GetRow(item)`; rows of the caller's own types, pooled per type, made only for what is in view |
 | ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)`; its bar is a darker gutter with arrow steppers, a rail and a three-sliced thumb |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
@@ -249,6 +250,19 @@ four calls: the content's height (twice), the offset and the thumb's point;
 the arrows recolour only at the ends of the range. A ScrollArea draws no border,
 because a scroll frame clips the border's overlay too: put a Box on a frame
 around it, as the gallery's Windows page does.
+
+A VirtualList makes only the rows in view, from row types the caller
+defines: each type has a height, `create(row)` (once per pooled row) and
+`bind(row, item)`. Rows sit at fixed places in the scrolled content, so a
+scroll step that brings no row in or out makes no client call. A row that
+comes in takes the row that showed the same item last when that row is
+free, binds only when its item changed, and is anchored again only when its
+place changed. Items are matched by identity: `SetItems` with the same
+tables binds nothing again. A header (`item.header`, or `header = true` on
+its type) with `collapsed = true` hides the items after it up to the next
+header of its `level` or less. A left click on a header turns it, after
+`onToggle`, which can refuse by returning false. The list writes
+`item.collapsed` on the caller's item.
 
 A SplitPanel puts panes side by side (or top to bottom with `orientation =
 "vertical"`) with a rail between each pair, which the user drags. A rail
