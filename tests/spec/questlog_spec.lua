@@ -735,29 +735,35 @@ describe("Diagram #components", function()
 		local diagram = ChainDiagram(UI)
 		local strokes = Strokes(diagram)
 		-- Node 1: its stem, the bar (a turn into 2, a branch under 1, a turn
-		-- into 3, the strips between) and a drop into each child. Node 3 sits
-		-- right above 4: one straight line.
+		-- into 3, each in three columns, the strips between) and a drop into
+		-- each child. Node 3 sits right above 4: one straight line.
 		assert.same({
-			"strip.v3", "turn.se", "strip.h3", "branch.new", "strip.h3", "turn.sw", "strip.v3", "strip.v3", "strip.v3",
+			"strip.v3", "turn.se", "turn.se", "turn.se", "strip.h3", "branch.new", "branch.new", "branch.new",
+			"strip.h3", "turn.sw", "turn.sw", "turn.sw", "strip.v3", "strip.v3", "strip.v3",
 		}, Names(strokes))
 		local cell, texel = diagram.cell, diagram.texel
 		assert.equals(14 * texel, cell)
 		local function Left(region) return State(region).points[1][4] end
 		local function Top(region) return -State(region).points[1][5] end
+		-- A junction's columns: the west arm, the line's own, the east arm.
+		Near(Left(strokes[6]) + 2 * texel, Left(strokes[7]))
+		Near(texel, State(strokes[7]).width)
+		Near(Left(strokes[7]) + texel, Left(strokes[8]))
+		Near(11 * texel, State(strokes[8]).width)
 		-- Every line of a family on the same columns and row: the stem and
 		-- the branch, each drop and its turn.
-		Near(Left(strokes[1]), Left(strokes[4]))
-		Near(Left(strokes[2]), Left(strokes[7]))
-		Near(Left(strokes[6]), Left(strokes[8]))
-		for index = 2, 6 do Near(Top(strokes[2]), Top(strokes[index])) end
+		Near(Left(strokes[1]), Left(strokes[6]))
+		Near(Left(strokes[2]), Left(strokes[13]))
+		Near(Left(strokes[10]), Left(strokes[14]))
+		for index = 2, 12 do Near(Top(strokes[2]), Top(strokes[index])) end
 		-- Strips run from one piece's cell to the next.
-		Near(Left(strokes[2]) + cell, Left(strokes[3]))
-		Near(Left(strokes[4]) - Left(strokes[2]) - cell, State(strokes[3]).width)
+		Near(Left(strokes[2]) + cell, Left(strokes[5]))
+		Near(Left(strokes[6]) - Left(strokes[2]) - cell, State(strokes[5]).width)
 		-- The stem leaves node 1's bottom, the drops end at the children's tops.
 		local one, two = diagram.places[1], diagram.places[2]
 		Near(one.y + one.height, Top(strokes[1]))
 		Near(Top(strokes[2]), Top(strokes[1]) + State(strokes[1]).height)
-		Near(two.y, Top(strokes[7]) + State(strokes[7]).height)
+		Near(two.y, Top(strokes[13]) + State(strokes[13]).height)
 		-- The line's middle sits under the node's middle, within a pixel.
 		assert.is_true(math.abs(Left(strokes[1]) + 2.5 * texel - (one.x + one.width / 2)) <= PIXEL / 2 + 1e-9)
 		-- Tees on the boxes: out of node 1's bottom, into node 2's top.
@@ -790,11 +796,16 @@ describe("Diagram #components", function()
 		local diagram = ChainDiagram(UI)
 		local strokes = Strokes(diagram)
 		-- 1 -> 3 is accent: the stem, the bar from 1 to 3 and the drop into 3.
+		-- The branch under 1 lights its stem and its east arm, the turn into
+		-- 3 its west arm and its drop: never past the line it turns at.
 		local colors = {}
 		for index, stroke in ipairs(strokes) do colors[index] = stroke.color or false end
-		assert.same({ "accent", false, false, "accent", "accent", "accent", false, "accent", false }, colors)
+		assert.same({
+			"accent", false, false, false, false, false, "accent", "accent",
+			"accent", "accent", "accent", false, false, "accent", false,
+		}, colors)
 		assert.same(UI.theme.colors.border, State(strokes[2]).vertexColor)
-		assert.same(UI.theme.colors.accent, State(strokes[5]).vertexColor)
+		assert.same(UI.theme.colors.accent, State(strokes[9]).vertexColor)
 		local function Sublevel(stroke)
 			local sublevel
 			for _, call in ipairs(stroke.__calls) do
@@ -803,7 +814,7 @@ describe("Diagram #components", function()
 			return sublevel
 		end
 		assert.equals(0, Sublevel(strokes[2]))
-		assert.equals(1, Sublevel(strokes[5]))
+		assert.equals(1, Sublevel(strokes[9]))
 		-- A plain tee takes its box's line colour, a coloured one the link's.
 		assert.same(UI.theme.colors.border, State(diagram:GetNodeFrame(2).tees.top).vertexColor)
 		assert.same(UI.theme.colors.accent, State(diagram:GetNodeFrame(3).tees.top).vertexColor)

@@ -327,15 +327,17 @@ function Diagram:GetSelected()
 	return self.selected
 end
 
--- The next line texture of the pool: a piece or strip of border art.
-function Diagram:Stroke(name, x, y, width, height, color)
+-- The next line texture of the pool: a piece or strip of border art, and
+-- its shadow. part: { left, right } texels of a piece's columns, drawn
+-- without a shadow (Junction shades the whole piece).
+function Diagram:Stroke(name, x, y, width, height, color, part)
 	self.usedStrokes = self.usedStrokes + 1
 	local stroke = self.strokes[self.usedStrokes]
 	if not stroke then
 		stroke = self.lines:CreateTexture(nil, "ARTWORK")
 		self.strokes[self.usedStrokes] = stroke
 	end
-	Pieces.SetRail(stroke, name)
+	if part then Pieces.SetRailPart(stroke, name, part[1], part[2]) else Pieces.SetRail(stroke, name) end
 	stroke:ClearAllPoints()
 	stroke:SetPoint("TOPLEFT", self.canvas, "TOPLEFT", x, -y)
 	stroke:SetSize(width, height)
@@ -343,12 +345,29 @@ function Diagram:Stroke(name, x, y, width, height, color)
 	stroke:SetDrawLayer("ARTWORK", color and 1 or 0)
 	stroke.color, stroke.name = color, name
 	stroke:Show()
-	self:Shade(stroke, name)
+	if not part then self:Shade(stroke, name) end
 	return stroke
 end
 
--- The shadow of a line texture (a stroke, or a tee on a node's box).
-function Diagram:Shade(target, name)
+--[[
+A turn or branch whose arms may take different colours: drawn in three
+columns, the west arm (and the halo left of the line), the line's own
+column with the north and south arms, and the east arm. west, column and
+east are colour tokens or nil (plain).
+]]
+function Diagram:Junction(name, x, y, west, column, east)
+	local texel, cell = self.texel, self.cell
+	local at = LINE_AT - 0.5
+	self:Stroke(name, x, y, at * texel, cell, west, { 0, at })
+	local middle = self:Stroke(name, x + at * texel, y, texel, cell, column, { at, at + 1 })
+	self:Stroke(name, x + (at + 1) * texel, y, cell - (at + 1) * texel, cell, east, { at + 1, 14 })
+	-- The whole piece's shadow, placed from its middle column.
+	self:Shade(middle, name, { left = -at * texel, right = -(14 - at - 1) * texel })
+end
+
+-- The shadow of a line texture (a stroke, or a tee on a node's box). trim:
+-- as for Pieces.PlaceShadow, to reach past a part to its whole piece.
+function Diagram:Shade(target, name, trim)
 	local tier = self.context.theme.diagram.shadow
 	if not tier then return end
 	self.usedShades = self.usedShades + 1
@@ -359,7 +378,7 @@ function Diagram:Shade(target, name)
 		self.shades[self.usedShades] = shade
 	end
 	Pieces.SetShadow(shade, tier, name)
-	Pieces.PlaceShadow(shade, target, self.texel)
+	Pieces.PlaceShadow(shade, target, self.texel, trim)
 	shade:Show()
 end
 
@@ -434,6 +453,12 @@ function Diagram:DrawFamily(parentId, links)
 			if link.color and low <= x and to <= high then return link.color end
 		end
 	end
+	-- The colour of the drop at a column: its first coloured link's.
+	local function ColorOf(x)
+		for _, link in ipairs(links) do
+			if link.color and columnOf[link] == x then return link.color end
+		end
+	end
 	self:Tee(frame, "bottom", px, anyColor)
 	if #order == 1 then
 		-- Every child right below: one straight line down into each.
@@ -448,8 +473,12 @@ function Diagram:DrawFamily(parentId, links)
 	for index, column in ipairs(order) do
 		local arms = (column.north and "n" or "") .. (column.x < last and "e" or "")
 			.. (column.south and "s" or "") .. (column.x > first and "w" or "")
-		self:Stroke(JUNCTIONS[arms], column.x, bar, cell, cell, ColorOver(column.x, column.x))
-		local nextColumn = order[index + 1]
+		-- Each arm in its own colour: the bar's on either side, and the line
+		-- down the column (the stem's above, or the drop's below).
+		local previous, nextColumn = order[index - 1], order[index + 1]
+		local down = column.south and ColorOf(column.x)
+		self:Junction(JUNCTIONS[arms], column.x, bar, previous and ColorOver(previous.x, column.x),
+			down or (column.north and anyColor) or nil, nextColumn and ColorOver(column.x, nextColumn.x))
 		if nextColumn and nextColumn.x - column.x > cell then
 			self:Stroke("strip.h3", column.x + cell, bar, nextColumn.x - column.x - cell, cell,
 				ColorOver(column.x, nextColumn.x))
