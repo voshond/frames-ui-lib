@@ -348,6 +348,152 @@ describe("VirtualList #components", function()
 		UI:SetTheme({ preset = "gold" })
 		assert.equals(count + 1 + 10, #binds)
 	end)
+
+	-- Quests as tall as their objectives: 20, and 10 for each objective.
+	local function TallQuestList(UI, items, opts)
+		local measured = {}
+		opts = opts or {}
+		opts.width, opts.height = 200, opts.height or 100
+		opts.items = items
+		opts.rowTypes = {
+			zone = { height = 20, header = true,
+				create = function(row) row.text = Label(UI, row) end,
+				bind = function(row, item) row.text:SetText(item.name) end },
+			quest = { height = function(item, list)
+					measured[#measured + 1] = item
+					assert.is_not_nil(list.SetItems)
+					return 20 + 10 * item.objectives
+				end,
+				create = function(row) row.text = Label(UI, row) end,
+				bind = function(row, item) row.text:SetText(item.name) end },
+		}
+		return UI:VirtualList(UIParent, opts), measured
+	end
+
+	local function TallItems(objectives)
+		local items = { { type = "zone", name = "Elwynn Forest" } }
+		for index, count in ipairs(objectives) do items[#items + 1] = { type = "quest", name = "Quest " .. index, objectives = count } end
+		items[#items + 1] = { type = "zone", name = "Westfall" }
+		return items
+	end
+
+	local function Top(list, item) return -State(list:GetRow(item)).points[1][5] end
+
+	it("gives rows a number or a function's height, measured once and not on a scroll step", function()
+		local _, UI = Setup()
+		local items = TallItems({ 0, 2, 1, 3, 0, 0, 0, 0 })
+		local list, measured = TallQuestList(UI, items, { height = 60 })
+		assert.equals(20, list:GetRow(items[1]):GetHeight())
+		assert.equals(20, list:GetRow(items[2]):GetHeight())
+		assert.equals(40, list:GetRow(items[3]):GetHeight())
+		assert.equals(40, Top(list, items[3]))
+		assert.equals(20 + (20 + 40 + 30 + 50 + 4 * 20) + 20, list.area:GetContentHeight())
+		assert.equals(8, #measured)
+		-- The wheel steps by the smallest number height.
+		assert.equals(20, list:SmallestHeight())
+		list.area:ScrollTo(70, true)
+		assert.equals(80, Top(list, items[4]))
+		assert.equals(110, Top(list, items[5]))
+		local calls = Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(75, true) end)
+		assert.equals(0, calls)
+		assert.equals(8, #measured)
+		-- Pooled rows of other heights: sized as well as anchored.
+		list.area:ScrollTo(160, true)
+		for index = 6, 8 do assert.equals(20, list:GetRow(items[index]):GetHeight()) end
+		-- One zone row and three quest rows, of any height.
+		assert.equals(4, #list.rows)
+		assert.equals(8, #measured)
+	end)
+
+	it("steps the wheel by 20 units when every height is a function", function()
+		local _, UI = Setup()
+		local list = UI:VirtualList(UIParent, { rowTypes = {
+			quest = { height = function() return 50 end, create = function() end, bind = function() end },
+		} })
+		assert.equals(20, list:SmallestHeight())
+	end)
+
+	it("takes an item's own height over its row type's", function()
+		local _, UI = Setup()
+		local items = TallItems({ 1, 1 })
+		items[1].height = 32
+		items[2].height = 12
+		local list = TallQuestList(UI, items)
+		assert.equals(32, list:GetRow(items[1]):GetHeight())
+		assert.equals(12, list:GetRow(items[2]):GetHeight())
+		assert.equals(44, Top(list, items[3]))
+		assert.equals(32 + 12 + 30 + 20, list.area:GetContentHeight())
+	end)
+
+	it("resizes a row whose height changed and moves the rows below", function()
+		local _, UI = Setup()
+		local items = TallItems({ 2, 1, 0 })
+		local list, measured = TallQuestList(UI, items, { height = 200 })
+		local row = list:GetRow(items[2])
+		assert.equals(90, Top(list, items[4]))
+		items[2].objectives = 1
+		list:RefreshItem(items[2])
+		assert.equals(row, list:GetRow(items[2]))
+		assert.equals(30, row:GetHeight())
+		assert.equals(50, Top(list, items[3]))
+		assert.equals(80, Top(list, items[4]))
+		assert.equals(20 + 30 + 30 + 20 + 20, list.area:GetContentHeight())
+		-- The same height again moves nothing.
+		local calls = Helpers.CountClientCalls("Components/VirtualList", function() list:RefreshItem(items[2]) end)
+		assert.equals(0, calls)
+		-- SetItems and Rebind measure every item again.
+		items[3].objectives = 4
+		list:SetItems(items)
+		assert.equals(60, list:GetRow(items[3]):GetHeight())
+		assert.equals(110, Top(list, items[4]))
+		items[3].height = 25
+		local count = #measured
+		list:Rebind()
+		assert.equals(25, list:GetRow(items[3]):GetHeight())
+		assert.equals(75, Top(list, items[4]))
+		assert.equals(count + 2, #measured)
+	end)
+
+	it("collapses and scrolls to items by their own heights", function()
+		local _, UI = Setup()
+		local items = TallItems({ 3, 3, 3 })
+		items[#items + 1] = { type = "quest", name = "The Defias", objectives = 5 }
+		local list, measured = TallQuestList(UI, items)
+		assert.equals(20 + 3 * 50 + 20 + 70, list.area:GetContentHeight())
+		assert.is_true(list:ScrollToItem(items[6], true))
+		-- Its bottom at the view's bottom: 190 + 70 - 100.
+		assert.equals(160, list.area:GetScroll())
+		local count = #measured
+		list:SetCollapsed(items[1], true)
+		assert.equals(count, #measured)
+		assert.equals(20 + 20 + 70, list.area:GetContentHeight())
+		assert.is_nil(list:GetRow(items[2]))
+		assert.equals(40, Top(list, items[6]))
+		assert.equals(70, list:GetRow(items[6]):GetHeight())
+		-- A hidden item measured on RefreshItem shows at its new height.
+		items[2].objectives = 0
+		list:RefreshItem(items[2])
+		list:SetCollapsed(items[1], false)
+		assert.equals(20, list:GetRow(items[2]):GetHeight())
+		assert.equals(40, Top(list, items[3]))
+	end)
+
+	it("calls onDoubleClick with the item on a second left click", function()
+		local _, UI = Setup()
+		local items = QuestItems(3)
+		local heard = {}
+		local list
+		list = QuestList(UI, items, {
+			onDoubleClick = function(_, item, row) heard[#heard + 1] = { "double", item.name, row == list:GetRow(item) } end,
+			onRightClick = function(_, item) heard[#heard + 1] = { "right", item.name } end,
+		})
+		local row = list:GetRow(items[2])
+		row:RunScript("OnDoubleClick", "LeftButton")
+		row:RunScript("OnDoubleClick", "RightButton")
+		assert.same({ { "double", "Quest 1", true }, { "right", "Quest 1" } }, heard)
+		local plain = QuestList(UI, QuestItems(1))
+		assert.is_nil(plain:GetRow(plain:GetItems()[2]):GetScript("OnDoubleClick"))
+	end)
 end)
 
 describe("ContextMenu #components", function()
