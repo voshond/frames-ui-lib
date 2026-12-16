@@ -189,6 +189,21 @@ function Pieces.SetRail(texture, name)
 	texture:SetTexCoord(AtlasCoords(rails, cell, FUI.Atlas.crop, FUI.Atlas.cell))
 end
 
+--[[
+Columns `left` to `right` (texels of the 14 a piece draws) of a line
+piece: one part of a junction whose arms take different colours.
+]]
+function Pieces.SetRailPart(texture, name, left, right)
+	local rails, Atlas = FUI.Atlas.rails, FUI.Atlas
+	local cell = rails.pieces[name]
+	if not cell then error("FramesUI: no border piece " .. tostring(name), 2) end
+	drawn[texture] = nil
+	texture:SetTexture(FUI:Media(rails.file), "CLAMP", "CLAMP", "NEAREST")
+	local x, y = cell[1] * Atlas.cell + Atlas.crop, cell[2] * Atlas.cell + Atlas.crop
+	texture:SetTexCoord((x + left) / rails.width, (x + right) / rails.width,
+		y / rails.height, (y + Atlas.cell - 2 * Atlas.crop) / rails.height)
+end
+
 -- A straight line of `kind` ("top", "bottom", "left", "right", "h", "v").
 -- Its cell is the same along its whole length, so it stretches.
 -- suffix picks a variant (".shine", ".solid", ".shine.solid").

@@ -30,7 +30,8 @@ caller's own: a quest log, a bag, a roster.
 
 Every item has a type, a key of rowTypes. A row type gives its rows'
 height, create(row) (once per row: its regions and frames) and
-bind(row, item) (shows an item on the row). The height is a number or
+bind(row, item) (shows an item on the row). UI:NavHeaderRow and
+UI:NavItemRow are ready-made row types in a NavList's look (Rows.lua). The height is a number or
 function(item, list), and a number in item.height wins over both. Heights
 are Lua only: the list asks for an item's height on SetItems, RefreshItem
 and Rebind, never on a scroll step. A row whose height changed is resized
@@ -343,12 +344,18 @@ function VirtualList:Toggle(item)
 	self:SetCollapsed(item, collapsed)
 end
 
--- Collapses or expands a header's items, without calling onToggle.
+--[[
+Collapses or expands a header's items, without calling onToggle. The
+header's row, while in view, hears it through its row type's
+toggle(row, item, list, collapsed) when it has one (a chevron turning).
+]]
 function VirtualList:SetCollapsed(item, collapsed)
 	collapsed = collapsed == true
 	if (item.collapsed == true) == collapsed then return end
 	item.collapsed = collapsed
 	self:Layout()
+	local row, toggle = self.active[item], self:RowType(item).toggle
+	if row and toggle then toggle(row, item, self, collapsed) end
 end
 
 function VirtualList:IsCollapsed(item)

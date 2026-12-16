@@ -496,6 +496,104 @@ describe("VirtualList #components", function()
 	end)
 end)
 
+describe("Nav rows in a VirtualList #components", function()
+	-- The texture coordinates a symbol has (plain finish).
+	local function SymbolCoords(name)
+		local texture = UIParent:CreateTexture()
+		LibStub("FramesUI-1.0").Pieces.SetSymbol(texture, name, "plain")
+		return State(texture).texCoords
+	end
+
+	local function NavItems()
+		return {
+			{ type = "zone", text = "Redridge Mountains", badge = "15-26", badgeColor = { 1, 0.82, 0, 1 } },
+			{ type = "quest", text = "Blackrock Menace", checked = false, badge = "21" },
+			{ type = "quest", text = "Shadow Magic", depth = 1 },
+			{ type = "group", text = "Elsewhere" },
+			{ type = "quest", text = "Look to the Stars", checked = true },
+		}
+	end
+
+	local function NavRowList(UI, items, opts)
+		opts = opts or {}
+		opts.width, opts.height, opts.items = 240, opts.height or 200, items
+		opts.rowTypes = {
+			zone = UI:NavHeaderRow({ height = 28 }),
+			group = UI:NavHeaderRow({ height = 24, collapsible = false }),
+			quest = UI:NavItemRow({ check = true, onCheck = opts.onCheck }),
+		}
+		return UI:VirtualList(UIParent, opts)
+	end
+
+	it("draws a header's title, badge and chevron, and turns the chevron as it folds", function()
+		local _, UI = Setup({ preset = "gold" })
+		local items = NavItems()
+		local list = NavRowList(UI, items)
+		local row = list:GetRow(items[1])
+		assert.equals(28, row:GetHeight())
+		assert.equals("Redridge Mountains", row.text:GetText())
+		assert.same(UI.theme.colors.category, State(row.text).textColor)
+		assert.equals("15-26", row.badge:GetText())
+		assert.same({ 1, 0.82, 0, 1 }, State(row.badge.middle).vertexColor)
+		assert.same(SymbolCoords("keyboard_arrow_up"), State(row.chevron).texCoords)
+		assert.is_nil(row.highlight)
+		row:RunScript("OnClick", "LeftButton")
+		assert.is_true(items[1].collapsed)
+		assert.is_nil(list:GetRow(items[2]))
+		assert.same(SymbolCoords("keyboard_arrow_down"), State(row.chevron).texCoords)
+		-- Motion is off in specs: the turn lands at once.
+		assert.equals(0, State(row.chevron).rotation)
+		list:SetCollapsed(items[1], false)
+		assert.same(SymbolCoords("keyboard_arrow_up"), State(row.chevron).texCoords)
+		-- A header that only groups: no chevron, its badge at the right edge.
+		local group = list:GetRow(items[4])
+		assert.is_false(State(group.chevron).shown)
+		assert.is_nil(group.badge)
+	end)
+
+	it("draws items indented, with a badge and a checkbox that doesn't choose the row", function()
+		local _, UI = Setup()
+		local items = NavItems()
+		local checks, clicks = {}, {}
+		local list = NavRowList(UI, items, {
+			onCheck = function(_, item, checked) checks[#checks + 1] = { item.text, checked } end,
+			onClick = function(_, item) clicks[#clicks + 1] = item.text end,
+		})
+		local row = list:GetRow(items[2])
+		assert.equals(20, row:GetHeight())
+		assert.equals("Blackrock Menace", row.text:GetText())
+		assert.equals("21", row.badge:GetText())
+		assert.is_true(row.mark:IsShown())
+		assert.is_false(row.mark:GetChecked())
+		row.mark:GetFrame():RunScript("OnClick", "LeftButton")
+		assert.is_true(items[2].checked)
+		assert.same({ { "Blackrock Menace", true } }, checks)
+		assert.same({}, clicks)
+		-- No checked field: no box; depth indents the text.
+		local deeper = list:GetRow(items[3])
+		assert.is_false(deeper.mark:IsShown())
+		assert.equals(8 + 12, State(deeper.text).points[1][4])
+		assert.is_true(list:GetRow(items[5]).mark:GetChecked())
+	end)
+
+	it("keeps the list's call budget per scroll step", function()
+		local _, UI = Setup()
+		-- Rows of 20, as the VirtualList specs measure them.
+		local items = { { type = "zone", text = "Zone", height = 20 } }
+		for index = 1, 100 do items[#items + 1] = { type = "quest", text = "Quest " .. index, checked = index % 2 == 0 } end
+		local list = NavRowList(UI, items, { height = 100 })
+		list.area:ScrollTo(41, true)
+		assert.equals(0, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(45, true) end))
+		list.area:ScrollTo(0, true)
+		list.area:ScrollTo(20, true)
+		list.area:ScrollTo(0, true)
+		-- Back and forth: the rows show their own items again, unbound.
+		assert.equals(2, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(20, true) end))
+		-- A pooled row taking a new item: bound (in Rows), anchored, shown.
+		assert.equals(5, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(40, true) end))
+	end)
+end)
+
 describe("ContextMenu #components", function()
 	local function Rows(menu, depth)
 		local level = menu.levels[depth or 1]
@@ -653,53 +751,205 @@ local function ChainDiagram(UI, opts)
 	return diagram, function() return creates end, binds
 end
 
-local function ShownSegments(diagram)
-	local shown = {}
-	for _, segment in ipairs(diagram.segments) do
-		if State(segment).shown ~= false then shown[#shown + 1] = segment end
-	end
-	return shown
+-- The mock screen's pixel in UIParent's units (tests/helpers.lua), and a
+-- value on whole pixels of a region `scale` times as large.
+local PIXEL = 768 / 1080
+local function Snap(value, scale)
+	local pixel = PIXEL / (scale or 1)
+	return math.floor(value / pixel + 0.5) * pixel
+end
+
+local function Near(expected, actual)
+	assert.is_true(math.abs(expected - actual) < 1e-6, string.format("expected %s, got %s", expected, actual))
+end
+
+-- The link textures in use: pieces and strips, and shadows.
+local function Strokes(diagram)
+	local strokes = {}
+	for index = 1, diagram.usedStrokes do strokes[index] = diagram.strokes[index] end
+	return strokes
+end
+
+local function Names(strokes)
+	local names = {}
+	for index, stroke in ipairs(strokes) do names[index] = stroke.name end
+	return names
 end
 
 describe("Diagram #components", function()
-	it("places and binds pooled node frames on the canvas", function()
+	it("places and binds pooled node frames on the canvas, on whole pixels", function()
 		local _, UI = Setup()
 		local diagram, creates, binds = ChainDiagram(UI)
 		assert.equals(4, creates())
 		assert.same({ 1, 2, 3, 4 }, binds)
 		local frame = diagram:GetNodeFrame(2)
 		assert.equals("Two", frame.text:GetText())
-		-- The padding (24) around the graph.
-		assert.same({ "TOPLEFT", diagram.canvas, "TOPLEFT", 24, -104 }, State(frame).points[1])
-		assert.equals(100, frame:GetWidth())
+		-- The padding (24) around the graph, snapped to the canvas's pixels.
+		local point = State(frame).points[1]
+		assert.same({ "TOPLEFT", diagram.canvas, "TOPLEFT" }, { point[1], point[2], point[3] })
+		Near(Snap(24), point[4])
+		Near(-Snap(104), point[5])
+		Near(Snap(124) - Snap(24), frame:GetWidth())
 		diagram:SetGraph(Chain())
 		assert.equals(4, creates())
 	end)
 
-	it("joins parents and children with elbows that share a turn", function()
+	it("draws each node in a box, chosen ones with the accent line and glow", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI, { selected = 3 })
+		local box = diagram:GetNodeFrame(1).box
+		assert.equals("border", box.borderToken)
+		assert.equals("outer", box.opts.shadow)
+		assert.equals("accent", diagram:GetNodeFrame(3).box.borderToken)
+		assert.is_true(diagram:GetNodeFrame(3).box.glowShown)
+		diagram:GetNodeFrame(1):RunScript("OnEnter")
+		assert.equals("borderHover", box.borderToken)
+		diagram:GetNodeFrame(1):RunScript("OnLeave")
+		diagram:SetSelected(1)
+		assert.equals("accent", box.borderToken)
+		assert.is_false(diagram:GetNodeFrame(3).box.glowShown)
+		assert.equals(1, diagram:GetSelected())
+		-- A node of the caller's marked selected keeps the look.
+		local graph = Chain()
+		graph.nodes[4].selected = true
+		diagram:SetGraph(graph)
+		assert.equals("accent", diagram:GetNodeFrame(4).box.borderToken)
+		-- box = false: the caller draws the nodes.
+		local bare = ChainDiagram(UI, { box = false })
+		assert.is_nil(bare:GetNodeFrame(1).box)
+	end)
+
+	it("shows node.text without a renderer", function()
+		local _, UI = Setup()
+		local diagram = UI:Diagram(UIParent, { width = 400, height = 300 })
+		local graph = Chain()
+		graph.nodes[1].text = "Start"
+		diagram:SetGraph(graph)
+		assert.equals("Start", diagram:GetNodeFrame(1).text:GetText())
+	end)
+
+	it("joins parents and children with border lines, turns and branches", function()
 		local _, UI = Setup()
 		local diagram = ChainDiagram(UI)
-		-- Down, across and down; 3 sits right above 4, so that link has no bar.
-		local segments = ShownSegments(diagram)
-		assert.equals(8, #segments)
-		-- Node 1's bottom middle is (174, 54) on the canvas; its children's
-		-- tops are at 104, so the turn is at 79.
-		local down = segments[1]
-		assert.same({ "TOPLEFT", diagram.canvas, "TOPLEFT", 173, -53 }, State(down).points[1])
-		assert.equals(2, State(down).width)
-		assert.equals(79 - 54 + 2, State(down).height)
-		assert.same(UI.theme.colors.border, State(down).vertexColor)
-		assert.same(UI.theme.colors.accent, State(segments[4]).vertexColor)
-		-- Accent links draw over plain ones.
-		local function Sublevel(segment)
+		local strokes = Strokes(diagram)
+		-- Node 1: its stem, the bar (a turn into 2, a branch under 1, a turn
+		-- into 3, each in three columns, the strips between) and a drop into
+		-- each child. Node 3 sits right above 4: one straight line.
+		assert.same({
+			"strip.v3", "turn.se", "turn.se", "turn.se", "strip.h3", "branch.new", "branch.new", "branch.new",
+			"strip.h3", "turn.sw", "turn.sw", "turn.sw", "strip.v3", "strip.v3", "strip.v3",
+		}, Names(strokes))
+		local cell, texel = diagram.cell, diagram.texel
+		assert.equals(14 * texel, cell)
+		local function Left(region) return State(region).points[1][4] end
+		local function Top(region) return -State(region).points[1][5] end
+		-- A junction's columns: the west arm, the line's own, the east arm.
+		Near(Left(strokes[6]) + 2 * texel, Left(strokes[7]))
+		Near(texel, State(strokes[7]).width)
+		Near(Left(strokes[7]) + texel, Left(strokes[8]))
+		Near(11 * texel, State(strokes[8]).width)
+		-- Every line of a family on the same columns and row: the stem and
+		-- the branch, each drop and its turn.
+		Near(Left(strokes[1]), Left(strokes[6]))
+		Near(Left(strokes[2]), Left(strokes[13]))
+		Near(Left(strokes[10]), Left(strokes[14]))
+		for index = 2, 12 do Near(Top(strokes[2]), Top(strokes[index])) end
+		-- Strips run from one piece's cell to the next.
+		Near(Left(strokes[2]) + cell, Left(strokes[5]))
+		Near(Left(strokes[6]) - Left(strokes[2]) - cell, State(strokes[5]).width)
+		-- The stem leaves node 1's bottom, the drops end at the children's tops.
+		local one, two = diagram.places[1], diagram.places[2]
+		Near(one.y + one.height, Top(strokes[1]))
+		Near(Top(strokes[2]), Top(strokes[1]) + State(strokes[1]).height)
+		Near(two.y, Top(strokes[13]) + State(strokes[13]).height)
+		-- The line's middle sits under the node's middle, within a pixel.
+		assert.is_true(math.abs(Left(strokes[1]) + 2.5 * texel - (one.x + one.width / 2)) <= PIXEL / 2 + 1e-9)
+		-- Tees on the boxes: out of node 1's bottom, into node 2's top.
+		local frame1, frame2 = diagram:GetNodeFrame(1), diagram:GetNodeFrame(2)
+		assert.same({ "BOTTOMLEFT", frame1, "BOTTOMLEFT" }, { unpack(State(frame1.tees.bottom).points[1], 1, 3) })
+		assert.same({ "TOPLEFT", frame2, "TOPLEFT" }, { unpack(State(frame2.tees.top).points[1], 1, 3) })
+		Near(Left(strokes[1]) - one.x, State(frame1.tees.bottom).points[1][4])
+		assert.is_nil(frame2.tees.bottom)
+	end)
+
+	it("shades every line on both sides with one shadow tier", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI)
+		-- Nine strokes and five tees, one shadow each.
+		assert.equals(14, diagram.usedShades)
+		local pad, texel = LibStub("FramesUI-1.0").Atlas.pad, diagram.texel
+		local shade = diagram.shades[1]
+		assert.same({ 0, 0, 0, 1 }, State(shade).vertexColor)
+		-- A strip's shadow runs past it by the same pad on either side.
+		local points = State(shade).points
+		Near(-pad * texel, points[1][4])
+		Near(pad * texel, points[2][4])
+		UI:SetTheme({ colors = {}, diagram = { shadow = false } })
+		assert.equals(0, diagram.usedShades)
+		assert.is_false(State(shade).shown)
+	end)
+
+	it("colours a link's parts over plain ones", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI)
+		local strokes = Strokes(diagram)
+		-- 1 -> 3 is accent: the stem, the bar from 1 to 3 and the drop into 3.
+		-- The branch under 1 lights its stem and its east arm, the turn into
+		-- 3 its west arm and its drop: never past the line it turns at.
+		local colors = {}
+		for index, stroke in ipairs(strokes) do colors[index] = stroke.color or false end
+		assert.same({
+			"accent", false, false, false, false, false, "accent", "accent",
+			"accent", "accent", "accent", false, false, "accent", false,
+		}, colors)
+		assert.same(UI.theme.colors.border, State(strokes[2]).vertexColor)
+		assert.same(UI.theme.colors.accent, State(strokes[9]).vertexColor)
+		local function Sublevel(stroke)
 			local sublevel
-			for _, call in ipairs(segment.__calls) do
+			for _, call in ipairs(stroke.__calls) do
 				if call[1] == "SetDrawLayer" then sublevel = call[3] end
 			end
 			return sublevel
 		end
-		assert.equals(0, Sublevel(segments[1]))
-		assert.equals(1, Sublevel(segments[4]))
+		assert.equals(0, Sublevel(strokes[2]))
+		assert.equals(1, Sublevel(strokes[9]))
+		-- A plain tee takes its box's line colour, a coloured one the link's.
+		assert.same(UI.theme.colors.border, State(diagram:GetNodeFrame(2).tees.top).vertexColor)
+		assert.same(UI.theme.colors.accent, State(diagram:GetNodeFrame(3).tees.top).vertexColor)
+		diagram:SetSelected(2)
+		assert.same(UI.theme.colors.accent, State(diagram:GetNodeFrame(2).tees.top).vertexColor)
+	end)
+
+	it("measures boxes and lines again once a zoom settles", function()
+		local _, UI = Setup()
+		local diagram = ChainDiagram(UI)
+		local frame = diagram:GetNodeFrame(2)
+		local texel = diagram.texel
+		local applied = 0
+		local apply = frame.box.Apply
+		frame.box.Apply = function(box) applied = applied + 1; return apply(box) end
+		diagram:SetZoom(0.5, true)
+		-- Twice the canvas units per pixel: whole pixels again at 0.5.
+		Near(2 * texel, diagram.texel)
+		local point = State(frame).points[1]
+		Near(Snap(24, 0.5), point[4])
+		-- Its box measures again (the mock's frames don't inherit the scale).
+		assert.equals(1, applied)
+		-- The same zoom again measures nothing: only the pane's size is read.
+		local calls = Helpers.CountClientCalls("Components/Diagram", function() diagram:SetZoom(0.5, true) end)
+		assert.equals(4, calls)
+		assert.equals(1, applied)
+		-- Ctrl+wheel steps measure once, after the wheel rests.
+		Helpers.keys.control = true
+		diagram.frame:RunScript("OnMouseWheel", 1)
+		diagram.frame:RunScript("OnMouseWheel", 1)
+		Helpers.keys.control = false
+		assert.equals(1, applied)
+		diagram.lines:RunScript("OnUpdate", 0.1)
+		assert.equals(1, applied)
+		diagram.lines:RunScript("OnUpdate", 0.1)
+		assert.equals(2, applied)
+		assert.is_nil(diagram.lines:GetScript("OnUpdate"))
 	end)
 
 	it("fits the graph into the pane, down to minZoom", function()
@@ -739,7 +989,8 @@ describe("Diagram #components", function()
 		diagram.frame:RunScript("OnMouseWheel", -1)
 		Helpers.keys.shift = false
 		assert.same({ 40, 40 }, { diagram:GetScroll() })
-		assert.same({ "TOPLEFT", diagram.frame, "TOPLEFT", -40, 40 }, State(diagram.canvas).points[1])
+		-- The canvas moves in whole pixels.
+		assert.same({ "TOPLEFT", diagram.frame, "TOPLEFT", -Snap(40), Snap(40) }, State(diagram.canvas).points[1])
 		diagram:ScrollTo(-500, 9999, true)
 		-- The canvas is 348 by 238: the view stops at its edges.
 		assert.same({ 0, 138 }, { diagram:GetScroll() })
@@ -792,6 +1043,6 @@ describe("Diagram #components", function()
 		local _, UI = Setup()
 		local diagram = ChainDiagram(UI)
 		UI:SetTheme({ preset = "gold" })
-		assert.same(UI.theme.colors.border, State(ShownSegments(diagram)[1]).vertexColor)
+		assert.same(UI.theme.colors.border, State(Strokes(diagram)[2]).vertexColor)
 	end)
 end)
