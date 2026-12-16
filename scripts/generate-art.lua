@@ -51,11 +51,13 @@ local TIERS = {
 	{ name = "inset", peak = 0.5, reach = 4, inside = true },
 	-- Only inside: light radiating from the line deep into the box (Box/Rail
 	-- SetLight), as inside Blizzard's chosen tabs; under a rail it falls
-	-- below the line. falloff: the power it fades with (2 by default). core:
-	-- a bright band right at the line, fading over coreReach texels. reach
-	-- stays inside a piece's cell (11.5 texels past its line), so the light
-	-- of an edge and of its corner never overlap.
-	{ name = "light", peak = 0.6, reach = 11.5, core = 0.9, coreReach = 1.8, inside = true },
+	-- below the line. It drops fast and leaves a long, faint tail: peak fades
+	-- over spread texels, core is a bright band right at the line fading over
+	-- coreReach. In a corner the walls' light adds up, so it pools there and
+	-- turns round instead of meeting at a mitre. reach stays inside a piece's
+	-- cell (11.5 texels past its line), so an edge's light and its corner's
+	-- never overlap.
+	{ name = "light", peak = 0.55, spread = 6, core = 0.8, coreReach = 1.2, reach = 11.5, inside = true },
 }
 
 local DIRECTIONS = {
@@ -372,6 +374,29 @@ local function Clip(shape)
 	return text
 end
 
+-- The light tier at `distance` texels past its line: core and tail, eased
+-- to nothing at reach.
+local function LightValue(tier, distance)
+	local t = Clamp(distance / tier.reach)
+	local value = tier.peak * math.exp(-distance / tier.spread) + tier.core * math.exp(-distance / tier.coreReach)
+	return Clamp(value * (1 - t ^ 3))
+end
+
+-- Light inside a box piece from each of its walls (its outside sides),
+-- added as light adds (screen), so a corner's walls pool into a round glow.
+-- width: 1 for the full band, toward 0 where a foot narrows to its tip; the
+-- band thins and dims with it, hugging the line.
+local function LightAt(shape, tier, x, y, width)
+	local dark = 1
+	for side, at in pairs(shape.outside) do
+		if DIRECTIONS[side] then
+			local distance = (side == "N" or side == "S") and math.abs(y - at - 0.5) or math.abs(x - at - 0.5)
+			dark = dark * (1 - LightValue(tier, distance / width) * width)
+		end
+	end
+	return 1 - dark
+end
+
 -- Shadow of a piece in one tier, SHADOW_CELL x SHADOW_CELL alphas.
 local function DrawShadow(shape, tier)
 	local segments = {}
@@ -398,13 +423,14 @@ local function DrawShadow(shape, tier)
 			end
 			if not skip then
 				local side = shape.base and Side(shape.base, x, y)
-				for _, s in ipairs(segments) do
-					if not shape.base or s.direction == side then
-						local distance = Distance(x, y, s[1], s[2], s[3], s[4])
-						local t = Clamp(1 - distance / tier.reach)
-						local value = tier.peak * t ^ (tier.falloff or 2)
-						if tier.core then value = value + tier.core * math.exp(-distance / tier.coreReach) end
-						alpha = math.max(alpha, Clamp(value))
+				if tier.spread then
+					alpha = LightAt(shape, tier, x, y, 1)
+				else
+					for _, s in ipairs(segments) do
+						if not shape.base or s.direction == side then
+							local t = Clamp(1 - Distance(x, y, s[1], s[2], s[3], s[4]) / tier.reach)
+							alpha = math.max(alpha, tier.peak * t ^ (tier.falloff or 2))
+						end
 					end
 				end
 				if shape.fade then alpha = alpha * Fade(shape.fade, x, y) end
@@ -451,10 +477,11 @@ local COLUMNS = 8
 --[[
 Light feet: where a lit wall meets a join corner (a tab's wall turning into
 the rail), its light fades out over the wall's last cell instead of
-stopping, as a rail's fade end does. A foot is the light tier's band across
-its strip (so it meets the wall's light exactly), faded towards one end
-(1 at the far side, 0 at the foot). light.foot.<edge>.<end>: the edge's
-strip, ending to the north, south, east or west. White; Box:SetLight tints it.
+stopping, as a rail's fade end does. A foot is a wedge: the light tier's
+band across its strip (so it meets the wall's light exactly) narrowing and
+dimming towards one end, so it hugs the line to its tip.
+light.foot.<edge>.<end>: the edge's strip, ending to the north, south, east
+or west. White; Box:SetLight tints it.
 ]]
 local LIGHT_TIER
 for _, tier in ipairs(TIERS) do
@@ -471,13 +498,16 @@ for _, foot in ipairs(FEET) do
 	for _, piece in ipairs(PIECES) do
 		if piece.name == EDGE_STRIPS[foot.edge] then strip = piece end
 	end
-	local band = DrawShadow(strip, LIGHT_TIER)
 	for _, side in ipairs(foot.ends) do
 		local texels = {}
 		for y = 0, CELL - 1 do
 			for x = 0, CELL - 1 do
-				local alpha = band[(y + PAD) * SHADOW_CELL + x + PAD + 1]
-				alpha = alpha * (1 - Fade(side:upper(), x + 0.5, y + 0.5))
+				local cx, cy = x + 0.5, y + 0.5
+				local width = 1 - Fade(side:upper(), cx, cy)
+				local alpha = 0
+				if width > 0 and not Outside(strip.outside, cx, cy) then
+					alpha = LightAt(strip, LIGHT_TIER, cx, cy, width)
+				end
 				texels[y * CELL + x + 1] = { alpha, alpha }
 			end
 		end

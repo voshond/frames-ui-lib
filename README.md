@@ -184,12 +184,13 @@ bordered widget.
 Light runs inside a line, as inside Blizzard's chosen tabs:
 `box:SetLight(true, token)` and `rail:SetLight(true, token)` draw light
 radiating from each piece's inner side deep into the box (the shadow art's
-`light` tier: a bright core at the line and a soft falloff over most of a
-cell), added in a colour token under the line. It follows chamfers and corners in any orientation. On
-a box it leaves join and through corners out: the wall's light fades out over
-its last cell on a light foot (`light.foot.<edge>.<end>` in the rail art), as
-a rail's fade end does, so a tab's light runs down its walls and fades at
-their foot. Under a rail it falls below the line. The chosen tab of `Tabs` is
+`light` tier: a bright core at the line and a long, faint tail over most
+of a cell), added in a colour token over the line's inner side. In a corner
+the walls' light adds up and turns round. It follows chamfers and corners in
+any orientation. On a box it leaves join and through corners out: the wall's
+light narrows to a wedge over its last cell on a light foot
+(`light.foot.<edge>.<end>` in the rail art) and hugs the line to its tip, so
+a tab's light runs down its walls and fades at their foot. Under a rail it falls below the line. The chosen tab of `Tabs` is
 lit in `theme.tab.selected.light`.
 
 Tabs sit on a Panel's header rail. The chosen tab has an open bottom: its

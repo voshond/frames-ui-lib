@@ -388,11 +388,12 @@ end
 
 --[[
 Light running inside the lines, as inside Blizzard's chosen tabs: each
-piece's light tier (a narrow lit band on the line's inner side, Shadows.tga),
-tinted with a colour token and added under the line. It follows chamfers
-and sharp corners. It leaves join corners out: where a wall meets one (a
-tab's wall turning into the rail), the wall's light fades out over its last
-cell on a light foot (Rails.tga), as a rail's fade end does; so does it
+piece's light tier (a core at the line's inner side with a long, faint
+tail, Shadows.tga), tinted with a colour token and added over the line's
+inner side. It follows chamfers and sharp corners. It leaves join corners
+out: where a wall meets one (a tab's wall turning into the rail), the wall's
+light narrows to a wedge over its last cell on a light foot (Rails.tga);
+so does it
 where the line runs through a corner into another box's line.
 ]]
 function Box:SetLight(shown, token)
