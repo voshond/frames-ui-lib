@@ -114,8 +114,6 @@ local function Log(UI, page)
 		width = LOG_WIDTH - 2 * pad, height = LOG_HEIGHT - 2 * pad,
 		rowTypes = { zone = UI:NavHeaderRow({ height = ZONE_HEIGHT }), quest = QuestRow(UI) },
 		items = items,
-		selected = items[4],
-		onClick = function(log, item) if item.type == "quest" then log:SetSelected(item) end end,
 		onRightClick = function(_, item)
 			if item.type == "quest" then UI:OpenMenu(QuestMenu(UI, item)) end
 		end,
