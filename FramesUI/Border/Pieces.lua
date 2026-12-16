@@ -157,6 +157,14 @@ local function AtlasCoords(file, cell, crop, span)
 end
 
 --[[
+Texture -> the atlas cell it shows. Each cell is a table of its own, so a
+texture set to the same piece again keeps its art: Box:Apply sets every
+piece on every restyle. Only SetRail and SetShadow draw the textures they
+are given.
+]]
+local drawn = setmetatable({}, { __mode = "k" })
+
+--[[
 A line piece ("chamfer.tl", "corner.tl", "tee.h3.s", ...). Sampled nearest:
 each texel is whole pixels, so filtering only blurs. With linear filtering a
 tee's stem blended into the hole it leaves over its base line, and the base
@@ -166,6 +174,8 @@ function Pieces.SetRail(texture, name)
 	local rails = FUI.Atlas.rails
 	local cell = rails.pieces[name]
 	if not cell then error("FramesUI: no border piece " .. tostring(name), 2) end
+	if drawn[texture] == cell then return end
+	drawn[texture] = cell
 	texture:SetTexture(FUI:Media(rails.file), "CLAMP", "CLAMP", "NEAREST")
 	texture:SetTexCoord(AtlasCoords(rails, cell, FUI.Atlas.crop, FUI.Atlas.cell))
 end
@@ -179,6 +189,8 @@ end
 
 -- Shadow texture -> the bounds of its quad in its piece's cell, in texels.
 local shadowBounds = setmetatable({}, { __mode = "k" })
+-- Shadow cell -> its bounds, worked out once and shared (read only).
+local cellBounds = setmetatable({}, { __mode = "k" })
 
 --[[
 The shadow (or glow) of a piece or strip in a tier ("inner", "outer",
@@ -194,15 +206,21 @@ function Pieces.SetShadow(texture, tier, name)
 	if not cells then error("FramesUI: no shadow tier " .. tostring(tier), 2) end
 	local cell = cells[name]
 	if not cell then error("FramesUI: no shadow for " .. tostring(name), 2) end
-	local clip, pad, crop = cell[3], Atlas.pad, Atlas.crop
-	local near, far = crop, Atlas.cell - crop
-	local bounds = {
-		left = clip:find("W") and near or near - pad,
-		right = clip:find("E") and far or far + pad,
-		top = clip:find("N") and near or near - pad,
-		bottom = clip:find("S") and far or far + pad,
-	}
+	if drawn[texture] == cell then return end
+	local pad = Atlas.pad
+	local bounds = cellBounds[cell]
+	if not bounds then
+		local clip, near, far = cell[3], Atlas.crop, Atlas.cell - Atlas.crop
+		bounds = {
+			left = clip:find("W") and near or near - pad,
+			right = clip:find("E") and far or far + pad,
+			top = clip:find("N") and near or near - pad,
+			bottom = clip:find("S") and far or far + pad,
+		}
+		cellBounds[cell] = bounds
+	end
 	shadowBounds[texture] = bounds
+	drawn[texture] = cell
 	local span = Atlas.cell + 2 * pad
 	local x, y = cell[1] * span + pad, cell[2] * span + pad
 	texture:SetTexture(FUI:Media(shadows.file))
