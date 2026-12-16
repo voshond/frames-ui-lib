@@ -14,6 +14,7 @@ category headers with their entries under them.
 		},
 		value = "player",
 		rowHeight = 20,
+		headerHeight = 28,                     -- headers stand taller than the rows
 		backing = "panel",                     -- the pinned header's backing (theme.nav.header.backing)
 		onSelect = function(nav, id, item) end,
 		onToggle = function(nav, id, collapsed) end,
@@ -47,7 +48,7 @@ Panel's fill.
 ]]
 local NavList = FUI.Widget:Extend("NavList")
 
-local WIDTH, HEIGHT, ROW_HEIGHT, PADDING, INDENT, MARKER, WHEEL_ROWS, CHEVRON = 180, 300, 20, 8, 12, 2, 3, 14
+local WIDTH, HEIGHT, ROW_HEIGHT, HEADER_HEIGHT, PADDING, INDENT, MARKER, WHEEL_ROWS, CHEVRON = 180, 300, 20, 28, 8, 12, 2, 3, 14
 -- The pinned header sits above the rows and their rails' overlays.
 local PIN_LEVELS = 20
 
@@ -80,6 +81,11 @@ end
 
 function NavList:RowHeight()
 	return self.opts.rowHeight or ROW_HEIGHT
+end
+
+-- A header's row is taller than an entry's.
+function NavList:HeightOf(item)
+	return item.header and (self.opts.headerHeight or HEADER_HEIGHT) or self:RowHeight()
 end
 
 function NavList:OnApply(theme)
@@ -138,22 +144,35 @@ function NavList:Collect()
 end
 
 -- The area as big as the frame, the content as tall as the rows that show,
--- and for each the header of its section.
+-- and for each its top and the header of its section.
 function NavList:Layout()
 	local frame = self.frame
 	self:Collect()
 	self.area:SetSize(frame:GetWidth() or 0, frame:GetHeight() or 0)
-	self.area:SetContentHeight(#self.shown * self:RowHeight())
-	self.sections, self.nextHeader = {}, {}
-	local header
+	self.tops, self.sections, self.nextHeader = {}, {}, {}
+	local header, top = nil, 0
 	for index, item in ipairs(self.shown) do
 		if item.header then
 			if header then self.nextHeader[header] = index end
 			header = index
 		end
 		self.sections[index] = header
+		self.tops[index] = top
+		top = top + self:HeightOf(item)
 	end
+	self.area:SetContentHeight(top)
 	self:Refresh()
+end
+
+-- The row at `offset` from the content's top: the last one starting there
+-- or above it.
+function NavList:IndexAt(offset)
+	local low, high = 1, #self.shown
+	while low < high do
+		local middle = math.ceil((low + high) / 2)
+		if self.tops[middle] <= offset then low = middle else high = middle - 1 end
+	end
+	return low
 end
 
 function NavList:NewRow(parent)
@@ -224,7 +243,7 @@ function NavList:Bind(row, item)
 	local changed = row.item ~= item
 	local parent = self.parents[item] == true
 	row.item = item
-	row:SetHeight(self:RowHeight())
+	row:SetHeight(self:HeightOf(item))
 	if changed or row.parent ~= parent then
 		row.parent = parent
 		row.text:SetFont(self.context:Font(item.header and "h3" or "body"))
@@ -248,16 +267,16 @@ end
 function NavList:Refresh()
 	-- The area scrolls once while it is made, before it is ours.
 	if self.released or not self.area or not self.sections then return end
-	local height = self:RowHeight()
 	local offset = self.area.scroll:GetVerticalScroll() or 0
 	local view = self.area.scroll:GetHeight() or 0
-	local first = math.floor(offset / height) + 1
+	local first = self:IndexAt(offset)
 	local content = self.area:GetContent()
 	local used = 0
-	for index = first, math.min(#self.shown, first + math.ceil(view / height)) do
+	for index = first, #self.shown do
+		if index > first and self.tops[index] >= offset + view then break end
 		used = used + 1
 		local row = self:Row(used)
-		local top = -(index - 1) * height
+		local top = -self.tops[index]
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, top)
 		row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, top)
@@ -278,13 +297,13 @@ The header of the section at the top, pinned there while its own row has
 scrolled (partly) away. The next header's row pushes it up and out.
 ]]
 function NavList:Pin(offset, first)
-	local sticky, height = self.sticky, self:RowHeight()
+	local sticky = self.sticky
 	local header = self.sections[math.min(first, #self.shown)]
-	if not header or (header - 1) * height >= offset then
+	if not header or self.tops[header] >= offset then
 		sticky:Hide()
 		return
 	end
-	local width = self.area:GetContent():GetWidth() or 0
+	local width, height = self.area:GetContent():GetWidth() or 0, self:HeightOf(self.shown[header])
 	self.pin:SetSize(width, height)
 	local level = self.area:GetFrame():GetFrameLevel() + PIN_LEVELS
 	if self.pin:GetFrameLevel() ~= level then
@@ -293,7 +312,7 @@ function NavList:Pin(offset, first)
 		FUI.Pieces.RaiseAbove(self.pin, FUI.Pieces.OVERLAY_LEVELS + 2)
 	end
 	local nextHeader = self.nextHeader[header]
-	local push = nextHeader and math.max(0, offset + height - (nextHeader - 1) * height) or 0
+	local push = nextHeader and math.max(0, offset + height - self.tops[nextHeader]) or 0
 	sticky:ClearAllPoints()
 	sticky:SetPoint("TOPLEFT", self.pin, "TOPLEFT", 0, push)
 	sticky:SetWidth(width)
@@ -342,15 +361,15 @@ function NavList:IndexOf(id)
 	end
 end
 
--- Scrolls just enough to show the chosen row. Scrolling up, the row
--- above comes too, so the pinned header doesn't cover the row.
+-- Scrolls just enough to show the chosen row. Scrolling up, a header's
+-- height above comes too, so the pinned header doesn't cover the row.
 function NavList:ScrollToValue(instant)
 	local index = self:IndexOf(self.value)
 	if not index then return end
-	local height = self:RowHeight()
-	local top, span = (index - 1) * height, height
+	local top, span = self.tops[index], self:HeightOf(self.shown[index])
 	local header = self.sections and self.sections[index]
-	if header and top - height < self.area:GetScroll() then top, span = top - height, 2 * height end
+	local pinned = header and self:HeightOf(self.shown[header])
+	if pinned and top - pinned < self.area:GetScroll() then top, span = top - pinned, span + pinned end
 	self.area:ScrollIntoView(top, span, instant)
 end
 
