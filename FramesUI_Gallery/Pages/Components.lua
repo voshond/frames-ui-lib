@@ -108,21 +108,27 @@ local function Checkboxes(UI, page, x, y)
 	return y + 24 + 2 * 32
 end
 
+-- The second row draws the same icons with overlay = false: they should look
+-- the same.
 local function Icons(UI, page, x, y)
 	Section(UI, page, "Icons", x, y)
-	for index, spec in ipairs(ICONS) do
-		local icon = UI:Icon(page, {
-			texture = spec[1], borderColor = spec[2], count = index == 2 and 20 or nil, highlight = true,
-		})
-		icon:SetPoint("TOPLEFT", x + (index - 1) * 44, -(y + 24))
-		if index == 3 then icon:SetState("hover", true) end
-		if index == 5 then icon:SetGlow(true, spec[2]) end
+	for row, overlay in ipairs({ true, false }) do
+		local top = y + 24 + (row - 1) * 48
+		for index, spec in ipairs(ICONS) do
+			local icon = UI:Icon(page, {
+				texture = spec[1], borderColor = spec[2], count = index == 2 and 20 or nil, highlight = true,
+				overlay = overlay,
+			})
+			icon:SetPoint("TOPLEFT", x + (index - 1) * 44, -top)
+			if index == 3 then icon:SetState("hover", true) end
+			if index == 5 then icon:SetGlow(true, spec[2]) end
+		end
+		local chamfered = UI:Icon(page, { texture = ICONS[4][1], corners = "chamfer", size = 44, overlay = overlay })
+		chamfered:SetPoint("TOPLEFT", x + #ICONS * 44 + 16, -(top - 4))
+		local disabled = UI:Icon(page, { texture = ICONS[5][1], disabled = true, overlay = overlay })
+		disabled:SetPoint("TOPLEFT", x + #ICONS * 44 + 76, -top)
 	end
-	local chamfered = UI:Icon(page, { texture = ICONS[4][1], corners = "chamfer", size = 44 })
-	chamfered:SetPoint("TOPLEFT", x + #ICONS * 44 + 16, -(y + 20))
-	local disabled = UI:Icon(page, { texture = ICONS[5][1], disabled = true })
-	disabled:SetPoint("TOPLEFT", x + #ICONS * 44 + 76, -(y + 24))
-	return y + 24 + 48
+	return y + 24 + 2 * 48
 end
 
 local function Dividers(UI, page, x, y)

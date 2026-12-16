@@ -81,6 +81,7 @@ for _, motion in ipairs({ false, true }) do
 	Measure("create Box, shadow and inset", function() UI:Box(Host(), { shadow = "outer", inset = true }) end, 20)
 	Measure("create Button", function() UI:Button(parent, { text = "Save" }) end, 20)
 	Measure("create Icon", function() UI:Icon(parent, { texture = 134400, size = 24 }) end, 20)
+	Measure("create Icon, overlay = false", function() UI:Icon(parent, { texture = 134400, size = 24, overlay = false }) end, 20)
 
 	local on = false
 	local button = UI:Button(parent, { text = "Save" })

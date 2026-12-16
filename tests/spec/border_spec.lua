@@ -335,6 +335,25 @@ describe("Border boxes #border", function()
 		assert.equals("corner.tl", PieceName(LibStub("FramesUI-1.0"), box.corners.tl))
 	end)
 
+	it("draws its lines on the host itself with overlay = false, with no frame of its own", function()
+		local _, UI, frame = Setup()
+		local before = #Helpers.Mock.objects
+		local box = UI:Box(frame, { shadow = "outer", inset = true, overlay = false })
+		box:SetGlow(true)
+		for _, texture in ipairs({ box.corners.tl, box.edges.top, box.insets["corner.tl"], select(2, next(box.glows)) }) do
+			assert.equals(frame, texture:GetParent())
+			assert.equals("OVERLAY", State(texture).layer)
+		end
+		assert.equals(frame, box.fill:GetParent())
+		assert.equals("BACKGROUND", State(box.fill).layer)
+		assert.equals(frame, box.shadows["corner.tl"]:GetParent())
+		local made = 0
+		for index = before + 1, #Helpers.Mock.objects do
+			if Helpers.Mock.objects[index].__type == "Frame" then made = made + 1 end
+		end
+		assert.equals(0, made)
+	end)
+
 	it("jumps to new colours with instant, also where motion is on", function()
 		local FUI, UI, frame = Setup()
 		FUI.motion = true

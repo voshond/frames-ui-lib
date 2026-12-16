@@ -19,6 +19,7 @@ tooltip border's line and halo, on whole pixels.
 		inset = true,                 -- a soft inner shadow under the line (buttons, fields)
 		bevel = true,                 -- a fill lighter at the top
 		instant = true,               -- colours, glow and light jump, never animate (unit frames)
+		overlay = false,              -- lines on the host itself, no overlay frame (leaf hosts)
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
@@ -65,7 +66,9 @@ so a unit frame can call them on every event.
 
 The lines, glow and inner shadow draw on the host's overlay frame
 (Pieces.Overlay), above the host's content; the fill and outer shadow
-under it.
+under it. overlay = false draws them on the host's OVERLAY draw layer
+instead, with no frame of their own: for a host with no child frames (an
+aura icon), one frame less per box.
 ]]
 local Pieces = FUI.Pieces
 local Motion = FUI.Motion
@@ -175,7 +178,7 @@ end
 local function Texture(box, key, layer)
 	local texture = box[key]
 	if not texture then
-		texture = Pieces.Texture(box.host, layer)
+		texture = Pieces.Texture(box.host, layer, box.opts.overlay == false)
 		box[key] = texture
 	end
 	return texture
@@ -184,7 +187,7 @@ end
 local function Owned(box, list, key, layer)
 	local texture = list[key]
 	if not texture then
-		texture = Pieces.Texture(box.host, layer)
+		texture = Pieces.Texture(box.host, layer, box.opts.overlay == false)
 		list[key] = texture
 	end
 	return texture
@@ -348,7 +351,7 @@ function Box:Apply()
 	self.size = size
 	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
 	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
-	Pieces.Overlay(self.host)
+	if self.opts.overlay ~= false then Pieces.Overlay(self.host) end
 	self:ApplyFill(size, texel)
 	self:ApplyInset()
 	self:ApplyColors()

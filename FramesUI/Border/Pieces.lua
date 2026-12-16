@@ -108,11 +108,20 @@ function Pieces.Overlay(host)
 	return overlay
 end
 
-function Pieces.Texture(host, layer)
+--[[
+flat: layers marked `top` go on the host itself, in its OVERLAY draw layer
+(same sublevels), instead of on an overlay frame. That is one frame less,
+for a host whose content is only its own textures under OVERLAY (an aura
+icon): child frames of the host would draw over the lines.
+]]
+function Pieces.Texture(host, layer, flat)
 	local spec = Pieces.LAYERS[layer]
-	local parent = spec.top and Pieces.Overlay(host) or host
-	local texture = parent:CreateTexture(nil, spec[1])
-	texture:SetDrawLayer(spec[1], spec[2])
+	local parent, drawLayer = host, spec[1]
+	if spec.top then
+		if flat then drawLayer = "OVERLAY" else parent = Pieces.Overlay(host) end
+	end
+	local texture = parent:CreateTexture(nil, drawLayer)
+	texture:SetDrawLayer(drawLayer, spec[2])
 	return texture
 end
 

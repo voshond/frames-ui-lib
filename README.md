@@ -104,6 +104,9 @@ doesn't use them.
 - `instant = true` makes colours, glow and light jump instead of animating,
   for unit frames. `SetColors`, `SetGlow`, `SetLight` and `SetShown` do
   nothing when nothing changes, so a frame can call them on every event.
+- `overlay = false` draws the lines on the host's own OVERLAY layer, with no
+  overlay frame: one frame less per box, for hosts with no child frames (aura
+  icons without a cooldown swipe). `UI:Icon` takes it too.
 - Tees and crosses are overlays. They go on top of a continuous line and turn
   it into a junction, so a rail that meets a box wall never cuts the wall.
 
