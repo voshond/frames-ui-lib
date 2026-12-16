@@ -39,6 +39,7 @@ Components/Badge.lua
 Components/SelectionCard.lua
 Components/ChoiceGroup.lua
 Components/VirtualList.lua
+Components/Rows.lua
 Components/ContextMenu.lua
 Components/Diagram.lua
 Core/Finish.lua

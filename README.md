@@ -142,7 +142,7 @@ option.
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
 | ButtonSkin | `UI:ButtonSkin(TradeFrameTradeButton, { variant, size, height, width })`, then `:SetVariant(v)`, `:Release()`; a Button's look on an existing button (a UIPanelButtonTemplate). Its owner keeps its scripts, clicks, label, tooltip and other regions; only the stock art hides, and Release shows it again. Styling the same button again reuses its hooks and art |
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
-| Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
+| Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`); `compact = true` (with `size`, `fill`) draws the box alone from four line pieces, without a Box: 35 client calls to make, 1 to check, for list rows; `:SetChecked(value, silent)` |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor, corners, tooltip })` (chamfered border by default; at least 20 units for the whole border), or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
 | Badge | `UI:Badge(parent, { text, color, textColor, height, style })`, then `:SetText(text)`, `:SetColor(color, textColor)`; a small label on a bevelled fill with its corners cut by a pixel, as wide as its text: levels, counts, chain steps |
 | ProgressBar | `UI:ProgressBar(parent, { width, value, max, color, segments, milestones, text, thin })`, then `:SetValue(value, max)`, `:GetValue()`, `:SetColor(color)`, `:SetText(text)`, `:SetSegments(n)`, `:SetMilestones(list)`; the Slider's track, thin (18 texels) unless it shows text, filled by Blizzard's raid health bar texture, tinted (no StatusBar); `segments` divides it, `milestones` marks values and lights them once reached |
@@ -156,15 +156,16 @@ option.
 | NavList | `UI:NavList(parent, { items = { { id, text, header, depth, collapsed } }, value, rowHeight = 20, width, height, backing, onSelect, onToggle })`, then `:SetItems(items)`, `:Select(id)` (no callback; expands hidden parents), `:GetValue()`, `:SetCollapsed(id, collapsed)`, `:IsCollapsed(id)`; gold category headers on a rail with a halo, pinned while their section scrolls on an opaque `backing` (a fill token; the theme's background by default); items with deeper items get a chevron that collapses them; rows are reused as it scrolls |
 | Toggle | `UI:Toggle(parent, { label, value, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetEnabled(b)`; a switch smaller than a SegmentButton, green on and red off, its knob sliding on the theme's spring |
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
-| SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max, fixed } }, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)`, `:SetPaneShown(key, shown)` (a hidden pane and its rail go away; the others take the room), `:IsPaneShown(key)`; a `fixed` pane's rails don't drag and only `SetSizes` sizes it |
-| VirtualList | `UI:VirtualList(parent, { width, height, rowTypes = { [type] = { height, header, highlight, create(row, list), bind(row, item, list) } }, items, selected, onClick, onRightClick, onEnter, onLeave, onToggle })`, then `:SetItems(items)`, `:ScrollToItem(item)`, `:SetSelected(item)`, `:SetCollapsed(item, collapsed)`, `:RefreshItem(item)`, `:Rebind()`, `:GetRow(item)`; rows of the caller's own types, pooled per type, made only for what is in view |
+| SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max, fixed, padding } }, padding, railEnds, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)`, `:SetPaneShown(key, shown)` (a hidden pane and its rail go away; the others take the room), `:IsPaneShown(key)`; a `fixed` pane's rails don't drag and only `SetSizes` sizes it |
+| VirtualList | `UI:VirtualList(parent, { width, height, rowTypes = { [type] = { height (a number or function(item, list)), header, highlight, create(row, list), bind(row, item, list) } }, items (`item.height` overrides), selected, onClick, onRightClick, onDoubleClick, onEnter, onLeave, onToggle })`, then `:SetItems(items)`, `:ScrollToItem(item)`, `:SetSelected(item)`, `:SetCollapsed(item, collapsed)`, `:RefreshItem(item)`, `:Rebind()`, `:GetRow(item)`; rows of the caller's own types, pooled per type, made only for what is in view; a row type's `toggle(row, item, list, collapsed)` hears its header fold |
+| NavHeaderRow, NavItemRow | `UI:NavHeaderRow({ height, collapsible })` and `UI:NavItemRow({ height, check, onCheck(list, item, checked) })`: row types for a VirtualList in a NavList's look; items `{ text, badge, badgeColor, badgeTextColor, color, depth, checked }`. A header has its title, a Badge pill and a chevron that turns as it folds; an item is indented, with a badge and, with `check`, a compact Checkbox |
 | ContextMenu | `UI:OpenMenu(items, { anchor, point, relativePoint, x, y })` (at the cursor without an anchor), `UI:CloseMenu()`, `UI:IsMenuOpen()`, `UI:AttachMenu(target, items)` (a right click on a widget or frame; items may be a `function(target)`); items `{ text, icon, checked, disabled, isTitle, separator, submenu, onClick(item, menu), keepOpen, tooltip }` |
-| Diagram | `UI:Diagram(parent, { width, height, minZoom, maxZoom, padding, unit, onNodeClick, onNodeEnter, onNodeLeave, onZoom })`, then `:SetGraph({ nodes = { { id, x, y, width, height } }, links = { { from, to, color } } }, { create(frame), bind(frame, node) }, { fit, focus })`, `:SetZoom(zoom)`, `:GetZoom()`, `:CenterOn(id)`, `:Fit()`, `:ScrollTo(x, y)`, `:GetNodeFrame(id)`, `:Rebind()`; a canvas of nodes joined by elbow lines that pans and zooms |
+| Diagram | `UI:Diagram(parent, { width, height, minZoom, maxZoom, padding, unit, selected, box, lineSize, onNodeClick, onNodeEnter, onNodeLeave, onZoom })`, then `:SetGraph({ nodes = { { id, x, y, width, height, text, selected } }, links = { { from, to, color } } }, { create(frame), bind(frame, node) }, { fit, focus })`, `:SetZoom(zoom)`, `:GetZoom()`, `:CenterOn(id)`, `:Fit()`, `:ScrollTo(x, y)`, `:GetNodeFrame(id)`, `:Rebind()`, `:SetSelected(id)`, `:GetSelected()`; a canvas of boxed nodes joined by border lines with an even shadow, that pans and zooms |
 | ScrollArea | `UI:ScrollArea(parent, { width, height, onScroll })`, then `:GetContent()`, `:Fit(widget)` or `:SetContentHeight(height)`, `:ScrollTo(offset)`; its bar is a darker gutter with arrow steppers, a rail and a three-sliced thumb |
 | TextBox | `UI:TextBox(parent, { width, height, text, placeholder, maxLetters, onChange })`, several lines that scroll |
 | List | `UI:List(parent, { style = "number" \| "bullet" \| "check", items, width, onChange })` |
 | Modal | `UI:Modal(UIParent, { title, text, primary = { text, onClick }, secondary, onClose })`, then `:Open()` |
-| DragHandle, ResizeGrip | `UI:DragHandle(parent, { target })` moves `target`, `UI:ResizeGrip(parent, { target, minWidth, minHeight })` sizes it |
+| DragHandle, ResizeGrip | `UI:DragHandle(parent, { target })` moves `target`, `UI:ResizeGrip(parent, { target, minWidth, minHeight, maxWidth, maxHeight, onResize(grip, width, height) })` sizes it (any frame) |
 
 Form controls are a stack of three parts, as shadcn's FormLabel,
 FormDescription and FormMessage: the `label` (small, medium weight, muted),
@@ -294,7 +295,10 @@ around it, as the gallery's Windows page does.
 
 A VirtualList makes only the rows in view, from row types the caller
 defines: each type has a height, `create(row)` (once per pooled row) and
-`bind(row, item)`. Rows sit at fixed places in the scrolled content, so a
+`bind(row, item)`. A height is a number or `function(item, list)`, and a
+number in `item.height` wins over both. The list measures items on
+`SetItems`, `RefreshItem` and `Rebind`, never on a scroll step; a row whose
+height changed is resized and the rows below it move. Rows sit at fixed places in the scrolled content, so a
 scroll step that brings no row in or out makes no client call. A row that
 comes in takes the row that showed the same item last when that row is
 free, binds only when its item changed, and is anchored again only when its
@@ -315,15 +319,21 @@ shows its tick, any other its icon, in an Icon's chamfered border. A
 a halo, as a NavList header.
 
 A Diagram is a canvas of node frames the caller lays out (x, y, width and
-height in canvas units, y downwards) and binds. Links are elbows: down
-from the parent's bottom middle, across, and down into the child's top
-middle, and a parent's children share the turn. The wheel scrolls,
+height in canvas units, y downwards) and binds; without a renderer it
+shows `node.text`. Each node is a box (`frame.box`) in theme `diagram.node`:
+normal, hover, and selected (the accent line and glow) for `SetSelected`'s
+node and nodes with `selected = true`. Links are elbows: down from the
+parent's bottom middle, across, and down into the child's top middle, and
+a parent's children share the turn. They are the border's own line with
+the same shadow on both sides; turns and branches are pieces of their own
+(`turn.*`, `branch.*` in Rails.tga) with the same shadow, each arm in its
+link's colour, and links meet the boxes in tees. The wheel scrolls,
 Shift+wheel scrolls sideways, Ctrl+wheel zooms around the cursor, and a
 drag on the background or a node pans; a press that dragged is no click.
 `SetGraph` fits the whole graph into the pane, never past zoom 1 nor below
 `minZoom`, and `focus` centres a node after. The canvas is scaled, so node
-content zooms with it: boxes in nodes measure again in `onZoom`
-(`box:Apply()`) to stay on whole pixels. Like a ScrollArea it clips and
+content zooms with it; once a zoom settles, nodes, boxes and links land
+on whole pixels again by themselves. Like a ScrollArea it clips and
 draws no border of its own.
 
 A SplitPanel puts panes side by side (or top to bottom with `orientation =
@@ -337,6 +347,10 @@ double click on a rail puts the default sizes back. `onResize` gives the
 sizes by key after a drag, ready for SavedVariables and `:SetSizes`.
 `split:GetMinSize()` adds up the panes' mins, and `split:Bound(window)` keeps
 a resizable window from shrinking below it, so no pane is ever crushed.
+A caller's frame (a map) goes in a pane parented to `GetPane(key)`; a
+pane's own `padding = 0` lets it run to the pane's edges. A ResizeGrip
+sizes any frame and gives the size in `onResize`; call `Bound` after
+making it.
 
 A SplitPanel draws its own box, and its rails meet the box's walls in T
 junctions. With `border = false` it draws none, and its rails tee into

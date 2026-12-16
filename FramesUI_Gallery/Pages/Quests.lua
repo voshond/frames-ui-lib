@@ -1,14 +1,13 @@
 local _, ns = ...
 
 --[[
-A quest log's parts: a VirtualList of zones and quests (Badges for levels,
+A quest log's parts: a VirtualList of zones (NavHeaderRow, with a level
+range badge) and quests (a compact Checkbox to track, Badges for levels,
 ProgressBars for objectives, item Icons with tooltips, a ContextMenu on a
 right click), and a Diagram of the chosen quest's chain.
 ]]
-local Pieces = LibStub("FramesUI-1.0").Pieces
-
 local LOG_WIDTH, LOG_HEIGHT, COLUMN, CHAIN_WIDTH, CHAIN_HEIGHT = 300, 470, 324, 600, 300
-local ZONE_HEIGHT, QUEST_HEIGHT, PAD = 24, 42, 6
+local ZONE_HEIGHT, QUEST_HEIGHT, PAD = 28, 42, 6
 local PLAYER_LEVEL = 20
 
 -- Blizzard's quest difficulty colours, by level against the player's.
@@ -30,59 +29,53 @@ local ZONES = {
 	{ "Duskwood", { { "The Night Watch", 24 }, { "Worgen in the Woods", 25 }, { "Look to the Stars", 22 } } },
 }
 
--- Zones and their quests, each quest with an objective done so far.
+-- Zones and their quests, each quest with an objective done so far. A
+-- zone's badge is its quests' level range, coloured by the highest.
 local function LogItems()
 	local items = {}
 	for zoneIndex, zone in ipairs(ZONES) do
-		items[#items + 1] = { type = "zone", name = zone[1], count = #zone[2], collapsed = zoneIndex == 4 or nil }
+		local low, high
+		for _, quest in ipairs(zone[2]) do
+			low, high = math.min(low or quest[2], quest[2]), math.max(high or quest[2], quest[2])
+		end
+		items[#items + 1] = {
+			type = "zone", name = zone[1], collapsed = zoneIndex == 4 or nil,
+			badge = low .. "-" .. high, badgeColor = LevelColor(high), badgeTextColor = "onAccent",
+		}
 		for index, quest in ipairs(zone[2]) do
 			local needed = 4 + index % 3 * 3
 			items[#items + 1] = {
 				type = "quest", name = quest[1], level = quest[2], done = (index * 3) % (needed + 1), needed = needed,
-				itemID = 2589 + index,
+				itemID = 2589 + index, tracked = index % 2 == 1,
 			}
 		end
 	end
 	return items
 end
 
-local function ZoneRow(UI)
-	return {
-		height = ZONE_HEIGHT, header = true,
-		create = function(row)
-			row.chevron = row:CreateTexture(nil, "ARTWORK")
-			row.chevron:SetSize(14, 14)
-			row.chevron:SetPoint("LEFT", PAD, 0)
-			row.text = UI:Text(row, { style = "h3", color = "category" })
-			row.text:SetPoint("LEFT", row.chevron, "RIGHT", 4, 0)
-			row.count = UI:Badge(row, { color = "sunken", textColor = "textMuted" })
-			row.count:SetPoint("RIGHT", -PAD, 0)
-		end,
-		bind = function(row, item)
-			Pieces.SetSymbol(row.chevron, item.collapsed and "chevron_right" or "keyboard_arrow_down", "plain")
-			row.chevron:SetVertexColor(UI:ColorRGBA("textMuted"))
-			row.text:SetText(item.name)
-			row.count:SetText(tostring(item.count))
-		end,
-	}
-end
-
+-- A quest: a compact Checkbox to track it, its level, name and progress.
 local function QuestRow(UI)
 	return {
 		height = QUEST_HEIGHT,
 		create = function(row)
+			row.track = UI:Checkbox(row, {
+				compact = true,
+				onChange = function(_, checked) if row.item then row.item.tracked = checked end end,
+			})
+			row.track:SetPoint("TOPLEFT", PAD, -2)
 			row.level = UI:Badge(row, {})
-			row.level:SetPoint("TOPLEFT", PAD + 14, -4)
+			row.level:SetPoint("LEFT", row.track:GetFrame(), "RIGHT", 4, 0)
 			row.text = UI:Text(row, { style = "body" })
 			row.text:SetPoint("LEFT", row.level:GetFrame(), "RIGHT", 6, 0)
 			row.text:SetPoint("RIGHT", row, "RIGHT", -(PAD + 30), 0)
 			row.bar = UI:ProgressBar(row, {})
-			row.bar:SetPoint("BOTTOMLEFT", PAD + 14, 5)
+			row.bar:SetPoint("BOTTOMLEFT", PAD + 24, 5)
 			row.bar:SetPoint("BOTTOMRIGHT", -(PAD + 30), 5)
 			row.icon = UI:Icon(row, { size = 24, overlay = false })
 			row.icon:SetPoint("RIGHT", -PAD, 0)
 		end,
 		bind = function(row, item)
+			row.track:SetChecked(item.tracked, true)
 			row.level:SetText(tostring(item.level))
 			row.level:SetColor(LevelColor(item.level), "onAccent")
 			row.text:SetText(item.name)
@@ -119,11 +112,10 @@ local function Log(UI, page)
 	local items = LogItems()
 	local list = UI:VirtualList(holder, {
 		width = LOG_WIDTH - 2 * pad, height = LOG_HEIGHT - 2 * pad,
-		rowTypes = { zone = ZoneRow(UI), quest = QuestRow(UI) },
+		rowTypes = { zone = UI:NavHeaderRow({ height = ZONE_HEIGHT }), quest = QuestRow(UI) },
 		items = items,
 		selected = items[4],
 		onClick = function(log, item) if item.type == "quest" then log:SetSelected(item) end end,
-		onToggle = function(log, item) log:RefreshItem(item) end,
 		onRightClick = function(_, item)
 			if item.type == "quest" then UI:OpenMenu(QuestMenu(UI, item)) end
 		end,
@@ -153,8 +145,8 @@ for _, node in ipairs(CHAIN.nodes) do node.width, node.height = 180, 40 end
 
 local function ChainNode(UI)
 	return {
+		-- The diagram draws each node's box (frame.box) and its chosen look.
 		create = function(frame)
-			frame.box = UI:Box(frame, { fill = "surface", shine = true, halo = "outer" })
 			frame.text = UI:Text(frame, { style = "label" })
 			frame.text:SetPoint("LEFT", 10, 0)
 			frame.step = UI:Badge(frame, { color = "accentMuted" })
@@ -163,7 +155,6 @@ local function ChainNode(UI)
 		bind = function(frame, node)
 			frame.text:SetText(node.title)
 			frame.step:SetText(node.step)
-			frame.box:SetGlow(node.selected == true, "accent")
 		end,
 	}
 end
@@ -178,10 +169,6 @@ local function Chain(UI, page)
 	local pad = box:GetInset()
 	local diagram = UI:Diagram(holder, {
 		width = CHAIN_WIDTH - 2 * pad, height = CHAIN_HEIGHT - 2 * pad, minZoom = 0.5,
-		-- Boxes draw on whole pixels: at a new zoom they measure again.
-		onZoom = function(chain)
-			for _, frame in ipairs(chain.frames) do frame.box:Apply() end
-		end,
 	})
 	diagram:SetPoint("TOPLEFT", pad, -pad)
 	diagram:SetGraph(CHAIN, ChainNode(UI), { focus = "gryan" })

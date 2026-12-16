@@ -11,7 +11,8 @@ caller's own: a quest log, a bag, a roster.
 			zone = { height = 22, header = true,
 				create = function(row, list) row.text = row:CreateFontString(nil, "OVERLAY") ... end,
 				bind = function(row, item, list) row.text:SetText(item.name) end },
-			quest = { height = 20, create = ..., bind = ... },
+			quest = { height = function(item, list) return 20 + 14 * #item.objectives end,
+				create = ..., bind = ... },
 		},
 		items = {
 			{ type = "zone", name = "Elwynn Forest" },
@@ -20,6 +21,7 @@ caller's own: a quest log, a bag, a roster.
 		selected = item,                                     -- the chosen item (a fill and a bar)
 		onClick = function(list, item, row, mouseButton) end,  -- a left click
 		onRightClick = function(list, item, row) end,
+		onDoubleClick = function(list, item, row) end,       -- a second left click
 		onEnter = function(list, item, row) end, onLeave = function(list, item, row) end,
 		onToggle = function(list, item, collapsed) end,      -- return false: stay as it is
 	})
@@ -28,7 +30,12 @@ caller's own: a quest log, a bag, a roster.
 
 Every item has a type, a key of rowTypes. A row type gives its rows'
 height, create(row) (once per row: its regions and frames) and
-bind(row, item) (shows an item on the row). A row is a Button made by the
+bind(row, item) (shows an item on the row). UI:NavHeaderRow and
+UI:NavItemRow are ready-made row types in a NavList's look (Rows.lua). The height is a number or
+function(item, list), and a number in item.height wins over both. Heights
+are Lua only: the list asks for an item's height on SetItems, RefreshItem
+and Rebind, never on a scroll step. A row whose height changed is resized
+there, and the rows below it move. A row is a Button made by the
 list; create adds to it, and the list keeps what it made (row.highlight,
 the hover wash; row.selectedFill and row.marker, the chosen row's look).
 highlight = false on a row type leaves the wash out.
@@ -62,8 +69,9 @@ function VirtualList:OnCreate(parent, opts)
 	frame:SetSize(opts.width or WIDTH, opts.height or HEIGHT)
 	self.rowTypes = opts.rowTypes or {}
 	self.selected = opts.selected
-	-- type -> free rows; item -> the row showing it; all rows ever made.
-	self.pools, self.active, self.rows = {}, {}, {}
+	-- type -> free rows; item -> the row showing it; all rows ever made;
+	-- item -> its height, asked once per SetItems, RefreshItem or Rebind.
+	self.pools, self.active, self.rows, self.heightOf = {}, {}, {}, {}
 	-- item -> the row that showed it last, while that row keeps it bound.
 	self.lastRow = setmetatable({}, { __mode = "k" })
 	self.viewHeight = frame:GetHeight() or 0
@@ -83,10 +91,13 @@ function VirtualList:OnCreate(parent, opts)
 	self:Layout()
 end
 
+-- The wheel step's row: the smallest numeric height (a function height
+-- can't be asked without an item), 20 without one.
 function VirtualList:SmallestHeight()
 	local smallest
 	for _, rowType in pairs(self.rowTypes) do
-		if not smallest or rowType.height < smallest then smallest = rowType.height end
+		local height = rowType.height
+		if type(height) == "number" and (not smallest or height < smallest) then smallest = height end
 	end
 	return smallest or 20
 end
@@ -95,6 +106,23 @@ function VirtualList:RowType(item)
 	local rowType = self.rowTypes[item.type]
 	if not rowType then error("FramesUI: VirtualList has no row type " .. tostring(item.type), 3) end
 	return rowType
+end
+
+-- An item's height: item.height, else its row type's number or function.
+function VirtualList:MeasureItem(item)
+	if type(item.height) == "number" then return item.height end
+	local height = self:RowType(item).height
+	if type(height) == "function" then return height(item, self) end
+	return height
+end
+
+function VirtualList:ItemHeight(item)
+	local height = self.heightOf[item]
+	if not height then
+		height = self:MeasureItem(item)
+		self.heightOf[item] = height
+	end
+	return height
 end
 
 function VirtualList:IsHeader(item)
@@ -122,10 +150,10 @@ function VirtualList:StyleRow(row)
 	row.marker:SetVertexColor(self.context:ColorRGBA(styles.marker))
 end
 
--- The items that show (none under a collapsed header), each one's top in
--- the content, and the content's height.
+-- The items that show (none under a collapsed header), each one's top and
+-- height in the content, and the content's height.
 function VirtualList:Layout()
-	local shown, tops, indexOf, top = {}, {}, {}, 0
+	local shown, tops, heights, indexOf, top = {}, {}, {}, {}, 0
 	local hideBelow
 	for _, item in ipairs(self.items) do
 		local header = self:IsHeader(item)
@@ -133,12 +161,13 @@ function VirtualList:Layout()
 		if hideBelow and header and level <= hideBelow then hideBelow = nil end
 		if not hideBelow then
 			local index = #shown + 1
-			shown[index], tops[index], indexOf[item] = item, top, index
-			top = top + self:RowType(item).height
+			local height = self:ItemHeight(item)
+			shown[index], tops[index], heights[index], indexOf[item] = item, top, height, index
+			top = top + height
 			if header and item.collapsed then hideBelow = level end
 		end
 	end
-	self.shown, self.tops, self.indexOf = shown, tops, indexOf
+	self.shown, self.tops, self.heights, self.indexOf = shown, tops, heights, indexOf
 	self.first = nil
 	self.area:SetContentHeight(top)
 	self:Refresh(nil, true)
@@ -178,11 +207,13 @@ function VirtualList:Refresh(offset, force)
 		local index = indexOf[item]
 		if not index or index < first or index > last then self:Free(item, row) end
 	end
-	for index = first, last do self:Place(shown[index], tops[index]) end
+	local heights = self.heights
+	for index = first, last do self:Place(shown[index], tops[index], heights[index]) end
 end
 
--- Shows `item` on a row at `top`: binds and anchors only what changed.
-function VirtualList:Place(item, top)
+-- Shows `item` on a row at `top`, `height` tall: binds, anchors and sizes
+-- only what changed.
+function VirtualList:Place(item, top, height)
 	local row = self.active[item]
 	if not row then
 		row = self:Take(item)
@@ -200,6 +231,10 @@ function VirtualList:Place(item, top)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
 		row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -top)
+	end
+	if row.rowHeight ~= height then
+		row.rowHeight = height
+		row:SetHeight(height)
 	end
 	local selected = item == self.selected
 	if row.isSelected ~= selected then
@@ -248,7 +283,6 @@ function VirtualList:NewRow(name)
 	local rowType = self.rowTypes[name]
 	local row = CreateFrame("Button", nil, self.area:GetContent())
 	row.type = name
-	row:SetHeight(rowType.height)
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row.selectedFill = row:CreateTexture(nil, "BACKGROUND", nil, -8)
 	row.selectedFill:SetAllPoints()
@@ -268,6 +302,11 @@ function VirtualList:NewRow(name)
 		row.highlight:SetColorTexture(1, 1, 1, 1)
 	end
 	row:SetScript("OnClick", function(_, mouseButton) self:Click(row, mouseButton) end)
+	if self.opts.onDoubleClick then
+		-- The client sends a second click within the double-click time here,
+		-- not to OnClick.
+		row:SetScript("OnDoubleClick", function(_, mouseButton) self:DoubleClick(row, mouseButton) end)
+	end
 	row:SetScript("OnEnter", function()
 		if row.item and self.opts.onEnter then self.opts.onEnter(self, row.item, row) end
 	end)
@@ -291,6 +330,13 @@ function VirtualList:Click(row, mouseButton)
 	if self.opts.onClick then self.opts.onClick(self, item, row, mouseButton) end
 end
 
+function VirtualList:DoubleClick(row, mouseButton)
+	if mouseButton == "RightButton" then return self:Click(row, mouseButton) end
+	local item = row.item
+	if not item or self.state.disabled then return end
+	self.opts.onDoubleClick(self, item, row)
+end
+
 -- A click on a header: onToggle may keep it as it is by returning false.
 function VirtualList:Toggle(item)
 	local collapsed = not item.collapsed
@@ -298,21 +344,29 @@ function VirtualList:Toggle(item)
 	self:SetCollapsed(item, collapsed)
 end
 
--- Collapses or expands a header's items, without calling onToggle.
+--[[
+Collapses or expands a header's items, without calling onToggle. The
+header's row, while in view, hears it through its row type's
+toggle(row, item, list, collapsed) when it has one (a chevron turning).
+]]
 function VirtualList:SetCollapsed(item, collapsed)
 	collapsed = collapsed == true
 	if (item.collapsed == true) == collapsed then return end
 	item.collapsed = collapsed
 	self:Layout()
+	local row, toggle = self.active[item], self:RowType(item).toggle
+	if row and toggle then toggle(row, item, self, collapsed) end
 end
 
 function VirtualList:IsCollapsed(item)
 	return item.collapsed == true
 end
 
--- New items. Rows keep the items they show when the same tables come back.
+-- New items, measured again. Rows keep the items they show when the same
+-- tables come back.
 function VirtualList:SetItems(items)
 	self.items = items or {}
+	self.heightOf = {}
 	self:Layout()
 end
 
@@ -336,22 +390,30 @@ function VirtualList:GetRow(item)
 	return self.active[item]
 end
 
--- Binds an item's row again, when its data changed.
+-- Binds an item's row again and measures it, when its data changed. A new
+-- height moves the rows below.
 function VirtualList:RefreshItem(item)
 	local row = self.active[item]
-	if not row then
+	if row then
+		row.boundItem = item
+		self:RowType(item).bind(row, item, self)
+	else
 		local last = self.lastRow[item]
 		if last and last.boundItem == item then last.boundItem = nil end
-		return
 	end
-	row.boundItem = item
-	self:RowType(item).bind(row, item, self)
+	local height = self:MeasureItem(item)
+	if height ~= self.heightOf[item] then
+		self.heightOf[item] = height
+		if self.indexOf[item] then self:Layout() end
+	end
 end
 
--- Binds every row again on its next showing, and the rows in view now.
+-- Measures every item and binds every row again on its next showing, and
+-- the rows in view now.
 function VirtualList:Rebind()
 	for _, row in ipairs(self.rows) do row.boundItem = nil end
-	self:Refresh(nil, true)
+	self.heightOf = {}
+	self:Layout()
 end
 
 --[[
@@ -361,12 +423,12 @@ it isn't in the list, or a collapsed header hides it (expand that first).
 function VirtualList:ScrollToItem(item, instant)
 	local index = self.indexOf[item]
 	if not index then return false end
-	self.area:ScrollIntoView(self.tops[index], self:RowType(item).height, instant)
+	self.area:ScrollIntoView(self.tops[index], self.heights[index], instant)
 	return true
 end
 
 function VirtualList:OnRelease()
 	self.area:Release()
 	local opts = self.opts
-	opts.onClick, opts.onRightClick, opts.onEnter, opts.onLeave, opts.onToggle = nil, nil, nil, nil, nil
+	opts.onClick, opts.onRightClick, opts.onDoubleClick, opts.onEnter, opts.onLeave, opts.onToggle = nil, nil, nil, nil, nil, nil
 end

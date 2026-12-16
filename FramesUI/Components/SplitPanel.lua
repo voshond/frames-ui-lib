@@ -14,9 +14,11 @@ Panes side by side in a bordered box, split by rails the user drags.
 			-- fixed: no rail beside it drags; only SetSizes (or showing and
 			-- hiding panes) changes it, as for a header the host measures.
 			-- { key = "head", size = 40, fixed = true },
+			-- padding: this pane's own, over the split's ({ key = "map", padding = 0 }).
 		},
 		padding = "md",                        -- inside each pane (spacing token or number)
 		border = true,                         -- false: no box of its own (see below)
+		railEnds = "tee",                      -- the rails' ends: "tee", "cap", "fade" or "none"
 		onResize = function(split, sizes) end, -- { nav = 180, info = 220 } after a drag
 	})
 	local nav = split:GetPane("nav")           -- a frame inside the pane's padding
@@ -38,7 +40,17 @@ With border = false the split draws no box, and its rails tee into lines
 that are already there: anchor it where a box's lines would be. Over a
 Panel, that is the panel's frame below its header (TOPLEFT at 0,
 -header): the rails meet the header rail and the walls. Split(key, opts)
-splits a pane that way, its rails meeting the outer split's.
+splits a pane that way, its rails meeting the outer split's. Where no
+line is there to meet (a host frame drawn without FramesUI's border),
+railEnds = "cap", "fade" or "none" ends the rails on their own.
+
+A caller's frame goes in a pane as any content: parent it to
+GetPane(key) and anchor it to all of its points (a map, with padding = 0
+on that pane). For a resizable window: onResize gives the panes' sizes
+after a drag (to save), SetSizes(saved) restores them, and Bound(window)
+keeps the window from shrinking below the panes' mins; a ResizeGrip on
+the window sizes it (call Bound after making the grip, which sets the
+window's bounds of its own).
 
 A pane with fixed = true keeps its size: the rails beside it don't drag,
 show no grip, don't light up and ignore double clicks, other panes never
@@ -100,7 +112,7 @@ function SplitPanel:CreateDivider(index)
 		axis = self.horizontal and "v" or "h",
 		from = divider.anchor,
 		to = self.horizontal and { frame, "BOTTOMLEFT", 0, 0 } or { frame, "TOPRIGHT", 0, 0 },
-		ends = "tee", bases = { 3, 12 },
+		ends = self.opts.railEnds or "tee", bases = { 3, 12 },
 	})
 	-- The grip: the baked scroll_thumb pill, along the rail.
 	divider.grip = divider:CreateTexture(nil, "ARTWORK")
@@ -285,7 +297,6 @@ function SplitPanel:Layout()
 	local size, texel = self.box:GetMetrics()
 	local lead, trail = self:Edges()
 	local across = ((self.horizontal and frame:GetHeight() or frame:GetWidth()) or 0) - lead - trail
-	local padding = self.context:Spacing(self.opts.padding or "md")
 	local lengths = self:Lengths()
 	local shown = self:Shown()
 	local at = lead
@@ -304,6 +315,7 @@ function SplitPanel:Layout()
 			-- Out to the lines around the pane, where its own box's lines would be.
 			pane.split:SetSize(pane:GetWidth() + lead + trail, pane:GetHeight() + lead + trail)
 		end
+		local padding = self.context:Spacing(pane.spec.padding or self.opts.padding or "md")
 		pane.content:ClearAllPoints()
 		pane.content:SetPoint("TOPLEFT", pane, "TOPLEFT", padding, -padding)
 		pane.content:SetSize(math.max(0, pane:GetWidth() - 2 * padding), math.max(0, pane:GetHeight() - 2 * padding))
