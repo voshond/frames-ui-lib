@@ -47,8 +47,13 @@ describe("Generated border art #art", function()
 	it("draws every opaque line texel in one grey, so pieces never step or stripe", function()
 		local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Rails.tga"))
 		-- Chamfers add Blizzard's darker inner step (114 here, 170 under a
-		-- shiny top); shiny pieces draw their top line in 247.
+		-- shiny top); shiny pieces draw their top line in 247. Light feet are light,
+		-- not line: they peak opaque at the line, in their own grey.
+		local lines = {}
 		for name, cell in pairs(LoadAtlas().rails.pieces) do
+			if not name:match("^light%.") then lines[name] = cell end
+		end
+		for name, cell in pairs(lines) do
 			local allowed = { [165] = true }
 			local chamfer = name:match("chamfer") ~= nil
 			if name:match("%.shine") then

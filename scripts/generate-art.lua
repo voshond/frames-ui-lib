@@ -55,7 +55,7 @@ local TIERS = {
 	-- a bright band right at the line, fading over coreReach texels. reach
 	-- stays inside a piece's cell (11.5 texels past its line), so the light
 	-- of an edge and of its corner never overlap.
-	{ name = "light", peak = 0.85, reach = 11.5, falloff = 1.6, core = 0.45, coreReach = 1.5, inside = true },
+	{ name = "light", peak = 0.6, reach = 11.5, core = 0.9, coreReach = 1.8, inside = true },
 }
 
 local DIRECTIONS = {
