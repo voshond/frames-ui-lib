@@ -382,17 +382,26 @@ function Box:Apply()
 	if self.shown == false then self:ShowPieces(false) end
 end
 
+local function PlaceBeam(box, key, edge, opts)
+	local beam = Owned(box, box.hoverPieces, key, "light")
+	Pieces.SetBeam(beam, edge)
+	beam:ClearAllPoints()
+	beam:SetAllPoints(box.fill)
+	local r, g, b, a = box.context:ColorRGBA(opts.color or "selected")
+	beam:SetVertexColor(r, g, b, opts.intensity or a)
+end
+
 -- Build during layout. Unit frames can then toggle the textures without
 -- measuring or changing the protected host during combat.
 function Box:ApplyHoverHalo()
 	local opts = self.opts.hoverHalo
 	if opts.beamEdge then
-		local beam = Owned(self, self.hoverPieces, "beam", "light")
-		Pieces.SetBeam(beam, opts.beamEdge)
-		beam:ClearAllPoints()
-		beam:SetAllPoints(self.fill)
-		local r, g, b, a = self.context:ColorRGBA(opts.color or "selected")
-		beam:SetVertexColor(r, g, b, opts.intensity or a)
+		if opts.beamEdge == "topBottom" then
+			PlaceBeam(self, "beam", "top", opts)
+			PlaceBeam(self, "bottomBeam", "bottom", opts)
+		else
+			PlaceBeam(self, "beam", opts.beamEdge, opts)
+		end
 		self:SetHoverHalo(self.hoverShown)
 		return
 	end
@@ -412,7 +421,8 @@ function Box:SetHoverHalo(shown)
 	self.hoverShown = shown == true and self.shown ~= false and not self.released
 	for key, texture in pairs(self.hoverPieces) do
 		local active = self.outline[key] ~= nil
-		if self.opts.hoverHalo.beamEdge then active = key == "beam" end
+		local edge = self.opts.hoverHalo.beamEdge
+		if edge then active = key == "beam" or (edge == "topBottom" and key == "bottomBeam") end
 		texture:SetShown(self.hoverShown and active)
 	end
 end

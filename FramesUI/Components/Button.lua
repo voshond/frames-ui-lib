@@ -6,7 +6,8 @@ A push button in the tooltip border.
 
 	UI:Button(parent, {
 		text = "Post",
-		hoverHalo = { beamEdge = "left" }, -- "left", "right", "top" or "bottom" replaces the wash
+		hoverHalo = { beamEdge = "topBottom", intensity = 0.45 }, -- replaces the wash
+		-- Use "left", "right", "top" or "bottom" for a single beam.
 		-- For all edges use { style = "edge" or "wide", intensity = 0.2 }
 		variant = "primary",     -- "default", "primary", "ghost" or "tab" (a side tab, in its panel's colours)
 		size = "md",             -- "sm", "md", "lg": the theme's control heights

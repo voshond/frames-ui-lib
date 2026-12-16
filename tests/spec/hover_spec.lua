@@ -60,6 +60,23 @@ describe("Inner hover halo #hover", function()
 		assert.is_false(beam:IsShown())
 	end)
 
+	it("shows both beams at the requested intensity and clears both on hide", function()
+		local UI = Helpers.LoadLibrary():New("Host")
+		local button = UI:Button(UIParent, {
+			text = "Accept", hoverHalo = { beamEdge = "topBottom", intensity = 0.45 },
+		})
+		local pieces = button.box.hoverPieces
+		button:GetFrame():RunScript("OnEnter")
+		assert.is_true(pieces.beam:IsShown())
+		assert.is_true(pieces.bottomBeam:IsShown())
+		assert.equals(0.45, pieces.beam.__state.vertexColor[4])
+		assert.equals(0.45, pieces.bottomBeam.__state.vertexColor[4])
+		button:Hide()
+		button:Show()
+		assert.is_false(pieces.beam:IsShown())
+		assert.is_false(pieces.bottomBeam:IsShown())
+	end)
+
 	it("clears the wide fade when a box is reused", function()
 		local UI = Helpers.LoadLibrary():New("Host")
 		local host = CreateFrame("Button", nil, UIParent)

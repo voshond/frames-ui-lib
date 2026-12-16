@@ -174,7 +174,7 @@ end
 local function HoverComparison(beams)
 	local UI = Helpers.LoadLibrary():New("HoverProof")
 	local root = CreateFrame("Frame", nil, UIParent)
-	root:SetSize(beams and 1060 or 660, 340)
+	root:SetSize(beams and 860 or 660, 340)
 	root:SetPoint("CENTER")
 	local function Text(parent, text, x, y)
 		local label = parent:CreateFontString(nil, "OVERLAY")
@@ -182,12 +182,12 @@ local function HoverComparison(beams)
 		label:SetText(text)
 		label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
 	end
-	local styles = beams and { "wash", "left", "right", "top", "bottom" } or { "wash", "edge", "wide" }
-	local titles = beams and { "Current wash", "Left", "Right", "Top", "Bottom" } or { "Current wash", "Soft edge", "Wide fade" }
+	local styles = beams and { "wash", "top", "bottom", "topBottom" } or { "wash", "edge", "wide" }
+	local titles = beams and { "Current wash", "Top", "Bottom", "Top and bottom" } or { "Current wash", "Soft edge", "Wide fade" }
 	for column, style in ipairs(styles) do
 		local x = 65 + (column - 1) * 200
 		Text(root, titles[column], x, 6)
-		for row, intensity in ipairs(beams and { 0.12, 0.22, 0.32 } or { 0.2, 0.4, 0.6 }) do
+		for row, intensity in ipairs(beams and { 0.22, 0.45, 0.65 } or { 0.2, 0.4, 0.6 }) do
 			local y = 30 + (row - 1) * 103
 			if column == 1 then Text(root, string.format("%.0f%%", intensity * 100), 8, y + 34) end
 			local halo = style ~= "wash" and { style = style, intensity = intensity }
