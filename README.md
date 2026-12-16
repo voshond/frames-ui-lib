@@ -140,6 +140,7 @@ option.
 | Divider | `UI:Divider(parent, { ends = "fade", orientation })` |
 | Panel | `UI:Panel(parent, { width, height, title })`, then `:GetContent()`, `:GetHeader()` |
 | Button, IconButton | `UI:Button(parent, { text, variant, size, icon, onClick })`, `UI:IconButton(parent, { icon, tooltip })` |
+| ButtonSkin | `UI:ButtonSkin(TradeFrameTradeButton, { variant, size, height, width })`, then `:SetVariant(v)`, `:Release()`; a Button's look on an existing button (a UIPanelButtonTemplate). Its owner keeps its scripts, clicks, label, tooltip and other regions; only the stock art hides, and Release shows it again. Styling the same button again reuses its hooks and art |
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
 | Icon | `UI:Icon(parent, { texture, size, count, borderColor, tooltip })`, or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
