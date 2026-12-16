@@ -22,9 +22,10 @@ category headers with their entries under them.
 	nav:SetCollapsed("player", true); nav:IsCollapsed("player")
 
 Headers start sections: they stand on a rail with soft light rising from it,
-and can't be chosen (no hover, no click). While a section's own header has
-scrolled away, a copy of it stays pinned to the top, and the next header
-pushes it out. depth indents an item by a fixed step.
+their text has a drop shadow (theme.nav.header.shadow) to read over that
+light, and they can't be chosen (no hover, no click). While a section's own
+header has scrolled away, a copy of it stays pinned to the top, and the next
+header pushes it out. depth indents an item by a fixed step.
 
 An item with deeper items under it (up to the next item of its depth or
 less) has a chevron on the right of its row: a click on it collapses or
@@ -314,6 +315,13 @@ function NavList:StyleRow(row)
 	row.text:SetTextColor(context:ColorRGBA(style.text))
 	row.marker:SetShown(selected)
 	row.marker:SetVertexColor(context:ColorRGBA(styles.selected.marker))
+	-- Pooled rows switch between headers and entries: clear the shadow too.
+	if item.header and styles.header.shadow then
+		row.text:SetShadowColor(context:ColorRGBA(styles.header.shadow))
+		row.text:SetShadowOffset(1, -1)
+	else
+		row.text:SetShadowOffset(0, 0)
+	end
 	if item.header then
 		row.rail:SetColor(styles.header.rail)
 		row.bloom:SetVertexColor(context:ColorRGBA(styles.header.halo))

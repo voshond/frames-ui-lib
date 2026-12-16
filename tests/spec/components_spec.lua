@@ -2302,6 +2302,36 @@ describe("NavList backing #components", function()
 		local background = UI.theme.colors.background
 		assert.same({ background[1], background[2], background[3], 1 }, State(plain.sticky.backing).vertexColor)
 	end)
+
+	it("shades header text, the pinned one too, and clears it on a reused row", function()
+		local _, UI = Setup()
+		local items = {}
+		for section = 1, 4 do
+			items[#items + 1] = { text = "Section " .. section, header = true }
+			for entry = 1, 10 do items[#items + 1] = { id = section .. "." .. entry, text = "Entry " .. entry } end
+		end
+		-- The last shadow offset set on a font string, and its colour.
+		local function Shadow(text)
+			local offset, color
+			for _, call in ipairs(text.__calls) do
+				if call[1] == "SetShadowOffset" then offset = { call[2], call[3] } end
+				if call[1] == "SetShadowColor" then color = { call[2], call[3], call[4], call[5] } end
+			end
+			return offset, color
+		end
+		local nav = UI:NavList(UIParent, { items = items, height = 200 })
+		local row = nav.rows[1]
+		assert.is_true(row.item.header)
+		local offset, color = Shadow(row.text)
+		assert.same({ 1, -1 }, offset)
+		assert.same(UI.theme.colors.textShadow, color)
+		nav:Bind(row, items[2])
+		nav:StyleRow(row)
+		assert.same({ 0, 0 }, (Shadow(row.text)))
+		nav.area:ScrollTo(100, true)
+		assert.is_true(State(nav.sticky).shown)
+		assert.same({ 1, -1 }, (Shadow(nav.sticky.text)))
+	end)
 end)
 
 describe("SplitPanel fixed panes #components", function()
