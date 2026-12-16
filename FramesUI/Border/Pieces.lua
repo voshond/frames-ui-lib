@@ -205,9 +205,11 @@ end
 
 --[[
 Columns `left` to `right` (texels of the 14 a piece draws) of a line
-piece: one part of a junction whose arms take different colours.
+piece: one part of a junction whose arms take different colours. Rows
+`top` to `bottom` crop it the same way (all 14 by default): a compact
+Icon's corner shows only its quarter of the icon.
 ]]
-function Pieces.SetRailPart(texture, name, left, right)
+function Pieces.SetRailPart(texture, name, left, right, top, bottom)
 	local rails, Atlas = FUI.Atlas.rails, FUI.Atlas
 	local cell = rails.pieces[name]
 	if not cell then error("FramesUI: no border piece " .. tostring(name), 2) end
@@ -215,7 +217,7 @@ function Pieces.SetRailPart(texture, name, left, right)
 	texture:SetTexture(FUI:Media(rails.file), "CLAMP", "CLAMP", "NEAREST")
 	local x, y = cell[1] * Atlas.cell + Atlas.crop, cell[2] * Atlas.cell + Atlas.crop
 	texture:SetTexCoord((x + left) / rails.width, (x + right) / rails.width,
-		y / rails.height, (y + Atlas.cell - 2 * Atlas.crop) / rails.height)
+		(y + (top or 0)) / rails.height, (y + (bottom or TEXELS)) / rails.height)
 end
 
 -- A straight line of `kind` ("top", "bottom", "left", "right", "h", "v").

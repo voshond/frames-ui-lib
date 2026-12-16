@@ -109,7 +109,7 @@ local function Checkboxes(UI, page, x, y)
 end
 
 -- The second row draws the same icons with overlay = false: they should look
--- the same.
+-- the same. The third draws compact ones.
 local function Icons(UI, page, x, y)
 	Section(UI, page, "Icons", x, y)
 	for row, overlay in ipairs({ true, false }) do
@@ -128,7 +128,24 @@ local function Icons(UI, page, x, y)
 		local disabled = UI:Icon(page, { texture = ICONS[5][1], disabled = true, overlay = overlay })
 		disabled:SetPoint("TOPLEFT", x + #ICONS * 44 + 76, -top)
 	end
-	return y + 24 + 2 * 48
+	-- Compact icons, as list rows show them: 16 and 18 units, and one over
+	-- two cells, which adds the edges.
+	local top = y + 24 + 2 * 48
+	local borderSize = UI:BorderSize(page)
+	for index, spec in ipairs(ICONS) do
+		for column, size in ipairs({ 16, 18 }) do
+			local icon = UI:Icon(page, {
+				compact = true, size = size, borderSize = borderSize, texture = spec[1], borderColor = spec[2],
+				count = index == 2 and column == 2 and 5 or nil,
+			})
+			icon:SetPoint("TOPLEFT", x + (index - 1) * 44 + (column - 1) * 20, -(top + 10))
+		end
+	end
+	local big = UI:Icon(page, { compact = true, size = 44, borderSize = borderSize, texture = ICONS[4][1] })
+	big:SetPoint("TOPLEFT", x + #ICONS * 44 + 16, -(top - 4))
+	local disabled = UI:Icon(page, { compact = true, size = 18, borderSize = borderSize, texture = ICONS[5][1], disabled = true })
+	disabled:SetPoint("TOPLEFT", x + #ICONS * 44 + 76, -(top + 10))
+	return y + 24 + 3 * 48
 end
 
 local function Dividers(UI, page, x, y)
