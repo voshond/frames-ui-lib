@@ -288,6 +288,63 @@ describe("Border boxes #border", function()
 		assert.same({ 0.48, 0.38, 0.19, 1 }, State(box.corners.tl).vertexColor)
 		assert.same({ 0.075, 0.062, 0.045, 0.97 }, State(box.fill).vertexColor)
 	end)
+
+	-- Counts calls of `method` on `region` while `run` runs.
+	local function Calls(region, method, run)
+		local count, original = 0, region[method]
+		region[method] = function(...) count = count + 1; return original(...) end
+		run()
+		region[method] = original
+		return count
+	end
+
+	it("does nothing when colours, glow, light or visibility stay the same", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, { shadow = "outer" })
+		box:SetGlow(true, "accent")
+		box:SetLight(true, "accent")
+		local glow = select(2, next(box.glows))
+		local light = select(2, next(box.lights))
+		assert.equals(0, Calls(box.corners.tl, "SetVertexColor", function() box:SetColors("panel", "border") end))
+		assert.equals(0, Calls(glow, "SetVertexColor", function() box:SetGlow(true, "accent") end))
+		assert.equals(0, Calls(glow, "SetVertexColor", function() box:SetGlow(true) end))
+		assert.equals(0, Calls(light, "SetVertexColor", function() box:SetLight(true) end))
+		assert.equals(0, Calls(box.corners.tl, "SetShown", function() box:SetShown(true) end))
+		assert.equals(1, Calls(box.corners.tl, "SetVertexColor", function() box:SetColors(nil, "accent") end))
+	end)
+
+	it("turns its glow on and off by colour alone, and lays it out again on Apply", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, {})
+		box:SetGlow(true)
+		local glow = select(2, next(box.glows))
+		assert.equals(0, Calls(glow, "SetPoint", function()
+			box:SetGlow(false)
+			box:SetGlow(true)
+		end))
+		assert.is_true(State(glow).vertexColor[4] > 0)
+		assert.is_true(Calls(glow, "SetPoint", function() box:Apply() end) > 0)
+	end)
+
+	it("keeps the art of a piece that shows it already", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, { shadow = "outer" })
+		assert.equals(0, Calls(box.corners.tl, "SetTexture", function() box:Apply() end))
+		assert.equals(0, Calls(box.shadows["corner.tl"], "SetTexture", function() box:Apply() end))
+		box:SetShape({ corners = "sharp" })
+		assert.equals("corner.tl", PieceName(LibStub("FramesUI-1.0"), box.corners.tl))
+	end)
+
+	it("jumps to new colours with instant, also where motion is on", function()
+		local FUI, UI, frame = Setup()
+		FUI.motion = true
+		local box = UI:Box(frame, { instant = true })
+		box:SetColors("accent", "danger")
+		assert.same(UI.theme.colors.accent, State(box.fill).vertexColor)
+		assert.same(UI.theme.colors.danger, State(box.corners.tl).vertexColor)
+		box:SetGlow(true, "accent")
+		assert.is_true(State(select(2, next(box.glows))).vertexColor[4] > 0)
+	end)
 end)
 
 describe("Border rails #border", function()

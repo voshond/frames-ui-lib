@@ -100,6 +100,9 @@ doesn't use them.
 - `inset = true` adds a soft inner shadow under the line; buttons,
   checkboxes and fields have it. `bevel = true` shades the fill lighter at the
   top (off by default).
+- `instant = true` makes colours, glow and light jump instead of animating,
+  for unit frames. `SetColors`, `SetGlow`, `SetLight` and `SetShown` do
+  nothing when nothing changes, so a frame can call them on every event.
 - Tees and crosses are overlays. They go on top of a continuous line and turn
   it into a junction, so a rail that meets a box wall never cuts the wall.
 
