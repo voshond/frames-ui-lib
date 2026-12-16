@@ -169,7 +169,58 @@ local function QuestsMoved()
 	return ns.Gallery.window:GetFrame()
 end
 
+-- UnitFrame's default white wash sits above health. Use a fixture so the
+-- comparison does not require the separate unit-frames addon.
+local function HoverComparison()
+	local UI = Helpers.LoadLibrary():New("HoverProof")
+	local root = CreateFrame("Frame", nil, UIParent)
+	root:SetSize(660, 340)
+	root:SetPoint("CENTER")
+	local function Text(parent, text, x, y)
+		local label = parent:CreateFontString(nil, "OVERLAY")
+		label:SetFont(UI:Font("label"))
+		label:SetText(text)
+		label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+	end
+	for column, style in ipairs({ "wash", "edge", "wide" }) do
+		local x = 65 + (column - 1) * 200
+		Text(root, ({ "Current wash", "Soft edge", "Wide fade" })[column], x, 6)
+		for row, intensity in ipairs({ 0.2, 0.4, 0.6 }) do
+			local y = 30 + (row - 1) * 103
+			if column == 1 then Text(root, string.format("%.0f%%", intensity * 100), 8, y + 34) end
+			local halo = style ~= "wash" and { style = style, intensity = intensity }
+			local button = UI:Button(root, {
+				width = 180, height = 34, text = "Accept", symbol = "check", hoverHalo = halo,
+			})
+			button:SetPoint("TOPLEFT", root, "TOPLEFT", x, -y)
+			button:GetFrame():RunScript("OnEnter")
+
+			local unit = CreateFrame("Button", nil, root)
+			unit:SetSize(180, 44)
+			unit:SetPoint("TOPLEFT", root, "TOPLEFT", x, -y - 43)
+			local box = UI:Box(unit, { hoverHalo = halo, instant = true })
+			box:SetGlow(true, { 1, 0.08, 0.02, 1 })
+			local health = unit:CreateTexture(nil, "ARTWORK")
+			health:SetPoint("TOPLEFT", box.fill, "TOPLEFT")
+			health:SetPoint("BOTTOMLEFT", box.fill, "BOTTOMLEFT")
+			health:SetWidth(124)
+			health:SetColorTexture(0.08, 0.44, 0.32, 1)
+			Text(unit, "Aethala", 12, 14)
+			Text(unit, "72%", 130, 14)
+			if halo then
+				box:SetHoverHalo(true)
+			else
+				local wash = unit:CreateTexture(nil, "OVERLAY")
+				wash:SetAllPoints(box.fill)
+				wash:SetColorTexture(1, 1, 1, 0.12)
+			end
+		end
+	end
+	return root
+end
+
 return {
+	{ name = "hover-comparison", build = HoverComparison, options = { pad = 12, scale = SCALE } },
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },

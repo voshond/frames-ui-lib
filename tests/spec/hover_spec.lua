@@ -1,0 +1,67 @@
+local Helpers = require("helpers")
+
+describe("Inner hover halo #hover", function()
+	it("keeps clicks and tooltips on the button with motion off", function()
+		local FUI = Helpers.LoadLibrary()
+		local UI = FUI:New("Host")
+		local tooltip = Helpers.StubTooltip()
+		local clicks = 0
+		local button = UI:Button(UIParent, {
+			text = "Accept", tooltip = "Accept quest", hoverHalo = { style = "edge" },
+			onClick = function() clicks = clicks + 1 end,
+		})
+		local frame = button:GetFrame()
+		local overlay = FUI.Pieces.Overlay(frame)
+		local function Check(shown)
+			assert.is_not_nil(next(button.box.hoverPieces))
+			for _, texture in pairs(button.box.hoverPieces) do
+				assert.equals(overlay, texture:GetParent())
+				assert.equals(shown, texture:IsShown())
+			end
+		end
+		Check(false)
+		frame:RunScript("OnEnter")
+		Check(true)
+		assert.is_true(tooltip.shown)
+		frame:RunScript("OnMouseDown", "LeftButton")
+		Check(false)
+		frame:RunScript("OnMouseUp")
+		frame:RunScript("OnClick", "LeftButton")
+		Check(true)
+		assert.equals(1, clicks)
+		frame:RunScript("OnLeave")
+		Check(false)
+		assert.is_false(tooltip.shown)
+		frame:RunScript("OnEnter")
+		frame:Hide()
+		frame:Show()
+		Check(false)
+		frame:RunScript("OnEnter")
+		Check(true)
+		button:Release()
+		Check(false)
+	end)
+
+	it("clears the wide fade when a box is reused", function()
+		local UI = Helpers.LoadLibrary():New("Host")
+		local host = CreateFrame("Button", nil, UIParent)
+		host:SetSize(180, 44)
+		local overlay = LibStub("FramesUI-1.0").Pieces.Overlay(host)
+		-- The mock has no mouse hit testing. Record the explicit opt-out.
+		local mouse
+		overlay.EnableMouse = function(_, enabled) mouse = enabled end
+		local box = UI:Box(host, { hoverHalo = { style = "wide", intensity = 0.2 } })
+		assert.is_false(mouse)
+		local _, texture = next(box.hoverPieces)
+		box:SetHoverHalo(true)
+		assert.is_true(texture:IsShown())
+		assert.equals(0.2, texture.__state.vertexColor[4])
+		box:SetShown(false)
+		box:SetShown(true)
+		assert.is_false(texture:IsShown())
+		box:SetHoverHalo(true)
+		host:Hide()
+		host:Show()
+		assert.is_false(texture:IsShown())
+	end)
+end)
