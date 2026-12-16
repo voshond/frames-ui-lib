@@ -114,6 +114,28 @@ describe("Generated border art #art", function()
 		end
 	end)
 
+	it("matches tab light across corners, strips and tapered feet", function()
+		local atlas = LoadAtlas()
+		local _, _, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Shadows.tga"))
+		local span = atlas.cell + 2 * atlas.pad
+		local function Light(name, x, y)
+			local cell = atlas.shadows.tiers.light[name]
+			return select(2, pixel(cell[1] * span + atlas.pad + x, cell[2] * span + atlas.pad + y))
+		end
+		local foot = RailCell("light.foot.left.s")
+		for x = 1, 14 do
+			local strip = Light("strip.v3", x, 8)
+			assert.equals(strip, Light("chamfer.tl", x, 14))
+			assert.equals(strip, Light("chamfer.tr", 15 - x, 14))
+			assert.equals(strip, select(2, foot(x, 0)))
+			assert.equals(0, select(2, foot(x, 15)))
+		end
+		assert.equals(0, Light("chamfer.tl", 4, 4))
+		assert.is_true(Light("chamfer.tl", 5, 5) > Light("corner.tl", 5, 5))
+		assert.equals(Light("strip.v3", 5, 8), Light("corner.tl", 5, 5))
+		assert.is_true(select(2, foot(4, 9)) > select(2, foot(7, 9)))
+	end)
+
 	it("draws a bevelled fill, full at the top and darker at the bottom", function()
 		local width, height, pixel = ReadTga(Helpers.ReadFile("FramesUI/Art/Fill.tga"))
 		assert.equals(8, width)
