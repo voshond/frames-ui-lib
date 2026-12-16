@@ -392,9 +392,8 @@ piece's light tier (a core at the line's inner side with a long, faint
 tail, Shadows.tga), tinted with a colour token and added over the line's
 inner side. It follows chamfers and sharp corners. It leaves join corners
 out: where a wall meets one (a tab's wall turning into the rail), the wall's
-light narrows to a wedge over its last cell on a light foot (Rails.tga);
-so does it
-where the line runs through a corner into another box's line.
+light narrows to a wedge (Rails.tga). It does the same where
+the line runs through a corner into another box's line.
 ]]
 function Box:SetLight(shown, token)
 	self.lightShown = shown == true
@@ -422,45 +421,65 @@ local EDGE_ENDS = {
 local FOOT_POINTS = { n = "TOPLEFT", s = "BOTTOMLEFT", w = "TOPLEFT", e = "TOPRIGHT" }
 local FOOT_TRIM = { n = "top", s = "bottom", w = "left", e = "right" }
 
+-- Reserve up to 20 texels per foot. On short edges share the available
+-- span between the feet and omit the straight light when they fill it.
+local function PlaceFeet(box, edge, part, size, placed)
+	local ends = EDGE_ENDS[edge]
+	local count = 0
+	for _, ending in ipairs(ends) do
+		if not box:Lit("corner." .. ending[1]) then count = count + 1 end
+	end
+	if count == 0 then return nil, true end
+
+	local vertical = edge == "left" or edge == "right"
+	local start, finish = box:EdgeSpan(edge, size)
+	local span = (vertical and box.host:GetHeight() or box.host:GetWidth()) - start - finish
+	if span <= 0 then return nil, false end
+	local length = math.min(20 * part.texel, span / count)
+	local trim = {}
+	for _, ending in ipairs(ends) do
+		local corner, side = ending[1], ending[2]
+		if not box:Lit("corner." .. corner) then
+			trim[FOOT_TRIM[side]] = length
+			local key = "foot." .. edge .. "." .. side
+			local light = Owned(box, box.lights, key, "light")
+			Pieces.SetRail(light, "light." .. key)
+			-- A chamfered join has two more texels before the line turns.
+			local tip = CornerStyle(box.opts, corner) == "joinChamfer" and 2 * part.texel or 0
+			local x = side == "w" and -tip or side == "e" and tip or 0
+			local y = side == "s" and -tip or side == "n" and tip or 0
+			local point = FOOT_POINTS[side]
+			light:ClearAllPoints()
+			light:SetPoint(point, part.target, point, x, y)
+			light:SetSize(vertical and size or length + tip, vertical and length + tip or size)
+			placed[key] = true
+		end
+	end
+	return trim, span > count * length
+end
+
 function Box:ApplyLight()
 	if not self.lightShown and not next(self.lights) then return end
 	local size = self:GetMetrics()
-	local feet = {}
+	local placed = {}
 	for key, part in pairs(self.outline) do
 		if self:Lit(key) then
-			local light = Owned(self, self.lights, key, "light")
-			Pieces.SetShadow(light, "light", part.name)
-			-- A wall ending at a join corner leaves its last cell to a foot.
-			local edge, trim = key:match("^edge%.(%a+)$"), nil
-			for _, ending in ipairs(edge and EDGE_ENDS[edge] or {}) do
-				if not self:Lit("corner." .. ending[1]) then
-					trim = trim or {}
-					trim[FOOT_TRIM[ending[2]]] = size
-					feet[#feet + 1] = { key = "foot." .. edge .. "." .. ending[2], edge = edge, side = ending[2], target = part.target }
-				end
+			local edge = key:match("^edge%.(%a+)$")
+			local trim, draw = nil, true
+			if edge then trim, draw = PlaceFeet(self, edge, part, size, placed) end
+			if draw then
+				local light = Owned(self, self.lights, key, "light")
+				Pieces.SetShadow(light, "light", part.name)
+				Pieces.PlaceShadow(light, part.target, part.texel, trim)
+				placed[key] = true
 			end
-			Pieces.PlaceShadow(light, part.target, part.texel, trim)
-			light:SetBlendMode("ADD")
-			light:SetShown(self.shown ~= false)
 		end
 	end
-	local placed = {}
-	for _, foot in ipairs(feet) do
-		local light = Owned(self, self.lights, foot.key, "light")
-		Pieces.SetRail(light, "light.foot." .. foot.edge .. "." .. foot.side)
-		local point = FOOT_POINTS[foot.side]
-		light:ClearAllPoints()
-		light:SetPoint(point, foot.target, point)
-		light:SetSize(size, size)
-		light:SetBlendMode("ADD")
-		light:SetShown(self.shown ~= false)
-		placed[foot.key] = true
-	end
 	for key, light in pairs(self.lights) do
-		local live = placed[key] or (self.outline[key] and self:Lit(key))
-		if not live then light:Hide() end
+		if placed[key] then light:SetBlendMode("ADD") end
+		light:SetShown(self.shown ~= false and placed[key] == true)
 	end
-	self.feet = placed
+	self.lightPlaced = placed
 	local color = self.context:Color(self.lightToken or "accent")
 	local alpha = self.lightShown and (color[4] or 1) or 0
 	Motion.Color(self.context, self.host, "light" .. self.id, { color[1], color[2], color[3], alpha }, function(r, g, b, a)
@@ -508,7 +527,7 @@ function Box:SetShown(shown)
 	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
 	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
 	for key, texture in pairs(self.lights) do
-		texture:SetShown(shown and ((self.feet or {})[key] or (self.outline[key] ~= nil and self:Lit(key))) == true)
+		texture:SetShown(shown and self.lightPlaced[key] == true)
 	end
 	for key, texture in pairs(self.insets) do
 		texture:SetShown(shown and self.opts.inset and self.outline[key] ~= nil or false)

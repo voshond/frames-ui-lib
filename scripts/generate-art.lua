@@ -371,25 +371,23 @@ end
 -- The first lit texel is one step inside the line. At a foot the band
 -- narrows towards that texel while its intensity fades to zero.
 local function LightValue(tier, distance, width)
-	local d = math.max(0, distance - 1) / width
+	local d = math.max(0, distance - 1) / width ^ 0.94
 	local band = tier.peak * math.exp(-(d / tier.spread) ^ 2)
 	local core = tier.core * math.exp(-d / tier.coreReach)
-	return Clamp(band + core) * width * (1 - Clamp((d + 1) / tier.reach) ^ 3)
+	return Clamp(band + core) * width ^ 0.48 * (1 - Clamp((d + 1) / tier.reach) ^ 3)
 end
 
--- Round the inner contours at a chamfer. Blend the two straight runs
--- only near their bisector, with the diagonal as the actual cut. Limit
--- the blend near the cell ends so the strip always matches the corner.
-local function ChamferDistance(segments, x, y, reach)
-	local function At(index)
-		local s = segments[index]
-		return Distance(x, y, s[1], s[2], s[3], s[4])
-	end
-	local a, b = At(1), At(3)
-	local radius = math.min(6, reach - math.min(a, b))
-	if radius <= 0 then return math.min(a, b) end
-	local blend = Clamp(1 - math.abs(a - b) / radius)
-	return math.min(At(2), math.min(a, b) - radius * blend ^ 2 / 4)
+-- Keep the bright rim against the straight runs. Bend the diffuse band
+-- along a quarter circle tangent to both runs before the strip starts.
+local function ChamferDistance(segments, x, y, radius)
+	local a = math.abs(x - segments[1][1])
+	local b = math.abs(y - segments[3][2])
+	local d = math.min(a, b)
+	-- The last drawn texel centre sits half a texel before the seam.
+	if math.max(a, b) >= radius - 0.5 then return d end
+	local dx, dy = radius - a, radius - b
+	local arc = radius - math.sqrt(dx * dx + dy * dy)
+	return d + (arc - d) * Clamp((d - 1) / 3)
 end
 
 -- Shadow of a piece in one tier, SHADOW_CELL x SHADOW_CELL alphas.
@@ -478,7 +476,7 @@ local COLUMNS = 8
 
 --[[
 Light feet: where a lit wall meets a join corner (a tab's wall turning into
-the rail), its light fades out over the wall's last cell instead of
+the rail), its light fades out towards the join instead of
 stopping, as a rail's fade end does. A foot is a wedge: the light tier's
 band across its strip (so it meets the wall's light exactly) narrowing and
 dimming towards one end, so it hugs the line to its tip.
@@ -505,7 +503,10 @@ for _, foot in ipairs(FEET) do
 		for y = 0, CELL - 1 do
 			for x = 0, CELL - 1 do
 				local cx, cy = x + 0.5, y + 0.5
-				local width = 1 - Fade(side:upper(), cx, cy)
+				local along = (side == "e" or side == "w") and cx or cy
+				if side == "w" or side == "n" then along = CELL - along end
+				-- Match the strip and the tip at the first and last drawn texel centres.
+				local width = 1 - Clamp((along - 1.5) / (CELL - 3))
 				local alpha = 0
 				if width > 0 and not Outside(strip.outside, cx, cy) then
 					local a, b = strip.polyline[1], strip.polyline[2]
