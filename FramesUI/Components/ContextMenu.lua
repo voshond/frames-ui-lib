@@ -20,7 +20,8 @@ A menu that opens at the cursor (or under a frame), with nested submenus.
 	-- function(target) that builds them on each click.
 	UI:AttachMenu(widget, function(target) return items end)
 
-An item: text, icon (a texture path or file ID), checked (true or false
+An item: text, icon (a texture path or file ID, in an Icon's chamfered
+border), checked (true or false
 shows a tick; a function(item) is asked on every opening), disabled,
 isTitle (a heading in the category colour on a rail with a halo, as a
 NavList header; not clickable), separator (a rail), submenu (a list of items, opening to the right on
@@ -43,6 +44,8 @@ local Pieces = FUI.Pieces
 local ContextMenu = Widget:Extend("ContextMenu")
 
 local ROW_HEIGHT, SEPARATOR_HEIGHT, PADDING, MARK, GAP, MIN_WIDTH, LEVEL_GAP = 22, 9, 6, 14, 6, 120, -4
+-- An item's icon: an Icon in its chamfered border, as big as the border allows.
+local ICON = 20
 -- How far each submenu's frame sits above the one it opens from.
 local LEVEL_STEP = 20
 
@@ -102,9 +105,7 @@ function ContextMenu:Row(level, index)
 	row.check = row:CreateTexture(nil, "ARTWORK")
 	Pieces.SetIcon(row.check, "check")
 	row.check:SetSize(MARK, MARK)
-	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	row.icon:SetSize(MARK, MARK)
+	row.icon = self.context:Icon(row, { size = ICON, overlay = false })
 	row.arrow = row:CreateTexture(nil, "ARTWORK")
 	Pieces.SetSymbol(row.arrow, "chevron_right", "plain")
 	row.arrow:SetSize(MARK, MARK)
@@ -159,7 +160,8 @@ function ContextMenu:Fill(level, items)
 		if item.icon then icons = true end
 	end
 	local inset = level.box:GetInset() + 2
-	local textLeft = PADDING + ((checks or icons) and MARK + GAP or 0)
+	local column = (icons and ICON) or (checks and MARK) or nil
+	local textLeft = PADDING + (column and column + GAP or 0)
 	local _, texel = Pieces.Metrics(level, self.context.theme.border.size)
 	local width, top = MIN_WIDTH, inset
 	for index, item in ipairs(items) do
@@ -182,7 +184,7 @@ function ContextMenu:Fill(level, items)
 		row.text:SetPoint("RIGHT", row, "RIGHT", -(PADDING + MARK), 0)
 		local ticked = not Inert(item) and IsChecked(item)
 		row.check:ClearAllPoints()
-		row.check:SetPoint("LEFT", row, "LEFT", PADDING, 0)
+		row.check:SetPoint("CENTER", row, "LEFT", PADDING + (column or MARK) / 2, 0)
 		row.check:SetShown(ticked)
 		row.icon:ClearAllPoints()
 		row.icon:SetPoint("LEFT", row, "LEFT", PADDING, 0)
@@ -235,7 +237,7 @@ function ContextMenu:StyleRow(row)
 		row.text:SetShadowOffset(0, 0)
 	end
 	row.check:SetVertexColor(context:ColorRGBA(item.disabled and menu.disabled or menu.check))
-	row.icon:SetDesaturated(item.disabled == true)
+	row.icon:SetEnabled(not item.disabled)
 	row.arrow:SetVertexColor(context:ColorRGBA(item.disabled and menu.disabled or menu.arrow))
 	row.rail:SetColor(item.isTitle and menu.titleRail or menu.separator)
 	row.bloom:SetVertexColor(context:ColorRGBA(menu.titleHalo))
@@ -342,7 +344,13 @@ end
 
 function ContextMenu:OnRelease()
 	self:Close()
-	for _, level in ipairs(self.levels) do level.box:Release() end
+	for _, level in ipairs(self.levels) do
+		level.box:Release()
+		for _, row in ipairs(level.rows) do
+			row.rail:Release()
+			row.icon:Release()
+		end
+	end
 end
 
 -- The context's one menu, made the first time a menu opens.

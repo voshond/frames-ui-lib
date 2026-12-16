@@ -44,5 +44,8 @@
 - Blizzard atlases the library uses go in `tests/proof/atlases.lua`
   (`python3 -B .wut/scripts/atlas_catalog.py --fetch --scan 'FramesUI/**/*.lua'
   'FramesUI_Gallery/**/*.lua' --output tests/proof/atlases.lua`).
+- Icons of game things (items, spells, quests) use `UI:Icon` with its
+  default chamfered border, in lists and menus too. No bare icon textures,
+  and no `corners = "sharp"` unless asked.
 - Measure text with `Widget.TextWidth`; `GetStringWidth` can be stale right
   after `SetFont`.

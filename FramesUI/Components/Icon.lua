@@ -7,8 +7,11 @@ An icon in a border: items, spells, currencies.
 	local icon = UI:Icon(parent, { texture = 134400, size = 36, count = 20 })
 	icon:SetBorderColor({ 0.64, 0.21, 0.93, 1 })   -- e.g. an item quality colour
 
-corners: "sharp" (default) or "chamfer"; border = false draws the icon
-alone.
+corners: "chamfer" (default, the tooltip border's cut corners) or
+"sharp"; border = false draws the icon alone. Icons of game things
+(items, spells, quests) keep the chamfered border wherever they show: in
+lists, menus and tooltips alike. The border needs two cells (about 20 UI
+units at 1080p): smaller icons overlap their corners.
 
 symbol shows a baked symbol of Art/Symbols.tga instead of a texture, in
 finish "gold" (default) or "plain"; color tints it with a theme token (for
@@ -46,7 +49,7 @@ function Icon:OnCreate(parent, opts)
 	end
 	if opts.border ~= false then
 		self.box = self.context:Box(frame, {
-			corners = opts.corners or "sharp",
+			corners = opts.corners or "chamfer",
 			fill = false,
 			shadow = opts.shadow or false,
 			border = opts.borderColor or "border",

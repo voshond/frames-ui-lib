@@ -143,7 +143,7 @@ option.
 | ButtonSkin | `UI:ButtonSkin(TradeFrameTradeButton, { variant, size, height, width })`, then `:SetVariant(v)`, `:Release()`; a Button's look on an existing button (a UIPanelButtonTemplate). Its owner keeps its scripts, clicks, label, tooltip and other regions; only the stock art hides, and Release shows it again. Styling the same button again reuses its hooks and art |
 | CloseButton, CornerClose | `UI:CloseButton(parent, { target })` (a small square), `UI:CornerClose(card, { target })` (cut into the card's top-right corner by rails); `closable = true` on a Panel picks one |
 | Checkbox | `UI:Checkbox(parent, { label, checked, onChange })`, with Blizzard's addon-list tick (`checkmark-minimal`) |
-| Icon | `UI:Icon(parent, { texture, size, count, borderColor, tooltip })`, or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
+| Icon | `UI:Icon(parent, { texture, size, count, borderColor, corners, tooltip })` (chamfered border by default; at least 20 units for the whole border), or `{ symbol, finish, color, border = false }` for a baked symbol; `tooltip` is `{ hyperlink }`, `{ itemID }`, `{ spellID }`, `{ title, text }` or a `function(tooltip, icon)`, shown in GameTooltip on hover (`tooltipAnchor`), then `:SetTooltip(spec)` |
 | Badge | `UI:Badge(parent, { text, color, textColor, height, style })`, then `:SetText(text)`, `:SetColor(color, textColor)`; a small label on a bevelled fill with its corners cut by a pixel, as wide as its text: levels, counts, chain steps |
 | ProgressBar | `UI:ProgressBar(parent, { width, value, max, color, segments, milestones, text, thin })`, then `:SetValue(value, max)`, `:GetValue()`, `:SetColor(color)`, `:SetText(text)`, `:SetSegments(n)`, `:SetMilestones(list)`; the Slider's track, thin (18 texels) unless it shows text, filled by Blizzard's raid health bar texture, tinted (no StatusBar); `segments` divides it, `milestones` marks values and lights them once reached |
 | Input, SearchBox | `UI:Input(parent, { width, text, placeholder, onChange, onSubmit, onArrow, onEnter, onEscape })` (onEnter/onEscape returning false keep the field as it is), `UI:SearchBox(parent, { width, placeholder, scopes = { { value, label } }, scope, onChange, onScopeChange })`, then `:SetScope(v)`, `:GetScope()`; the scope picker is a compact Select in the field's right end, behind a divider |
@@ -308,9 +308,11 @@ header of its `level` or less. A left click on a header turns it, after
 A ContextMenu opens at the cursor or under an anchor, with submenus that
 open on hover. A click outside, Escape or a choice closes it. Each context
 has one menu: its frames and rows are made once and reused by every menu
-after. `checked = true` or `false` gives the menu a tick column; a
+after. Ticks and icons share one column left of the text: a ticked item
+shows its tick, any other its icon, in an Icon's chamfered border. A
 `checked` function is asked on every opening, and again after a
-`keepOpen` click.
+`keepOpen` click. Separators are rails, and a title stands on a rail with
+a halo, as a NavList header.
 
 A Diagram is a canvas of node frames the caller lays out (x, y, width and
 height in canvas units, y downwards) and binds. Links are elbows: down
