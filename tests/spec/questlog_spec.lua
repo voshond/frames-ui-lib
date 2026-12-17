@@ -607,8 +607,10 @@ describe("Nav rows in a VirtualList #components", function()
 		list.area:ScrollTo(0, true)
 		-- Back and forth: the rows show their own items again, unbound.
 		assert.equals(2, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(20, true) end))
+		-- A row showing its own item again, the one it showed at 41.
+		assert.equals(2, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(40, true) end))
 		-- A pooled row taking a new item: bound (in Rows), anchored, shown.
-		assert.equals(5, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(40, true) end))
+		assert.equals(5, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(60, true) end))
 	end)
 end)
 

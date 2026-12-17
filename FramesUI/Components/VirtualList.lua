@@ -207,9 +207,12 @@ function VirtualList:Refresh(offset, force)
 	if not force and first == self.first and last == self.last then return end
 	self.first, self.last = first, last
 	local indexOf = self.indexOf
-	for item, row in pairs(self.active) do
-		local index = indexOf[item]
-		if not index or index < first or index > last then self:Free(item, row) end
+	-- In creation order, not pairs(): the pool order decides which free row
+	-- a new item takes, and it must not change from one session to the next.
+	for _, row in ipairs(self.rows) do
+		local item = row.item
+		local index = item and indexOf[item]
+		if item and (not index or index < first or index > last) then self:Free(item, row) end
 	end
 	local heights = self.heights
 	for index = first, last do self:Place(shown[index], tops[index], heights[index]) end
