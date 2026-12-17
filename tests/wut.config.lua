@@ -2,6 +2,10 @@
 return {
 	specs = { { dir = "tests/spec/" } },
 	path = { "./tests/?.lua" },
+	proof = {
+		setup = "tests/proof/setup.lua",
+		scenarios = { "tests/proof/scenarios.lua" },
+	},
 	syntax = {
 		include = { "FramesUI", "FramesUI_Gallery" },
 		exclude = { "*/Libs/*" },

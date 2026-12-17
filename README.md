@@ -23,20 +23,50 @@ FramesUI/            the library; the only folder an addon embeds
 FramesUI_Gallery/    demo addon: /fui shows every piece and component
 symbols/             manifest.lua and the SVG sources of the baked symbols
 scripts/             generate-art.lua, bake-symbols.lua, install.sh, proof.sh, run-tests.sh,
+                     fetch-framesui.sh (addons copy it), release.sh,
                      performance-probe.lua
 tests/               specs and proof scenarios (wow-ui-testing)
 ```
 
 ## Embedding
 
-Copy `FramesUI/` into the addon, for example to `Libs/FramesUI/`, and load it
-before the addon's own files:
+Every addon embeds a tagged release the same way: a pin file, a fetch script
+and one line in the TOC. A FramesUI fix then reaches an addon with one pin
+bump.
 
-```
-## Interface: 16001
-Libs\FramesUI\lib.xml
-MyAddon.lua
-```
+1. Copy `scripts/fetch-framesui.sh` into the addon repository's `scripts/`.
+2. Write `.framesui-version` at the repository root: the release's full
+   commit SHA with its tag as a comment, then one line per folder to put
+   FramesUI in (default `Libs/FramesUI`). A repository with several addons
+   lists one folder per addon:
+
+   ```
+   53d7dbeba16af41182f8327e6f8e58a4b16be197 # v1.33.0
+   MyAddon/Libs/FramesUI
+   ```
+
+3. Git-ignore those folders and run `bash scripts/fetch-framesui.sh`. It
+   fetches the commit into each folder that is missing or stale.
+4. Load it before the addon's own files:
+
+   ```
+   ## Interface: 16001
+   Libs\FramesUI\lib.xml
+   MyAddon.lua
+   ```
+
+5. Run the fetch script before tests and packaging, so the release zip ships
+   FramesUI inside the addon. CI runs `bash scripts/fetch-framesui.sh --check`
+   after the fetch: it fails when a copy differs from the pin (another commit,
+   or an edited or added file).
+
+`FRAMES_UI_SRC=<frames-ui-lib checkout>` takes the commit from a local
+repository, to try unreleased work.
+
+Releases are tagged `v1.<MINOR>.<patch>`: `1` is the major version of
+`FramesUI-1.0`, `MINOR` the LibStub minor in `FramesUI/Core/Init.lua`.
+`bash scripts/release.sh` tags the head of `main` and makes the GitHub
+release; a change an addon can see raises `MINOR` first.
 
 Each addon makes its own context. The context holds the addon's theme, so
 addons that embed the library never share colours:
@@ -426,10 +456,10 @@ luajit scripts/bake-symbols.lua    # bake the symbols after changing symbols/man
 scripts/run-tests.sh               # specs (fetches wow-ui-testing into .wut/)
 luajit scripts/performance-probe.lua  # bytes, client calls and objects per operation, in the mock
 scripts/proof.sh                   # renders the gallery pages to .proof/index.html
+scripts/proof.sh diamonds --tree   # one page, with its frame tree (wowproof's render CLI)
 scripts/install.sh --host arch     # installs FramesUI_Gallery into the Forever client on arch
 ```
 
-The specs need LuaJIT. The proofs also need `rsvg-convert` and ImageMagick,
-and download Blizzard art into `.proof-art/`. They render at 1080p pixels, so
+The specs need LuaJIT. The proofs also need ImageMagick, and download Blizzard art into `.proof-art/`. They render at 1080p pixels, so
 one border texel is one proof pixel. In game, `/fui` opens the
 gallery, and `/fui compare` opens a page directly.
