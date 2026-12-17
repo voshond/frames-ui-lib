@@ -35,8 +35,7 @@
   ours). Build art from plain textures with texture coordinates.
 - Don't edit `FramesUI/Libs/` (vendored) or `.wut/` (fetched).
 - Visual changes: run `scripts/proof.sh` and look at the PNGs in `.proof/`.
-  Proof renders don't wrap text and don't draw an EditBox's text; the client
-  does.
+  Proof renders don't draw an EditBox's text; the client does.
 - Make border textures with `Pieces.Texture(host, layer)`: layers marked
   `top` go on the host's overlay frame, above its content.
 - Line art is sampled `NEAREST` (`Pieces.SetRail`): texels are whole pixels,
