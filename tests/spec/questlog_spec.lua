@@ -18,21 +18,24 @@ local function Label(UI, frame)
 	return text
 end
 
-local function Types()
+-- The widget types created from Mock.objects[first] on: Blizzard's own
+-- frames, loaded with the mock, come before.
+local function Types(first)
 	local types = {}
-	for _, object in ipairs(Mock.objects) do types[object.__type] = true end
+	for index = first, #Mock.objects do types[Mock.objects[index].__type] = true end
 	return types
 end
 
 describe("ProgressBar #components", function()
 	it("fills value / max of its track's fill, from textures only", function()
 		local _, UI = Setup()
+		local first = #Mock.objects + 1
 		local bar = UI:ProgressBar(UIParent, { width = 200, value = 3, max = 8 })
 		local inner = bar:InnerWidth()
 		assert.equals(200 - 2 * bar.box:GetInset(), inner)
 		assert.equals(inner * 3 / 8, State(bar.fill).width)
 		assert.same({ "TOPLEFT", bar.box.fill, "TOPLEFT", 0, 0 }, State(bar.fill).points[1])
-		assert.is_nil(Types().StatusBar)
+		assert.is_nil(Types(first).StatusBar)
 		bar:SetValue(10)
 		assert.equals(inner, State(bar.fill).width)
 		bar:SetValue(0)
