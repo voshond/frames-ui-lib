@@ -34,7 +34,10 @@
   and it caches texture conversions by file name (scripts/proof.sh clears
   ours). Build art from plain textures with texture coordinates.
 - Don't edit `FramesUI/Libs/` (vendored) or `.wut/` (fetched).
-- Visual changes: run `scripts/proof.sh` and look at the PNGs in `.proof/`.
+- Visual changes: run `scripts/proof.sh [names]` and look at the PNGs in
+  `.proof/`. It is wow-ui-testing's render CLI: `--tree` writes the frame
+  tree as text, `--debug` draws region borders and anchor points, `--at N`
+  renders N seconds of mock time later, `--list` names the scenarios.
   Proof renders don't draw an EditBox's text; the client does.
 - Make border textures with `Pieces.Texture(host, layer)`: layers marked
   `top` go on the host's overlay frame, above its content.
