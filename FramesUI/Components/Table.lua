@@ -432,13 +432,19 @@ function Table:CreateHeader(c)
 	header.menu = menu
 	menu:SetPoint("RIGHT", -4, 0)
 	menu:SetSize(28, 24)
-	menu.text = Label(menu)
-	menu.text:SetPoint("CENTER")
+	menu.glyph = menu:CreateTexture(nil, "ARTWORK")
+	menu.glyph:SetSize(18, 18)
+	menu.filter = menu:CreateTexture(nil, "ARTWORK")
+	menu.filter:SetSize(15, 15)
+	menu.filter:SetPoint("RIGHT")
+	FUI.Pieces.SetSymbol(menu.filter, "filter_alt", "plain")
+	menu.rank = Label(menu)
+	menu.rank:SetPoint("RIGHT", menu.glyph, "LEFT", 2, 0)
 	local function Open() self:Menu(c, header) end
 	for _, button in ipairs({ header, menu }) do
 		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		button:SetScript("OnEnter", function() menu.text:Show() end)
-		button:SetScript("OnLeave", function() menu.text:SetShown(header.active) end)
+		button:SetScript("OnEnter", function() menu.glyph:Show() end)
+		button:SetScript("OnLeave", function() menu.glyph:SetShown(header.sorted) end)
 	end
 	menu:SetScript("OnClick", Open)
 	header:SetScript("OnClick", function(_, button)
@@ -470,17 +476,29 @@ function Table:Headers()
 		h:SetShown(p ~= nil and self.opts.header ~= false)
 		h.rail:SetShown(p ~= nil and p.index < #self.layout)
 		if p then
-			local c, indicator = p.column, ""
+			local c, menu = p.column, h.menu
+			local filtered = self.prefs.filters[id] ~= nil
+			local symbol, rank
 			for i, rule in ipairs(self.prefs.sort) do
-				if rule.id == id then indicator = (rule.desc and "v" or "^") .. (#self.prefs.sort > 1 and i or "") end
+				if rule.id == id then
+					symbol = rule.desc and "keyboard_arrow_down" or "keyboard_arrow_up"
+					if #self.prefs.sort > 1 then rank = i end
+				end
 			end
-			if self.prefs.filters[id] ~= nil then indicator = indicator .. "*" end
-			h.active = indicator ~= ""
-			Paint(self.context, h.menu.text, "accent")
-			h.menu.text:SetText(h.active and indicator or "...")
-			h.menu.text:SetShown(h.active)
+			h.sorted = symbol ~= nil
+			local width = 22 + (filtered and 14 or 0) + (rank and 8 or 0)
+			menu:SetWidth(width)
+			menu.glyph:ClearAllPoints()
+			menu.glyph:SetPoint("RIGHT", filtered and -14 or 0, 0)
+			FUI.Pieces.SetSymbol(menu.glyph, symbol or "more_vert", "plain")
+			menu.glyph:SetVertexColor(self.context:ColorRGBA(symbol and "accent" or "heading"))
+			menu.glyph:SetShown(h.sorted)
+			menu.filter:SetVertexColor(self.context:ColorRGBA("accent"))
+			menu.filter:SetShown(filtered)
+			Paint(self.context, menu.rank, "accent")
+			menu.rank:SetText(rank and tostring(rank) or "")
 			Paint(self.context, h.label, "heading")
-			h.label:SetWidth(math.max(1, p.w - (c.icon and 62 or 38)))
+			h.label:SetWidth(math.max(1, p.w - width - (c.icon and 34 or 10)))
 			Place(h, self.pad + p.x, self.top, p.w, 28)
 			local rail = h.rail
 			local low, high = Limits(self.layout, p)
@@ -496,10 +514,13 @@ function Table:Layout()
 	self:StopDrag(false)
 	local pad = self.box and self.box:GetInset() + 3 or 0
 	local w = math.max(1, self.frame:GetWidth() - pad * 2)
-	self.pad, self.top = pad, pad + (self.search and 36 or 0)
+	self.pad, self.top = pad, pad
 	if self.search then
-		Place(self.search.frame, pad, pad, math.max(1, w - 112), 30)
-		Place(self.clear.frame, pad + w - 108, pad, 108, 30)
+		local height = self.clear:ControlHeight()
+		local width = self.clear:GetWidth()
+		Place(self.search.frame, pad, pad, math.max(1, w - width - 4), height)
+		Place(self.clear.frame, pad + w - width, pad, width, height)
+		self.top = pad + height + 6
 	end
 	local y = self.top + (self.opts.header == false and 0 or 28)
 	local height = math.max(1, self.frame:GetHeight() - pad - y - (self.opts.footer and 26 or 0))
@@ -676,7 +697,7 @@ function Table:OnCreate(parent, opts)
 		self.search = ui:Input(self.frame, { placeholder = "Search", onChange = function(_, _, user)
 			if user then self:Delay(Search) end
 		end })
-		self.clear = ui:Button(self.frame, { text = "Clear filters", onClick = function() self:ClearFilters() end })
+		self.clear = ui:Button(self.frame, { width = 108, text = "Clear filters", onClick = function() self:ClearFilters() end })
 	end
 	self:CreateEditor()
 	for _, c in ipairs(self.columns) do
