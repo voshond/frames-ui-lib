@@ -1179,3 +1179,127 @@ describe("Row beams #components", function()
 		assert.is_false(row.wash:IsShown())
 	end)
 end)
+
+describe("QuestRow #components", function()
+	local YELLOW = { 1, 0.82, 0, 1 }
+	local MEMBER = { texture = 132320, texCoord = { 0, 0.25, 0, 0.25 } }
+
+	local function Quest(fields)
+		local quest = {
+			type = "quest", title = "Westfall Stew", level = 14, color = YELLOW, chain = "2/5", checked = true,
+			objectives = { { text = "Meat: 4/6", have = 4, need = 6 }, { text = "Find Salma" } },
+			rewards = { { texture = 134400, count = 5 }, { texture = 134401 } }, xp = 450, money = "25s",
+		}
+		for key, value in pairs(fields or {}) do quest[key] = value end
+		return quest
+	end
+
+	local function QuestLog(UI, items, opts)
+		local questRow = UI:QuestRow(opts)
+		local list = UI:VirtualList(UIParent, { width = 300, height = 400, rowTypes = { quest = questRow }, items = items })
+		return list, questRow
+	end
+
+	it("is as tall as its title, its objectives, its foot and the gap", function()
+		local _, UI = Setup()
+		assert.equals(22 + 2 * 17 + 22 + 8, UI:QuestRowHeight(Quest()))
+		assert.equals(22 + 8, UI:QuestRowHeight({ title = "Bare" }))
+		assert.equals(22 + 22 + 8, UI:QuestRowHeight({ title = "Party", party = { MEMBER } }))
+		local items = { Quest() }
+		local list = QuestLog(UI, items)
+		assert.equals(22 + 2 * 17 + 22 + 8, State(list:GetRow(items[1])).height)
+	end)
+
+	it("shows the level pill, the chain, a bar for a counted objective and the foot", function()
+		local _, UI = Setup()
+		local items = { Quest() }
+		local list = QuestLog(UI, items)
+		local row = list:GetRow(items[1])
+		assert.equals("14", row.level:GetText())
+		assert.same(YELLOW, State(row.level.middle).vertexColor)
+		assert.equals("2/5", row.chain:GetText())
+		assert.equals("Westfall Stew", row.title:GetText())
+		assert.is_false(State(row.tick).shown)
+		assert.is_true(row.check:GetChecked())
+		local counted, plain = row.lines[1], row.lines[2]
+		assert.same({ 4, 6 }, { counted.bar:GetValue() })
+		assert.equals(32 + 72 + 6, counted.x)
+		assert.is_nil(plain.bar)
+		assert.equals(32, plain.x)
+		assert.equals(2, #row.rewards)
+		assert.equals("450 XP", row.xp.fs:GetText())
+		assert.equals("25s", row.money.fs:GetText())
+		assert.same(UI.theme.colors.experience, State(row.xp.fs).textColor)
+	end)
+
+	it("ticks a done quest in the pill's place, its lines in the success colour", function()
+		local _, UI = Setup()
+		local items = { Quest({ done = true, objectives = { { text = "Ready to turn in" } } }) }
+		local list = QuestLog(UI, items)
+		local row = list:GetRow(items[1])
+		assert.is_true(State(row.tick).shown)
+		assert.is_false(State(row.level:GetFrame()).shown)
+		assert.same({ "LEFT", row.tick, "RIGHT", 5, 0 }, State(row.title).points[1])
+		assert.same(UI.theme.colors.success, State(row.lines[1].fs).textColor)
+	end)
+
+	it("makes no client call binding the same quest again, and few for another", function()
+		local _, UI = Setup()
+		local items = { Quest(), Quest({ title = "Red Leather Bandanas", level = 15,
+			objectives = { { text = "Bandana: 9/15", have = 9, need = 15 }, { text = "Find Salma" } } }) }
+		local list, questRow = QuestLog(UI, { items[1] })
+		local row = list:GetRow(items[1])
+		local function Bind(item) return Helpers.CountClientCalls("FramesUI/", function() questRow.bind(row, item, list) end) end
+		assert.equals(0, Bind(items[1]))
+		-- Its title, the level pill's text and size, the chain pill hidden,
+		-- the title's anchors, the bar's segments and value, the first line's
+		-- words: nothing that stayed the same.
+		items[2].chain = nil
+		assert.equals(31, Bind(items[2]))
+		assert.equals(0, Bind(items[2]))
+	end)
+
+	it("paints a deferred party later, right to left", function()
+		local _, UI = Setup()
+		local defer = true
+		local items = { Quest({ party = { MEMBER, MEMBER } }) }
+		local list, questRow = QuestLog(UI, items, { deferParty = function() return defer end })
+		local row = list:GetRow(items[1])
+		assert.is_true(row.partyPending)
+		assert.equals(0, #row.members)
+		assert.is_true(questRow.PaintParty(row))
+		assert.equals(2, #row.members)
+		assert.is_false(questRow.PaintParty(row))
+		local first, second = State(row.members[1]:GetFrame()).points[1], State(row.members[2]:GetFrame()).points[1]
+		assert.equals(-8, first[4])
+		assert.equals(-8 - 18, second[4])
+		assert.equals(132320, State(row.members[1].texture).texture)
+	end)
+
+	it("calls the reward hooks with the item and the reward, and forwards a click to the list", function()
+		local _, UI = Setup()
+		local tooltip = Helpers.StubTooltip()
+		local entered, clicked
+		local items = { Quest({ rewards = { { texture = 134400, tooltip = { itemID = 2589 } } } }) }
+		local list = QuestLog(UI, items, {})
+		list.opts.onClick = function(_, item, _, button) clicked = { item, button } end
+		local frame = list:GetRow(items[1]).rewards[1]:GetFrame()
+		frame:RunScript("OnEnter")
+		assert.same({ "SetItemByID", 2589 }, tooltip.calls[2])
+		frame:RunScript("OnMouseUp", "LeftButton")
+		assert.same({ items[1], "LeftButton" }, clicked)
+		local hooked = QuestLog(UI, items, { onRewardEnter = function(_, item, reward) entered = { item, reward } end })
+		hooked:GetRow(items[1]).rewards[1]:GetFrame():RunScript("OnEnter")
+		assert.same({ items[1], items[1].rewards[1] }, entered)
+	end)
+
+	it("sets its fonts and colours again on a theme change", function()
+		local _, UI = Setup()
+		local items = { Quest() }
+		local list = QuestLog(UI, items)
+		local row = list:GetRow(items[1])
+		UI:SetTheme({ preset = "gold" })
+		assert.same(UI.theme.colors.experience, State(row.xp.fs).textColor)
+		assert.same(UI.theme.colors.questObjective, State(row.lines[2].fs).textColor)
+	end)
+end)

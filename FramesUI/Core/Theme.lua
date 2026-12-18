@@ -54,6 +54,10 @@ Theme.defaults = {
 		danger = { 1, 0.35, 0.3, 1 },
 		-- Done: a full progress bar, a finished step.
 		success = { 0.3, 0.75, 0.35, 1 },
+		-- A quest's objective lines, and the experience it gives (the
+		-- blue of Blizzard's experience bar).
+		questObjective = { 0.8, 0.8, 0.8, 1 },
+		experience = { 0.6, 0.6, 1, 1 },
 		-- A Toggle's track: green when on, red when off.
 		toggleOn = { 0.2, 0.52, 0.27, 1 },
 		toggleOnHover = { 0.25, 0.61, 0.32, 1 },
@@ -260,6 +264,9 @@ Theme.defaults = {
 	},
 	-- A Badge: its fill and text when the caller gives none.
 	badge = { fill = "surfaceHover", text = "heading" },
+	-- A QuestRow: the title without a colour of the item's, an objective's
+	-- words, a done quest's lines and tick, the experience and the money.
+	quest = { title = "text", objective = "questObjective", done = "success", xp = "experience", money = "heading" },
 	-- A Diagram: its background (transparent: what it sits on shows), the
 	-- links between nodes (line) and the shadow tier on both sides of them,
 	-- and the nodes' boxes: at rest, under the mouse, and chosen (also a
