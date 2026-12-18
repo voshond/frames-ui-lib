@@ -46,14 +46,14 @@ local TIERS = {
 	{ name = "outer", peak = 0.6, reach = 8 },
 	-- Only outside a box: a glow showing through a translucent fill would
 	-- draw a second band inside the border.
-	{ name = "glow", peak = 0.7, reach = 7, outside = true },
+	{ name = "glow", peak = 0.7, reach = 7, glow = true, outside = true },
 	-- Only inside a box: a soft bevel under the line, over the fill.
 	{ name = "inset", peak = 0.5, reach = 4, inside = true },
 	-- A narrow core and a diffuse band. Keep both inside the cell so
 	-- adjoining corners and strips never cast light onto each other.
 	{ name = "light", peak = 0.52, spread = 6, core = 0.54, coreReach = 1.25, reach = 11.5, inside = true },
-	{ name = "glowInner", peak = 0.7, reach = 7, glowInner = true },
-	{ name = "glowBoth", peak = 0.7, reach = 7 },
+	{ name = "glowInner", peak = 0.7, reach = 7, glow = true, glowInner = true },
+	{ name = "glowBoth", peak = 0.7, reach = 7, glow = true },
 }
 
 local DIRECTIONS = {
@@ -426,6 +426,20 @@ local function DrawShadow(shape, tier)
 		local horizontal = shape.arms.E or shape.arms.W
 		boundary = horizontal and { N = 3 } or { W = 3 }
 	end
+	-- A chamfer's inner step is opaque line too. Glows light it like the rest
+	-- of the line, or it draws a dark (glow) or bright (glowInner) diagonal
+	-- over the corner.
+	local step = tier.glow and shape.inner and Polyline(shape.inner)
+	if step then
+		for _, s in ipairs(step) do segments[#segments + 1] = s end
+	end
+	local function OnStep(x, y)
+		if not step then return false end
+		for _, s in ipairs(step) do
+			if Distance(x, y, s[1], s[2], s[3], s[4]) < 0.5 then return true end
+		end
+		return false
+	end
 	local texels = {}
 	for sy = 0, SHADOW_CELL - 1 do
 		for sx = 0, SHADOW_CELL - 1 do
@@ -433,9 +447,9 @@ local function DrawShadow(shape, tier)
 			local alpha = 0
 			local skip
 			if tier.outside then
-				skip = boundary and not Outside(boundary, x, y)
+				skip = boundary and not Outside(boundary, x, y) and not OnStep(x, y)
 			elseif tier.glowInner then
-				skip = not boundary or Outside(boundary, x, y)
+				skip = not boundary or Outside(boundary, x, y) or OnStep(x, y)
 			elseif tier.inside then
 				-- Box pieces only, and only their inside, past the line.
 				skip = not shape.outside or Outside(shape.outside, x, y)

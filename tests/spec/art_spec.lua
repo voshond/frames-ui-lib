@@ -194,6 +194,42 @@ describe("Generated border art #art", function()
 		end
 	end)
 
+	it("glows a chamfer's whole line, inner step included, so no line crosses the corner", function()
+		local atlas = LoadAtlas()
+		local _, _, shadows = ReadTga(Helpers.ReadFile("FramesUI/Art/Shadows.tga"))
+		local span = atlas.cell + 2 * atlas.pad
+		local function Alpha(tier, name, x, y)
+			local cell = atlas.shadows.tiers[tier][name]
+			return select(2, shadows(cell[1] * span + atlas.pad + x, cell[2] * span + atlas.pad + y))
+		end
+		local peak = Alpha("glow", "strip.v3", 3, 8)
+		assert.is_true(peak > 0)
+		-- Distances to mirrored lines round a texel either way.
+		local function Peak(alpha, message)
+			assert.is_true(math.abs(alpha - peak) <= 1, string.format("%s: expected %d, got %d", message, peak, alpha))
+		end
+		local checked = 0
+		for name in pairs(atlas.shadows.tiers.glow) do
+			if name:match("chamfer") then
+				local line = RailCell(name)
+				for y = 1, 14 do
+					for x = 1, 14 do
+						if select(2, line(x, y)) == 255 then
+							local at = string.format("%s texel %d,%d", name, x, y)
+							Peak(Alpha("glow", name, x, y), "glow " .. at)
+							Peak(Alpha("glowBoth", name, x, y), "glowBoth " .. at)
+							assert.equals(0, Alpha("glowInner", name, x, y), "glowInner " .. at)
+							checked = checked + 1
+						end
+					end
+				end
+			end
+		end
+		assert.is_true(checked > 0)
+		-- glowInner starts right behind the step, as bright as behind a wall.
+		assert.is_true(Alpha("glowInner", "chamfer.tl", 5, 5) >= Alpha("glowInner", "strip.v3", 4, 8))
+	end)
+
 	it("turns a side tab's bottom line down into the wall it stands on", function()
 		-- join.se: from the east at the tab's bottom line (texel 12) down the
 		-- right wall (texel 12); join.sw mirrors it onto a left wall.
