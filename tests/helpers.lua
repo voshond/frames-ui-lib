@@ -170,6 +170,51 @@ function Helpers.LoadGallery()
 	return ns
 end
 
+--[[
+Secret values as the restricted client hands them out (wowmock's fakes: no
+arithmetic, no comparison; issecretvalue knows them). Specs pass them where
+the client may: a curve colour, an engine-given size, a scale.
+]]
+Helpers.Secret = Mock.Secret
+Helpers.IsSecret = Mock.IsSecret
+
+-- r, g, b, a as four secrets, like a colour curve result in combat.
+function Helpers.SecretColor(r, g, b, a)
+	return Mock.Secret(r), Mock.Secret(g), Mock.Secret(b), Mock.Secret(a or 1)
+end
+
+-- A size the engine gives `frame` (anchoring to a secret-sized region).
+function Helpers.SetSecretSize(frame, width, height)
+	Mock.SetEngineSize(frame, Mock.Secret(width), Mock.Secret(height))
+end
+
+-- A secret scale on `frame`: GetScale and the effective scale of everything
+-- below it refuse arithmetic.
+function Helpers.SetSecretScale(frame, scale)
+	frame.__state.scale = Mock.Secret(scale)
+end
+
+--[[
+Combat lockdown on or off, with the event the client fires. In lockdown
+the mock drops protected calls on protected frames and logs them in
+Mock.blockedCalls.
+]]
+function Helpers.SetCombat(on)
+	Mock.inCombat = on
+	Mock.FireEvent(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+end
+
+-- Runs `run` in lockdown and leaves it after (also when `run` fails).
+-- Returns the protected calls the client would have dropped.
+function Helpers.InCombat(run)
+	Mock.blockedCalls = {}
+	Helpers.SetCombat(true)
+	local ok, err = pcall(run)
+	Helpers.SetCombat(false)
+	assert(ok, err)
+	return Mock.blockedCalls
+end
+
 -- Every texture region created on a frame (in creation order).
 function Helpers.Textures(frame)
 	local textures = {}
