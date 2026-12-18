@@ -242,6 +242,26 @@ function Helpers.CountFrameCalls(run)
 	return made, levels
 end
 
+-- Bytes of Lua memory `run` allocates, with the collector stopped and the
+-- JIT off: trace recording allocates on its own now and then.
+function Helpers.Allocated(run)
+	if jit then jit.off() end
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	run()
+	local after = collectgarbage("count")
+	collectgarbage("restart")
+	if jit then jit.on() end
+	return (after - before) * 1024
+end
+
+-- A glow texture's drawn strength: its vertex alpha (the colour) times its
+-- own alpha (the glow's opacity).
+function Helpers.GlowAlpha(glow)
+	return glow.__state.vertexColor[4] * (glow.__state.alpha or 1)
+end
+
 -- Every texture region created on a frame (in creation order).
 function Helpers.Textures(frame)
 	local textures = {}

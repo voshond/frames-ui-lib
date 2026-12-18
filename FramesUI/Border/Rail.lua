@@ -185,6 +185,7 @@ function Rail:ApplyLight(names, texel)
 end
 
 Rail.SetGlow = Pieces.SetGlow
+Rail.SetGlowColor = Pieces.SetGlowColor
 Rail.SetGlowMix = Pieces.SetGlowMix
 Rail.ApplyGlow = Pieces.ApplyGlow
 

@@ -25,6 +25,9 @@ tooltip border's line and halo, on whole pixels.
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
+	box:SetGlowColor(r, g, b, a)                    -- raw colours, also secret ones (see below)
+	box:SetBorderColorRGBA(r, g, b, a)
+	box:SetFillColorRGBA(r, g, b, a)
 	box:SetHoverHalo(true)                         -- with hoverHalo = { style = "wide", intensity = 0.4 }
 	box:SetLight(true, "accent")                    -- light running inside the lines
 
@@ -116,7 +119,7 @@ function Box:New(context, host, opts)
 	local box = setmetatable({
 		context = context, host = host, opts = opts or {}, id = nextId,
 		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {}, lights = {},
-		notches = {}, notched = {},
+		notches = {}, notched = {}, raw = {}, rawColors = { border = {}, fill = {} },
 	}, self)
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
@@ -445,6 +448,7 @@ function Box:ApplyInset()
 end
 
 Box.SetGlow = Pieces.SetGlow
+Box.SetGlowColor = Pieces.SetGlowColor
 Box.SetGlowMix = Pieces.SetGlowMix
 Box.PlaceGlow = Pieces.PlaceGlow
 Box.ApplyGlow = Pieces.ApplyGlow
@@ -571,21 +575,53 @@ function Box:ApplyLight()
 end
 
 function Box:ApplyColors()
-	local context, instant = self.context, self.opts.instant
-	Motion.Color(context, self.host, self.channels.border, context:Color(self.borderToken), self.writeBorder, instant)
-	if self.fillToken then
+	local context, instant, raw = self.context, self.opts.instant, self.raw
+	if raw.border then
+		local color = raw.border
+		self.writeBorder(color[1], color[2], color[3], color[4])
+	else
+		Motion.Color(context, self.host, self.channels.border, context:Color(self.borderToken), self.writeBorder, instant)
+	end
+	if raw.fill then
+		local color = raw.fill
+		self.writeFill(color[1], color[2], color[3], color[4])
+	elseif self.fillToken then
 		Motion.Color(context, self.host, self.channels.fill, context:Color(self.fillToken), self.writeFill, instant)
 	end
 end
 
 -- New fill and line colours (tokens or colour tables), animated where motion
--- is on. fill false keeps the current fill token.
+-- is on. fill false keeps the current fill token. Ends a raw colour.
 function Box:SetColors(fill, border)
-	if (not fill or fill == self.fillToken) and (not border or border == self.borderToken) then return end
-	if fill then self.fillToken = fill end
-	if border then self.borderToken = border end
+	local raw = self.raw
+	if (not fill or (fill == self.fillToken and not raw.fill))
+		and (not border or (border == self.borderToken and not raw.border)) then return end
+	if fill then self.fillToken, raw.fill = fill, nil end
+	if border then self.borderToken, raw.border = border, nil end
 	if self.released then return end
 	self:ApplyColors()
+end
+
+--[[
+Raw colours: r, g, b, a straight onto the lines' or the fill's vertex
+colours, as the client hands them out (secret in combat): no token,
+comparison, clamp or Motion. They stay over theme changes until SetColors
+sets a token for that part. Use them on an instant box: a running colour
+tween would write over them.
+]]
+local function SetRaw(box, part, write, r, g, b, a)
+	local color = box.rawColors[part]
+	color[1], color[2], color[3], color[4] = r, g, b, a
+	box.raw[part] = color
+	write(r, g, b, a)
+end
+
+function Box:SetBorderColorRGBA(r, g, b, a)
+	SetRaw(self, "border", self.writeBorder, r, g, b, a)
+end
+
+function Box:SetFillColorRGBA(r, g, b, a)
+	SetRaw(self, "fill", self.writeFill, r, g, b, a)
 end
 
 function Box:SetShown(shown)

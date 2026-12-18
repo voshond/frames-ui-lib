@@ -311,14 +311,14 @@ describe("Border boxes #border", function()
 			local function Unexpected() error("tint changed layout") end
 			owner.Apply, owner.GetMetrics = Unexpected, Unexpected
 			for _, glow in pairs(owner.glows) do
-				assert.equals(0, State(glow).vertexColor[4])
+				assert.equals(0, Helpers.GlowAlpha(glow))
 				glow.SetPoint, glow.ClearAllPoints, glow.SetTexCoord = Unexpected, Unexpected, Unexpected
 			end
 			owner:SetGlow(true, "border", "inner", 0.8)
 			for _, glow in pairs(owner.glows) do
 				local color = UI:Color("border")
 				assert.equals(color[1], State(glow).vertexColor[1])
-				Near((color[4] or 1) * 0.8, State(glow).vertexColor[4])
+				Near((color[4] or 1) * 0.8, Helpers.GlowAlpha(glow))
 			end
 		end
 	end)
@@ -339,13 +339,13 @@ describe("Border boxes #border", function()
 				end
 			end
 			owner:SetGlowMix(true, "accent", 0.25, 1)
-			for _, glow in pairs(owner.glows) do Near(1, State(glow).vertexColor[4]) end
-			for _, glow in pairs(owner.innerGlow.glows) do Near(0.25, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.glows) do Near(1, Helpers.GlowAlpha(glow)) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0.25, Helpers.GlowAlpha(glow)) end
 			owner:SetGlowMix(true, "accent", 1, 0)
-			for _, glow in pairs(owner.glows) do Near(0, State(glow).vertexColor[4]) end
-			for _, glow in pairs(owner.innerGlow.glows) do Near(1, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.glows) do Near(0, Helpers.GlowAlpha(glow)) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(1, Helpers.GlowAlpha(glow)) end
 			owner:SetGlow(true, "accent", "outer", 1)
-			for _, glow in pairs(owner.innerGlow.glows) do Near(0, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0, Helpers.GlowAlpha(glow)) end
 			owner:SetShown(false)
 			for _, glow in pairs(owner.innerGlow.glows) do assert.is_false(State(glow).shown) end
 		end
@@ -392,7 +392,7 @@ describe("Border boxes #border", function()
 		assert.is_true(State(strip).shown)
 		rail:SetGlow(true)
 		assert.equals(outer, State(strip).texCoords[3])
-		assert.equals(UI.theme.glow.opacity, State(strip).vertexColor[4])
+		Near(UI.theme.glow.opacity, Helpers.GlowAlpha(strip))
 		rail:Release()
 		assert.is_false(State(strip).shown)
 	end)

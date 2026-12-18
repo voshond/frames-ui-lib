@@ -172,3 +172,78 @@ describe("A caller's overlay on a protected host #secret", function()
 		assert.same({ 0, 1 }, { Helpers.CountFrameCalls(function() own:SetFrameLevel(5) end) })
 	end)
 end)
+
+describe("Raw colours #secret", function()
+	local function Setup()
+		local FUI = Helpers.LoadLibrary()
+		local UI = FUI:New("Host")
+		local frame = CreateFrame("Frame", nil, UIParent)
+		frame:SetSize(120, 40)
+		local box = UI:Box(frame, { instant = true, overlay = false })
+		box:SetGlow(true, "accent")
+		return FUI, UI, box
+	end
+
+	-- Counts SetVertexColor on `textures` without the mock's own call log.
+	local function CountTints(textures, run)
+		local count = 0
+		local function Tint() count = count + 1 end
+		for _, texture in pairs(textures) do rawset(texture, "SetVertexColor", Tint) end
+		run()
+		for _, texture in pairs(textures) do rawset(texture, "SetVertexColor", nil) end
+		return count
+	end
+
+	it("takes a secret glow colour in lockdown: 8 tints, no garbage, no token or Motion", function()
+		local FUI, UI, box = Setup()
+		local r, g, b, a = Helpers.SecretColor(1, 0.2, 0, 1)
+		local color, motion = UI.Color, FUI.Motion.Color
+		local function Refused() error("raw setter used a token or Motion") end
+		local tints, garbage
+		local blocked = Helpers.InCombat(function()
+			UI.Color, FUI.Motion.Color = Refused, Refused
+			box:SetGlowColor(r, g, b, a)
+			tints = CountTints(box.glows, function()
+				garbage = Helpers.Allocated(function() box:SetGlowColor(r, g, b, a) end)
+			end)
+			UI.Color, FUI.Motion.Color = color, motion
+		end)
+		assert.equals(0, #blocked)
+		assert.equals(8, tints)
+		assert.equals(0, garbage)
+		for _, glow in pairs(box.glows) do
+			assert.is_true(Helpers.IsSecret(glow.__state.vertexColor[4]))
+			assert.equals(UI.theme.glow.opacity, glow.__state.alpha)
+		end
+	end)
+
+	it("takes secret line and fill colours and keeps them over a theme change", function()
+		local _, UI, box = Setup()
+		Helpers.InCombat(function()
+			box:SetBorderColorRGBA(Helpers.SecretColor(1, 0, 0, 1))
+			box:SetFillColorRGBA(Helpers.SecretColor(0, 0, 0, 0.8))
+			UI:SetTheme({ preset = "gold" })
+		end)
+		assert.is_true(Helpers.IsSecret(box.corners.tl.__state.vertexColor[1]))
+		assert.is_true(Helpers.IsSecret(box.edges.top.__state.vertexColor[4]))
+		assert.is_true(Helpers.IsSecret(box.fill.__state.vertexColor[4]))
+		assert.is_false(Helpers.IsSecret(select(2, next(box.glows)).__state.vertexColor[4]))
+
+		box:SetColors("panel", "border")
+		assert.same(UI.theme.colors.border, box.corners.tl.__state.vertexColor)
+		assert.same(UI.theme.colors.panel, box.fill.__state.vertexColor)
+	end)
+
+	it("keeps a raw glow colour on the mixed glow and over Apply until SetGlow", function()
+		local _, UI, box = Setup()
+		box:SetGlowMix(true, "accent", 0.5, 1)
+		box:SetGlowColor(Helpers.SecretColor(0, 1, 0, 1))
+		box:Apply()
+		for _, list in ipairs({ box.glows, box.innerGlow.glows }) do
+			for _, glow in pairs(list) do assert.is_true(Helpers.IsSecret(glow.__state.vertexColor[2])) end
+		end
+		for _, glow in pairs(box.innerGlow.glows) do assert.equals(0.5, glow.__state.alpha) end
+		box:SetGlow(true, "accent")
+		for _, glow in pairs(box.glows) do assert.same(UI.theme.colors.accent[1], glow.__state.vertexColor[1]) end
+	end)
+end)
