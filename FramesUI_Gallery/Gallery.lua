@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 --[[
 The FramesUI gallery: every border piece and component, in game. /fui
-opens it; /fui <page> opens a page (pieces, compare, components, choices, windows,
+opens it; /fui <page> opens a page (pieces, compare, components, fields, choices, windows,
 layout, sketch, glow, symbols, settings, quests).
 Pages build the first time they show.
 ]]

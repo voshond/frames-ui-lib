@@ -209,3 +209,30 @@ local function Build(UI, page)
 end
 
 ns.Gallery:AddPage("components", "Components", Build)
+
+local ITEMS = {
+	{ id = 2770, name = "Copper Ore", icon = ICONS[6][1] },
+	{ id = 2840, name = "Copper Bar", icon = 133216 },
+	{ id = 14047, name = "Runecloth", icon = 132903 },
+}
+
+local function FieldsPage(UI, page)
+	Section(UI, page, "Item search", 0, 0)
+	local selected = UI:ItemSearch(page, { width = 270, items = ITEMS, item = ITEMS[1] })
+	selected:SetPoint("TOPLEFT", 0, -32)
+	local search = UI:ItemSearch(page, { width = 270, items = ITEMS })
+	search:SetPoint("TOPLEFT", 0, -74)
+	ns.Gallery.itemSearch = search
+	Section(UI, page, "Units", 310, 0)
+	for i, unit in ipairs({ "gold", "silver", "copper", "seconds" }) do
+		local field = UI:Input(page, { width = 160, unit = unit, numeric = true, placeholder = "0" })
+		field:SetPoint("TOPLEFT", 310, -32 - (i - 1) * 42)
+	end
+	Section(UI, page, "Switch sizes", 510, 0)
+	for i, size in ipairs({ "sm", "md", "lg", "xl" }) do
+		local toggle = UI:Toggle(page, { size = size, label = size, value = i % 2 == 0 })
+		toggle:SetPoint("TOPLEFT", 510, -32 - (i - 1) * 42)
+	end
+end
+
+ns.Gallery:AddPage("fields", "Fields", FieldsPage)

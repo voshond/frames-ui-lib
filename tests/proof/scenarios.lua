@@ -15,6 +15,16 @@ local function Page(key, preset)
 	end
 end
 
+local function ItemMatches()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("fields")
+	local search = ns.Gallery.itemSearch
+	search.edit:RunScript("OnEditFocusGained")
+	search:SetText("Copper")
+	search.edit:RunScript("OnTextChanged", true)
+	return ns.Gallery.window:GetFrame()
+end
+
 -- The Components page with the multiple-choice Select open.
 local function SelectOpen()
 	local ns = Helpers.LoadGallery()
@@ -358,6 +368,8 @@ return {
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components", build = Page("components"), options = { pad = 24, scale = SCALE } },
+	{ name = "item-matches", build = ItemMatches, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-fields", build = Page("fields"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-choices", build = Page("choices"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-choices-gold", build = Page("choices", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-choices-bagsmith", build = Page("choices", "bagsmith"), options = { pad = 24, scale = SCALE } },
