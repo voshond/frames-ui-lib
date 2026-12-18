@@ -20,9 +20,13 @@ A button's click closes the modal unless its onClick returns false.
 Escape and the close button close it too; closable = false drops the close
 button. The bottom section has no rail and no fill of its own: the
 content's padding is the only gap above its buttons. The modal is in the
-DIALOG strata, over other
-windows, and doesn't dim the screen. Panel options (movable, padding,
+DIALOG strata, over other windows. Panel options (movable, padding,
 height) work as on a Panel.
+
+scrim = true dims the screen behind it and takes the clicks there; a
+colour (a token or { r, g, b, a }) replaces the default black at 0.6.
+scrimCloses = true closes the modal on a click on the scrim. The scrim
+fades in and out with the modal.
 
 Where motion is on, it rises into place as it fades in, and fades back
 down when it closes. Opening it while it fades out turns it around.
@@ -38,6 +42,7 @@ local BUTTONS = { "primary", "secondary" }
 -- Where it comes from and goes to: a little below, faded out. Not a scale,
 -- which would also scale a moved modal's offset from the screen's corner.
 local AWAY = "below"
+local SCRIM = { 0, 0, 0, 0.6 }
 
 function Modal:OnCreate(parent, opts)
 	if opts.closable == nil then opts.closable = true end
@@ -64,6 +69,8 @@ function Modal:OnCreate(parent, opts)
 		if not self.released then self:Apply() end
 	end)
 
+	if opts.scrim then self:CreateScrim(frame) end
+
 	self.footer = CreateFrame("Frame", nil, frame)
 	if opts.text then
 		self.paragraph = self.context:Paragraph(self.content, { text = opts.text, style = "body" })
@@ -84,8 +91,28 @@ function Modal:OnCreate(parent, opts)
 	end
 end
 
+-- A full-screen layer under the modal, in its strata: it dims what is
+-- behind and keeps clicks from reaching it.
+function Modal:CreateScrim(frame)
+	local scrim = CreateFrame("Button", nil, UIParent)
+	scrim:SetAllPoints(UIParent)
+	scrim:SetFrameStrata("DIALOG")
+	scrim:EnableMouse(true)
+	scrim:RegisterForClicks("AnyUp")
+	scrim:SetScript("OnClick", function()
+		if self.opts.scrimCloses then self:Close() end
+	end)
+	scrim:Hide()
+	self.scrim = scrim
+	self.scrimFill = scrim:CreateTexture(nil, "BACKGROUND")
+	self.scrimFill:SetAllPoints()
+end
+
 function Modal:OnApply(theme)
 	local frame, opts = self.frame, self.opts
+	if self.scrimFill then
+		self.scrimFill:SetColorTexture(self.context:ColorRGBA(opts.scrim == true and SCRIM or opts.scrim))
+	end
 	local padding = self.context:Spacing(opts.padding or "lg")
 	-- The buttons and the padding under them; the content's own padding is
 	-- the gap above.
@@ -121,14 +148,22 @@ end
 
 function Modal:Open()
 	self.open = true
+	if self.scrim then
+		Motion.Show(self.scrim)
+		self.scrim:Raise()
+	end
 	Motion.Show(self.frame, AWAY)
 	self.frame:Raise()
+	-- Over its scrim, whatever the other dialogs' levels left it at.
+	local scrimLevel = self.scrim and self.scrim:GetFrameLevel()
+	if scrimLevel and self.frame:GetFrameLevel() <= scrimLevel then self.frame:SetFrameLevel(scrimLevel + 1) end
 end
 
 function Modal:Close()
 	if not self.open then return end
 	self.open = false
 	Motion.Hide(self.context, self.frame, AWAY)
+	if self.scrim then Motion.Hide(self.context, self.scrim) end
 	if self.onClosed then self.onClosed(self) end
 end
 
@@ -145,5 +180,9 @@ function Modal:OnRelease()
 	Panel.OnRelease(self)
 	for _, button in pairs(self.buttons) do button:Release() end
 	if self.paragraph then self.paragraph:Release() end
+	if self.scrim then
+		self.scrim:SetScript("OnClick", nil)
+		self.scrim:Hide()
+	end
 	self.onClosed = nil
 end

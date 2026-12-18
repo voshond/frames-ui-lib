@@ -12,6 +12,7 @@ Pages\Compare.lua
 Pages\Components.lua
 Pages\Choices.lua
 Pages\Windows.lua
+Pages\ActionSlot.lua
 Pages\Layout.lua
 Pages\Sketch.lua
 Pages\Glow.lua

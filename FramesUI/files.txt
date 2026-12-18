@@ -43,4 +43,5 @@ Components/VirtualList.lua
 Components/Rows.lua
 Components/ContextMenu.lua
 Components/Diagram.lua
+Components/ActionSlot.lua
 Core/Finish.lua
