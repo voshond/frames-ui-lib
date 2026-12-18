@@ -109,20 +109,37 @@ function Pieces.Overlay(host)
 end
 
 --[[
-flat: layers marked `top` go on the host itself, in its OVERLAY draw layer
-(same sublevels), instead of on an overlay frame. That is one frame less,
-for a host whose content is only its own textures under OVERLAY (an aura
-icon): child frames of the host would draw over the lines.
+overlay (a box's or rail's opts.overlay) says where layers marked `top` go:
+
+- nil or true: the host's overlay frame (Pieces.Overlay), made and levelled
+  here.
+- false: the host itself, in its OVERLAY draw layer (same sublevels). One
+  frame less, for a host whose content is only its own textures under
+  OVERLAY (an aura icon): child frames of the host would draw over the lines.
+- a frame: the caller's own overlay, made and levelled by the caller above
+  the host's content. The library then makes and re-levels no frame: one
+  frame less per box, and no level work on apply (unit frames).
 ]]
-function Pieces.Texture(host, layer, flat)
+function Pieces.Texture(host, layer, overlay)
 	local spec = Pieces.LAYERS[layer]
 	local parent, drawLayer = host, spec[1]
 	if spec.top then
-		if flat then drawLayer = "OVERLAY" else parent = Pieces.Overlay(host) end
+		if overlay == false then
+			drawLayer = "OVERLAY"
+		elseif Pieces.OwnsOverlay(overlay) then
+			parent = Pieces.Overlay(host)
+		else
+			parent = overlay
+		end
 	end
 	local texture = parent:CreateTexture(nil, drawLayer)
 	texture:SetDrawLayer(drawLayer, spec[2])
 	return texture
+end
+
+-- Whether the library makes and levels the overlay frame for this option.
+function Pieces.OwnsOverlay(overlay)
+	return overlay == nil or overlay == true
 end
 
 -- Moves a texture made with Pieces.Texture to another layer.
@@ -154,17 +171,18 @@ function Pieces.SetGrain(texture, file)
 end
 
 -- One physical pixel in the region's units.
-local function PixelUnit(region)
-	return FUI.Pixel.Unit(region)
+local function PixelUnit(region, scale)
+	return FUI.Pixel.Unit(region, scale)
 end
 
 --[[
 The drawn size of a border on `region` for a nominal size in UI units: the
 nearest whole number of physical pixels per texel (at least one), times
 the cell's 14 texels. Returns the size and one texel, in the region's units.
+scale: the region's effective scale, if the caller knows it.
 ]]
-function Pieces.Metrics(region, nominal)
-	local unit = PixelUnit(region)
+function Pieces.Metrics(region, nominal, scale)
+	local unit = PixelUnit(region, scale)
 	local pixels = math.max(1, math.floor(nominal / TEXELS / unit + 0.5))
 	local texel = pixels * unit
 	return TEXELS * texel, texel
@@ -407,15 +425,38 @@ function Pieces.IsHorizontal(kind)
 	return STRIPS[kind].horizontal == true
 end
 
--- Box and Rail share one additive texture per outline piece. Prepare it
--- before combat with SetGlow(true, token, side, 0) and instant = true.
+--[[
+Box and Rail share one additive texture per outline piece. Its opacity is
+the textures' alpha, set at layout; the vertex colour carries the colour
+alone. Prepare it before combat with SetGlow(true, token, side) and
+instant = true; in combat SetGlowColor takes a raw (secret) colour.
+]]
 local GLOW = { outer = "glow", inner = "glowInner", both = "glowBoth" }
 local tint = {}
 
 function Pieces.InitGlow(owner, channel)
 	owner.glowChannel = channel
+	owner.glowRaw = {}
 	owner.writeGlow = function(r, g, b, a)
 		for _, glow in pairs(owner.glows) do glow:SetVertexColor(r, g, b, a) end
+	end
+end
+
+--[[
+r, g, b, a straight onto the glow's vertex colours, as the client hands
+them out (a threat colour from a colour curve, secret in combat): no token,
+comparison, clamp or Motion. The glow keeps its shape and opacity, so place
+it first (SetGlow, out of combat). A later SetGlow with a token ends it.
+]]
+function Pieces.SetGlowColor(self, r, g, b, a)
+	local raw = self.glowRaw
+	raw[1], raw[2], raw[3], raw[4] = r, g, b, a
+	self.glowIsRaw = true
+	self.writeGlow(r, g, b, a)
+	local inner = self.innerGlow
+	if inner then
+		inner.glowRaw, inner.glowIsRaw = raw, true
+		inner.writeGlow(r, g, b, a)
 	end
 end
 
@@ -429,7 +470,7 @@ function Pieces.SetGlow(self, shown, token, side, opacity, mixed)
 	if opacity then opacity = math.max(0, math.min(1, opacity)) end
 	shown = shown == true
 	token = token or self.glowToken
-	if shown == (self.glowShown == true) and token == self.glowToken
+	if shown == (self.glowShown == true) and token == self.glowToken and not self.glowIsRaw
 		and tier == (self.glowTier or "glow") and opacity == self.glowOpacity then return end
 	-- All glow tiers use identical bounds. A side change only swaps UVs.
 	if self.glowPlaced and tier ~= self.glowTier then
@@ -437,7 +478,7 @@ function Pieces.SetGlow(self, shown, token, side, opacity, mixed)
 			Pieces.SetShadow(self.glows[key], tier, part.name)
 		end
 	end
-	self.glowShown, self.glowToken = shown, token
+	self.glowShown, self.glowToken, self.glowIsRaw = shown, token, false
 	self.glowTier, self.glowOpacity = tier, opacity
 	self:ApplyGlow()
 end
@@ -464,7 +505,7 @@ function Pieces.PlaceGlow(self)
 	for key, part in pairs(self.outline) do
 		local glow = self.glows[key]
 		if not glow then
-			glow = Pieces.Texture(self.host, "glow", self.opts.overlay == false)
+			glow = Pieces.Texture(self.host, "glow", self.opts.overlay)
 			self.glows[key] = glow
 		end
 		Pieces.SetShadow(glow, self.glowTier or "glow", part.name)
@@ -482,10 +523,17 @@ function Pieces.ApplyGlow(self)
 	if not self.glowShown and not next(self.glows) then return end
 	local place = not self.glowPlaced
 	if place then Pieces.PlaceGlow(self) end
-	local color = self.context:Color(self.glowToken or "accent")
-	tint[1], tint[2], tint[3] = color[1], color[2], color[3]
-	tint[4] = self.glowShown and (color[4] or 1) * (self.glowOpacity or self.context.theme.glow.opacity) or 0
-	FUI.Motion.Color(self.context, self.host, self.glowChannel, tint, self.writeGlow, self.opts.instant)
+	local opacity = self.glowOpacity or self.context.theme.glow.opacity
+	for _, glow in pairs(self.glows) do glow:SetAlpha(opacity) end
+	if self.glowIsRaw then
+		local raw = self.glowRaw
+		self.writeGlow(raw[1], raw[2], raw[3], raw[4])
+	else
+		local color = self.context:Color(self.glowToken or "accent")
+		tint[1], tint[2], tint[3] = color[1], color[2], color[3]
+		tint[4] = self.glowShown and (color[4] or 1) or 0
+		FUI.Motion.Color(self.context, self.host, self.glowChannel, tint, self.writeGlow, self.opts.instant)
+	end
 	if self.innerGlow then
 		local layer = self.innerGlow
 		layer.shown, layer.hidden = self.shown, self.hidden

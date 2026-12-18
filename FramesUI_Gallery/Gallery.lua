@@ -3,7 +3,7 @@ local addonName, ns = ...
 --[[
 The FramesUI gallery: every border piece and component, in game. /fui
 opens it; /fui <page> opens a page (pieces, compare, components, choices, windows, actions,
-layout, sketch, glow, symbols, settings, quests).
+layout, sketch, glow, symbols, settings, quests, lab).
 Pages build the first time they show.
 ]]
 local FUI = LibStub("FramesUI-1.0")
@@ -21,6 +21,49 @@ local PRESETS = { "grey", "gold", "bagsmith" }
 function Gallery.Themed(apply)
 	apply()
 	UI:Register({ Apply = apply })
+end
+
+--[[
+Client check results (labs): plain text lines, kept in SavedVariables as
+FramesUIGalleryResults[key] = { build, time, lines } (WTF/Account/<account>/
+SavedVariables/FramesUI_Gallery.lua after a /reload or logout), and shown
+in a read-only box with a Copy button.
+]]
+function Gallery.SaveResults(key, lines)
+	FramesUIGalleryResults = FramesUIGalleryResults or {}
+	local version, build = GetBuildInfo()
+	local entry = { build = version .. "." .. build, time = date("%Y-%m-%d %H:%M:%S"), lines = lines }
+	FramesUIGalleryResults[key] = entry
+	return entry
+end
+
+function Gallery.ResultsText(entry)
+	return string.format("Client %s, %s\n%s", entry.build, entry.time, table.concat(entry.lines, "\n"))
+end
+
+-- A read-only text box for a results entry, with a Copy button under it:
+-- the client has no clipboard API, so Copy selects the text for Ctrl+C.
+-- Returns the box; box:ShowResults(entry) fills it.
+function Gallery.ResultsBox(UI, parent, width, height)
+	local text = ""
+	local box = UI:TextBox(parent, {
+		width = width, height = height, placeholder = "No results yet",
+		onChange = function(widget, _, userInput) if userInput then widget:SetText(text) end end,
+	})
+	local copy = UI:Button(parent, {
+		text = "Copy", size = "sm", width = 80, tooltip = "Selects the results: press Ctrl+C",
+		onClick = function()
+			box:SetFocus()
+			box.edit:HighlightText()
+		end,
+	})
+	copy:SetPoint("TOPLEFT", box:GetFrame(), "BOTTOMLEFT", 0, -8)
+	box.copy = copy
+	function box:ShowResults(entry)
+		text = entry and Gallery.ResultsText(entry) or ""
+		self:SetText(text)
+	end
+	return box
 end
 
 -- build(UI, frame) fills `frame`, the page area.

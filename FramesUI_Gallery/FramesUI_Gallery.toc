@@ -3,6 +3,7 @@
 ## Notes: Every FramesUI border piece and component. /fui
 ## Author: voshond
 ## Version: 0.1.0
+## SavedVariables: FramesUIGalleryResults
 
 Libs\FramesUI\lib.xml
 
@@ -19,3 +20,4 @@ Pages\Glow.lua
 Pages\Symbols.lua
 Pages\Settings.lua
 Pages\Quests.lua
+Pages\ProtectedLab.lua

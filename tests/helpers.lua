@@ -8,7 +8,7 @@ local Helpers = { Mock = Mock, Loader = Loader }
 -- Client functions the mock leaves out. debugstack names the calling file
 -- the way the client does, so the library finds its art.
 Mock.Extend("FramesUI", {
-	globals = { "SLASH_FRAMESUIGALLERY1" },
+	globals = { "SLASH_FRAMESUIGALLERY1", "FramesUIGalleryResults" },
 	install = function()
 		_G.debugstack = function(level)
 			local info = debug.getinfo((level or 1) + 1, "Sl")
@@ -168,6 +168,98 @@ function Helpers.LoadGallery()
 	local ns = Loader.LoadToc("FramesUI_Gallery/FramesUI_Gallery.toc", "FramesUI_Gallery")
 	LibStub("FramesUI-1.0").motion = false
 	return ns
+end
+
+--[[
+Secret values as the restricted client hands them out (wowmock's fakes: no
+arithmetic, no comparison; issecretvalue knows them). Specs pass them where
+the client may: a curve colour, an engine-given size, a scale.
+]]
+Helpers.Secret = Mock.Secret
+Helpers.IsSecret = Mock.IsSecret
+
+-- r, g, b, a as four secrets, like a colour curve result in combat.
+function Helpers.SecretColor(r, g, b, a)
+	return Mock.Secret(r), Mock.Secret(g), Mock.Secret(b), Mock.Secret(a or 1)
+end
+
+-- A size the engine gives `frame` (anchoring to a secret-sized region).
+function Helpers.SetSecretSize(frame, width, height)
+	Mock.SetEngineSize(frame, Mock.Secret(width), Mock.Secret(height))
+end
+
+-- A secret scale on `frame`: GetScale and the effective scale of everything
+-- below it refuse arithmetic.
+function Helpers.SetSecretScale(frame, scale)
+	frame.__state.scale = Mock.Secret(scale)
+end
+
+--[[
+Combat lockdown on or off, with the event the client fires. In lockdown
+the mock drops protected calls on protected frames and logs them in
+Mock.blockedCalls.
+]]
+function Helpers.SetCombat(on)
+	Mock.inCombat = on
+	Mock.FireEvent(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+end
+
+-- Runs `run` in lockdown and leaves it after (also when `run` fails).
+-- Returns the protected calls the client would have dropped.
+function Helpers.InCombat(run)
+	Mock.blockedCalls = {}
+	Helpers.SetCombat(true)
+	local ok, err = pcall(run)
+	Helpers.SetCombat(false)
+	assert(ok, err)
+	return Mock.blockedCalls
+end
+
+-- CreateFrame calls and SetFrameLevel calls (on frames that exist before)
+-- while `run` runs: what a protected host must not see in combat.
+function Helpers.CountFrameCalls(run)
+	local made, levels = 0, 0
+	local create = _G.CreateFrame
+	_G.CreateFrame = function(...)
+		made = made + 1
+		return create(...)
+	end
+	local wrapped = {}
+	for _, object in ipairs(Mock.objects) do
+		local setLevel = object.SetFrameLevel
+		if setLevel then
+			rawset(object, "SetFrameLevel", function(...)
+				levels = levels + 1
+				return setLevel(...)
+			end)
+			wrapped[#wrapped + 1] = object
+		end
+	end
+	local ok, err = pcall(run)
+	_G.CreateFrame = create
+	for _, object in ipairs(wrapped) do rawset(object, "SetFrameLevel", nil) end
+	assert(ok, err)
+	return made, levels
+end
+
+-- Bytes of Lua memory `run` allocates, with the collector stopped and the
+-- JIT off: trace recording allocates on its own now and then.
+function Helpers.Allocated(run)
+	if jit then jit.off() end
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	run()
+	local after = collectgarbage("count")
+	collectgarbage("restart")
+	if jit then jit.on() end
+	return (after - before) * 1024
+end
+
+-- A glow texture's drawn strength: its vertex alpha (the colour) times its
+-- own alpha (the glow's opacity).
+function Helpers.GlowAlpha(glow)
+	return glow.__state.vertexColor[4] * (glow.__state.alpha or 1)
 end
 
 -- Every texture region created on a frame (in creation order).

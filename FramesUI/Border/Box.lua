@@ -19,11 +19,16 @@ tooltip border's line and halo, on whole pixels.
 		inset = true,                 -- a soft inner shadow under the line (buttons, fields)
 		bevel = true,                 -- a fill lighter at the top
 		instant = true,               -- colours, glow and light jump, never animate (unit frames)
-		overlay = false,              -- lines on the host itself, no overlay frame (leaf hosts)
+		overlay = false,              -- lines on the host itself, no overlay frame (leaf hosts),
+		                              -- or a frame of the caller's (see below)
 		thin = true,                  -- shorter than two cells: no side edges (a ProgressBar's track)
+		metrics = { size = s, texel = t, width = w, height = h }, -- known pixel metrics (see SetMetrics)
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
+	box:SetGlowColor(r, g, b, a)                    -- raw colours, also secret ones (see below)
+	box:SetBorderColorRGBA(r, g, b, a)
+	box:SetFillColorRGBA(r, g, b, a)
 	box:SetHoverHalo(true)                         -- with hoverHalo = { style = "wide", intensity = 0.4 }
 	box:SetLight(true, "accent")                    -- light running inside the lines
 
@@ -76,7 +81,9 @@ The lines, glow and inner shadow draw on the host's overlay frame
 (Pieces.Overlay), above the host's content; the fill and outer shadow
 under it. overlay = false draws them on the host's OVERLAY draw layer
 instead, with no frame of their own: for a host with no child frames (an
-aura icon), one frame less per box.
+aura icon), one frame less per box. overlay = frame draws them on a frame
+the caller made and levelled: the box then makes and re-levels no frame
+(many boxes, as on unit frames, share one).
 ]]
 local Pieces = FUI.Pieces
 local Motion = FUI.Motion
@@ -113,8 +120,10 @@ function Box:New(context, host, opts)
 	local box = setmetatable({
 		context = context, host = host, opts = opts or {}, id = nextId,
 		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {}, lights = {},
-		notches = {}, notched = {},
+		notches = {}, notched = {}, raw = {}, rawColors = { border = {}, fill = {} },
 	}, self)
+	local metrics = box.opts.metrics
+	if metrics then box.metrics = { size = metrics.size, texel = metrics.texel, width = metrics.width, height = metrics.height } end
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
 	-- Motion channels on the host (boxes can share one) and their writers,
@@ -134,7 +143,7 @@ function Box:New(context, host, opts)
 	end
 	if box.opts.hoverHalo then
 		box.hoverPieces = {}
-		if box.opts.overlay ~= false then Pieces.Overlay(host):EnableMouse(false) end
+		if Pieces.OwnsOverlay(box.opts.overlay) then Pieces.Overlay(host):EnableMouse(false) end
 		host:HookScript("OnHide", function() box:SetHoverHalo(false) end)
 	end
 	context:Register(box)
@@ -195,7 +204,7 @@ end
 local function Texture(box, key, layer)
 	local texture = box[key]
 	if not texture then
-		texture = Pieces.Texture(box.host, layer, box.opts.overlay == false)
+		texture = Pieces.Texture(box.host, layer, box.opts.overlay)
 		box[key] = texture
 	end
 	return texture
@@ -204,7 +213,7 @@ end
 local function Owned(box, list, key, layer)
 	local texture = list[key]
 	if not texture then
-		texture = Pieces.Texture(box.host, layer, box.opts.overlay == false)
+		texture = Pieces.Texture(box.host, layer, box.opts.overlay)
 		list[key] = texture
 	end
 	return texture
@@ -213,7 +222,24 @@ end
 -- The drawn size and one texel, in the host's units (see Pieces.Metrics).
 -- opts.size is a nominal size like the theme's border.size.
 function Box:GetMetrics()
+	local metrics = self.metrics
+	if metrics then return metrics.size, metrics.texel end
 	return Pieces.Metrics(self.host, self.opts.size or self.context.theme.border.size)
+end
+
+--[[
+Known pixel metrics: the drawn size and one texel as Pieces.Metrics gives
+them for this host (UI:BorderSize(host, nominal, scale)), and optionally
+the host's width and height (the light's feet need them). With them Apply
+reads no scale and no size, so a host whose scale or size is secret can
+restyle. Pass new ones when the host's scale or size changes: the box
+redraws at once. They are the caller's: the box never works them out.
+]]
+function Box:SetMetrics(size, texel, width, height)
+	local metrics = self.metrics or {}
+	metrics.size, metrics.texel, metrics.width, metrics.height = size, texel, width, height
+	self.metrics = metrics
+	if not self.released then self:Apply() end
 end
 
 -- How far the fill sits inside the frame's edges (texel: from GetMetrics).
@@ -368,7 +394,7 @@ function Box:Apply()
 	self.size = size
 	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
 	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
-	if self.opts.overlay ~= false then Pieces.Overlay(self.host) end
+	if Pieces.OwnsOverlay(self.opts.overlay) then Pieces.Overlay(self.host) end
 	self:ApplyFill(size, texel)
 	self:ApplyInset()
 	if self.hoverPieces then self:ApplyHoverHalo() end
@@ -442,6 +468,7 @@ function Box:ApplyInset()
 end
 
 Box.SetGlow = Pieces.SetGlow
+Box.SetGlowColor = Pieces.SetGlowColor
 Box.SetGlowMix = Pieces.SetGlowMix
 Box.PlaceGlow = Pieces.PlaceGlow
 Box.ApplyGlow = Pieces.ApplyGlow
@@ -511,7 +538,14 @@ local function PlaceFeet(box, edge, part, size, placed)
 
 	local vertical = edge == "left" or edge == "right"
 	local start, finish = box:EdgeSpan(edge, size)
-	local span = (vertical and box.host:GetHeight() or box.host:GetWidth()) - start - finish - skipped
+	-- The host's length along the edge: the caller's metrics, if they have it.
+	local metrics, extent = box.metrics, nil
+	if vertical then
+		extent = metrics and metrics.height or box.host:GetHeight()
+	else
+		extent = metrics and metrics.width or box.host:GetWidth()
+	end
+	local span = extent - start - finish - skipped
 	if span <= 0 then return nil, false end
 	local length = math.min(20 * part.texel, span / count)
 	local trim = {}
@@ -568,21 +602,53 @@ function Box:ApplyLight()
 end
 
 function Box:ApplyColors()
-	local context, instant = self.context, self.opts.instant
-	Motion.Color(context, self.host, self.channels.border, context:Color(self.borderToken), self.writeBorder, instant)
-	if self.fillToken then
+	local context, instant, raw = self.context, self.opts.instant, self.raw
+	if raw.border then
+		local color = raw.border
+		self.writeBorder(color[1], color[2], color[3], color[4])
+	else
+		Motion.Color(context, self.host, self.channels.border, context:Color(self.borderToken), self.writeBorder, instant)
+	end
+	if raw.fill then
+		local color = raw.fill
+		self.writeFill(color[1], color[2], color[3], color[4])
+	elseif self.fillToken then
 		Motion.Color(context, self.host, self.channels.fill, context:Color(self.fillToken), self.writeFill, instant)
 	end
 end
 
 -- New fill and line colours (tokens or colour tables), animated where motion
--- is on. fill false keeps the current fill token.
+-- is on. fill false keeps the current fill token. Ends a raw colour.
 function Box:SetColors(fill, border)
-	if (not fill or fill == self.fillToken) and (not border or border == self.borderToken) then return end
-	if fill then self.fillToken = fill end
-	if border then self.borderToken = border end
+	local raw = self.raw
+	if (not fill or (fill == self.fillToken and not raw.fill))
+		and (not border or (border == self.borderToken and not raw.border)) then return end
+	if fill then self.fillToken, raw.fill = fill, nil end
+	if border then self.borderToken, raw.border = border, nil end
 	if self.released then return end
 	self:ApplyColors()
+end
+
+--[[
+Raw colours: r, g, b, a straight onto the lines' or the fill's vertex
+colours, as the client hands them out (secret in combat): no token,
+comparison, clamp or Motion. They stay over theme changes until SetColors
+sets a token for that part. Use them on an instant box: a running colour
+tween would write over them.
+]]
+local function SetRaw(box, part, write, r, g, b, a)
+	local color = box.rawColors[part]
+	color[1], color[2], color[3], color[4] = r, g, b, a
+	box.raw[part] = color
+	write(r, g, b, a)
+end
+
+function Box:SetBorderColorRGBA(r, g, b, a)
+	SetRaw(self, "border", self.writeBorder, r, g, b, a)
+end
+
+function Box:SetFillColorRGBA(r, g, b, a)
+	SetRaw(self, "fill", self.writeFill, r, g, b, a)
 end
 
 function Box:SetShown(shown)

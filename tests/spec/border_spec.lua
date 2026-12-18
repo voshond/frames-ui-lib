@@ -311,14 +311,14 @@ describe("Border boxes #border", function()
 			local function Unexpected() error("tint changed layout") end
 			owner.Apply, owner.GetMetrics = Unexpected, Unexpected
 			for _, glow in pairs(owner.glows) do
-				assert.equals(0, State(glow).vertexColor[4])
+				assert.equals(0, Helpers.GlowAlpha(glow))
 				glow.SetPoint, glow.ClearAllPoints, glow.SetTexCoord = Unexpected, Unexpected, Unexpected
 			end
 			owner:SetGlow(true, "border", "inner", 0.8)
 			for _, glow in pairs(owner.glows) do
 				local color = UI:Color("border")
 				assert.equals(color[1], State(glow).vertexColor[1])
-				Near((color[4] or 1) * 0.8, State(glow).vertexColor[4])
+				Near((color[4] or 1) * 0.8, Helpers.GlowAlpha(glow))
 			end
 		end
 	end)
@@ -339,13 +339,13 @@ describe("Border boxes #border", function()
 				end
 			end
 			owner:SetGlowMix(true, "accent", 0.25, 1)
-			for _, glow in pairs(owner.glows) do Near(1, State(glow).vertexColor[4]) end
-			for _, glow in pairs(owner.innerGlow.glows) do Near(0.25, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.glows) do Near(1, Helpers.GlowAlpha(glow)) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0.25, Helpers.GlowAlpha(glow)) end
 			owner:SetGlowMix(true, "accent", 1, 0)
-			for _, glow in pairs(owner.glows) do Near(0, State(glow).vertexColor[4]) end
-			for _, glow in pairs(owner.innerGlow.glows) do Near(1, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.glows) do Near(0, Helpers.GlowAlpha(glow)) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(1, Helpers.GlowAlpha(glow)) end
 			owner:SetGlow(true, "accent", "outer", 1)
-			for _, glow in pairs(owner.innerGlow.glows) do Near(0, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0, Helpers.GlowAlpha(glow)) end
 			owner:SetShown(false)
 			for _, glow in pairs(owner.innerGlow.glows) do assert.is_false(State(glow).shown) end
 		end
@@ -392,7 +392,7 @@ describe("Border boxes #border", function()
 		assert.is_true(State(strip).shown)
 		rail:SetGlow(true)
 		assert.equals(outer, State(strip).texCoords[3])
-		assert.equals(UI.theme.glow.opacity, State(strip).vertexColor[4])
+		Near(UI.theme.glow.opacity, Helpers.GlowAlpha(strip))
 		rail:Release()
 		assert.is_false(State(strip).shown)
 	end)
@@ -462,6 +462,46 @@ describe("Border boxes #border", function()
 		assert.same(UI.theme.colors.danger, State(box.corners.tl).vertexColor)
 		box:SetGlow(true, "accent")
 		assert.is_true(State(select(2, next(box.glows))).vertexColor[4] > 0)
+	end)
+
+	-- Polymorph tweens (Motion:to) started while `run` runs.
+	local function Tweens(run)
+		local motion = getmetatable(LibStub("Polymorph-1.0")(UIParent))
+		local to, count = motion.to, 0
+		motion.to = function(...)
+			count = count + 1
+			return to(...)
+		end
+		local ok, err = pcall(run)
+		motion.to = to
+		assert(ok, err)
+		return count
+	end
+
+	-- Hover and colour changes twice each: the second change of a channel is the
+	-- one that would animate.
+	local function Changes(UI, frame, instant)
+		local box = UI:Box(frame, { instant = instant })
+		local wash = LibStub("FramesUI-1.0").Highlight.Wash(box)
+		local rail = UI:Rail(frame, {
+			axis = "h", instant = instant, from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 },
+		})
+		local icon = UI:Icon(frame, { texture = 134400, size = 32, highlight = true, instant = instant })
+		local iconFrame = icon:GetFrame()
+		return Tweens(function()
+			for _, shown in ipairs({ true, false }) do
+				LibStub("FramesUI-1.0").Highlight.SetWash(UI, wash, shown, nil, instant)
+				rail:SetColor(shown and "accent" or "danger")
+				iconFrame:RunScript(shown and "OnEnter" or "OnLeave")
+			end
+		end)
+	end
+
+	it("starts no animation with instant in the wash, rails and icons", function()
+		local FUI, UI, frame = Setup()
+		FUI.motion = true
+		assert.is_true(Changes(UI, frame, false) >= 3)
+		assert.equals(0, Changes(UI, frame, true))
 	end)
 end)
 
