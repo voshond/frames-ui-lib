@@ -695,8 +695,7 @@ function Table:CreateEditor()
 		return input
 	end
 	editor.first, editor.second = Field(30), Field(64)
-	editor.close = ui:Button(editor, { text = "x", size = "sm", width = 24, onClick = function() editor:Hide() end })
-	editor.close:SetPoint("TOPRIGHT", -6, -4)
+	editor.close = ui:CornerClose(editor, { target = editor })
 	editor:Hide()
 end
 

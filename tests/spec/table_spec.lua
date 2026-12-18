@@ -173,6 +173,17 @@ describe("Table", function()
 		assert.is_nil(rail:GetScript("OnUpdate"))
 	end)
 
+	it("closes text and range popovers with the shared corner control", function()
+		local t = Setup()
+		for _, id in ipairs({ "name", "price" }) do
+			t:Edit(t.byId[id], "Filter")
+			assert.is_true(t.editor:IsShown())
+			assert.is_not_nil(t.editor.close.glyph)
+			t.editor.close.frame:RunScript("OnClick", "LeftButton")
+			assert.is_false(t.editor:IsShown())
+		end
+	end)
+
 	it("uses the header and debounces the filter editor", function()
 		local t = Setup()
 		t.headers.price:RunScript("OnClick", "LeftButton")
