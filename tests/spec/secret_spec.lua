@@ -247,3 +247,74 @@ describe("Raw colours #secret", function()
 		for _, glow in pairs(box.glows) do assert.same(UI.theme.colors.accent[1], glow.__state.vertexColor[1]) end
 	end)
 end)
+
+describe("Known pixel metrics #secret", function()
+	local GETTERS = { "GetEffectiveScale", "GetScale", "GetWidth", "GetHeight", "GetSize", "GetRect" }
+
+	-- Scale and size reads on `regions` while `run` runs.
+	local function CountReads(regions, run)
+		local count = 0
+		for _, region in ipairs(regions) do
+			for _, name in ipairs(GETTERS) do
+				local original = region[name]
+				rawset(region, name, function(...)
+					count = count + 1
+					return original(...)
+				end)
+			end
+		end
+		local ok, err = pcall(run)
+		for _, region in ipairs(regions) do
+			for _, name in ipairs(GETTERS) do rawset(region, name, nil) end
+		end
+		assert(ok, err)
+		return count
+	end
+
+	local function Setup()
+		local FUI = Helpers.LoadLibrary()
+		local UI = FUI:New("Host")
+		local parent = CreateFrame("Frame", nil, UIParent)
+		local host = CreateFrame("Frame", nil, parent)
+		host:SetSize(120, 40)
+		local size, texel = UI:BorderSize(host, nil, 1)
+		return FUI, UI, parent, host, size, texel
+	end
+
+	it("applies with no scale or size read when the caller passes metrics", function()
+		local _, UI, parent, host, size, texel = Setup()
+		assert.same({ UI:BorderSize(host) }, { size, texel })
+		local box
+		local reads = CountReads({ host, parent }, function()
+			box = UI:Box(host, { instant = true, metrics = { size = size, texel = texel, width = 120, height = 40 } })
+			box:SetLight(true, "accent")
+			box:SetGlow(true, "accent")
+			box:Apply()
+			box:SetMetrics(size, texel, 140, 40)
+		end)
+		assert.equals(0, reads)
+		assert.same({ size, texel }, { box:GetMetrics() })
+		assert.equals(box.metrics.texel * UI.theme.border.inset, box:GetInset())
+	end)
+
+	it("restyles a host with a secret scale and size in lockdown", function()
+		local _, UI, parent, host, size, texel = Setup()
+		local box = UI:Box(host, { instant = true, overlay = false, metrics = { size = size, texel = texel, width = 120, height = 40 } })
+		box:SetLight(true, "accent")
+		Helpers.SetSecretScale(parent, 1)
+		Helpers.SetSecretSize(host, 120, 40)
+		assert.has_error(function() UI:BorderSize(host) end)
+		local blocked = Helpers.InCombat(function()
+			box:SetGlow(true, "accent")
+			box:Apply()
+		end)
+		assert.equals(0, #blocked)
+	end)
+
+	it("reads the scale again on every Apply without metrics", function()
+		local _, UI, _, host = Setup()
+		local box = UI:Box(host, { instant = true })
+		assert.equals(1, CountReads({ host }, function() box:Apply() end))
+		assert.equals(1, CountReads({ host }, function() box:Apply() end))
+	end)
+end)

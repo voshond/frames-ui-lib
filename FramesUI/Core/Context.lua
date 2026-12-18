@@ -156,7 +156,9 @@ function Context:Spacing(key)
 end
 
 -- The drawn border size and one texel on a region (UIParent by default):
--- the theme's size rounded to whole physical pixels per texel.
-function Context:BorderSize(region)
-	return FUI.Pieces.Metrics(region or UIParent, self.theme.border.size)
+-- a nominal size (the theme's by default) rounded to whole physical pixels
+-- per texel. scale: the region's effective scale, if the caller knows it.
+-- A Box takes the result as its metrics (Box:SetMetrics).
+function Context:BorderSize(region, nominal, scale)
+	return FUI.Pieces.Metrics(region or UIParent, nominal or self.theme.border.size, scale)
 end

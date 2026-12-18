@@ -171,17 +171,18 @@ function Pieces.SetGrain(texture, file)
 end
 
 -- One physical pixel in the region's units.
-local function PixelUnit(region)
-	return FUI.Pixel.Unit(region)
+local function PixelUnit(region, scale)
+	return FUI.Pixel.Unit(region, scale)
 end
 
 --[[
 The drawn size of a border on `region` for a nominal size in UI units: the
 nearest whole number of physical pixels per texel (at least one), times
 the cell's 14 texels. Returns the size and one texel, in the region's units.
+scale: the region's effective scale, if the caller knows it.
 ]]
-function Pieces.Metrics(region, nominal)
-	local unit = PixelUnit(region)
+function Pieces.Metrics(region, nominal, scale)
+	local unit = PixelUnit(region, scale)
 	local pixels = math.max(1, math.floor(nominal / TEXELS / unit + 0.5))
 	local texel = pixels * unit
 	return TEXELS * texel, texel

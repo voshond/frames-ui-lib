@@ -22,6 +22,7 @@ tooltip border's line and halo, on whole pixels.
 		overlay = false,              -- lines on the host itself, no overlay frame (leaf hosts),
 		                              -- or a frame of the caller's (protected hosts, see below)
 		thin = true,                  -- shorter than two cells: no side edges (a ProgressBar's track)
+		metrics = { size = s, texel = t, width = w, height = h }, -- known pixel metrics (see SetMetrics)
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
 	box:SetGlow(true, "accent")                     -- a glow that follows the corners
@@ -121,6 +122,8 @@ function Box:New(context, host, opts)
 		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {}, lights = {},
 		notches = {}, notched = {}, raw = {}, rawColors = { border = {}, fill = {} },
 	}, self)
+	local metrics = box.opts.metrics
+	if metrics then box.metrics = { size = metrics.size, texel = metrics.texel, width = metrics.width, height = metrics.height } end
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
 	-- Motion channels on the host (boxes can share one) and their writers,
@@ -219,7 +222,24 @@ end
 -- The drawn size and one texel, in the host's units (see Pieces.Metrics).
 -- opts.size is a nominal size like the theme's border.size.
 function Box:GetMetrics()
+	local metrics = self.metrics
+	if metrics then return metrics.size, metrics.texel end
 	return Pieces.Metrics(self.host, self.opts.size or self.context.theme.border.size)
+end
+
+--[[
+Known pixel metrics: the drawn size and one texel as Pieces.Metrics gives
+them for this host (UI:BorderSize(host, nominal, scale)), and optionally
+the host's width and height (the light's feet need them). With them Apply
+reads no scale and no size, so a host whose scale or size is secret can
+restyle. Pass new ones when the host's scale or size changes: the box
+redraws at once. They are the caller's: the box never works them out.
+]]
+function Box:SetMetrics(size, texel, width, height)
+	local metrics = self.metrics or {}
+	metrics.size, metrics.texel, metrics.width, metrics.height = size, texel, width, height
+	self.metrics = metrics
+	if not self.released then self:Apply() end
 end
 
 -- How far the fill sits inside the frame's edges (texel: from GetMetrics).
@@ -518,7 +538,14 @@ local function PlaceFeet(box, edge, part, size, placed)
 
 	local vertical = edge == "left" or edge == "right"
 	local start, finish = box:EdgeSpan(edge, size)
-	local span = (vertical and box.host:GetHeight() or box.host:GetWidth()) - start - finish - skipped
+	-- The host's length along the edge: the caller's metrics, if they have it.
+	local metrics, extent = box.metrics, nil
+	if vertical then
+		extent = metrics and metrics.height or box.host:GetHeight()
+	else
+		extent = metrics and metrics.width or box.host:GetWidth()
+	end
+	local span = extent - start - finish - skipped
 	if span <= 0 then return nil, false end
 	local length = math.min(20 * part.texel, span / count)
 	local trim = {}

@@ -6,8 +6,9 @@ if not FUI.__building then return end
 local Pixel = {}
 FUI.Pixel = Pixel
 
--- One physical pixel in the region's coordinates.
-function Pixel.Unit(region)
+-- One physical pixel in the region's coordinates. scale: the region's
+-- effective scale when the caller knows it (it may be secret in the client).
+function Pixel.Unit(region, scale)
 	local factor
 	if PixelUtil and PixelUtil.GetPixelToUIUnitFactor then
 		factor = PixelUtil.GetPixelToUIUnitFactor()
@@ -15,7 +16,7 @@ function Pixel.Unit(region)
 		local _, height = GetPhysicalScreenSize()
 		factor = 768 / height
 	end
-	return factor / region:GetEffectiveScale()
+	return factor / (scale or region:GetEffectiveScale())
 end
 
 -- value rounded to whole physical pixels of the region.
