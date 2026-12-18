@@ -64,7 +64,13 @@ describe("Gallery addon #gallery", function()
 		lab.box.edit:SetText("typed")
 		lab.box:OnTextChanged("typed", true)
 		assert.equals(ns.Gallery.ResultsText(saved), lab.box:GetText())
-		assert.has_no_error(function() lab.box.copy:GetFrame():Click() end)
+		-- The mock keeps no keyboard focus: record the two calls instead.
+		local calls = {}
+		for _, name in ipairs({ "SetFocus", "HighlightText" }) do
+			rawset(lab.box.edit, name, function() calls[#calls + 1] = name end)
+		end
+		lab.box.copy:GetFrame():Click()
+		assert.same({ "SetFocus", "HighlightText" }, calls)
 		Helpers.Mock.inCombat = false
 	end)
 

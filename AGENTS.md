@@ -67,15 +67,17 @@ text for Ctrl+C). Agents read them on arch after a /reload or logout:
 
 	ssh arch 'cat "/mnt/data02/Games/Faugus/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/WTF/Account/"*/SavedVariables/FramesUI_Gallery.lua'
 
-Or the owner pastes the box. Proof renders draw no EditBox text: check the
-box in game.
+Or the owner pastes the box's text. Ask for one of the two, never for chat
+lines or screenshots. Proof renders draw no EditBox text, so check the box
+in game.
 
 ## Protected frames and secret values
 
 The gallery's lab page (`/fui lab`, `FramesUI_Gallery/Pages/ProtectedLab.lua`)
 asks the client what FramesUI may do on a `SecureUnitButtonTemplate` button
 in combat. Its probes run 1 second after combat starts; target an enemy so
-the colour curve result is secret.
+the colour curve result is secret. Its results are `FramesUIGalleryResults.lab`
+and the page's copy box (see Client checks).
 
 Client answers: Forever 1.60.1.71427, December 2026, in combat with an enemy
 targeted, UI scale 0.85.
