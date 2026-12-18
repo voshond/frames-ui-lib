@@ -56,3 +56,25 @@
   and no `corners = "sharp"` unless asked.
 - Measure text with `Widget.TextWidth`; `GetStringWidth` can be stale right
   after `SetFont`.
+
+## Protected frames and secret values
+
+The gallery's lab page (`/fui lab`, `FramesUI_Gallery/Pages/ProtectedLab.lua`)
+asks the client what FramesUI may do on a `SecureUnitButtonTemplate` button
+in combat. Its probes run 1 second after combat starts; target an enemy so
+the colour curve result is secret.
+
+Expected from the 1.60.1.71542 API documentation (wowmock models the same).
+Client check pending: replace each line with the lab's answer.
+
+- `CreateFrame` with the protected button as parent: allowed (not a
+  protected function). A `Secure` template in combat is refused.
+- `SetFrameLevel` is protected: blocked on the protected button. On a
+  non-protected child of it: to confirm.
+- `SetVertexColor` takes secrets from tainted code (`AllowedWhenTainted`):
+  a secret curve result is accepted; `GetVertexColor` then reads back secret.
+- `SetAlpha` on a texture takes secrets and multiplies a secret vertex
+  alpha: to confirm by eye (swatch A matches B).
+- `GetEffectiveScale` and `GetScale` have the `Scale` secret aspect: they
+  read back secret once something secret set a scale in the chain;
+  otherwise readable.
