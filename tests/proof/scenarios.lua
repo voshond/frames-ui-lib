@@ -55,6 +55,26 @@ local function ModalOpen()
 	return window
 end
 
+-- The Windows page dimmed by the scrim modal's scrim, the modal over it.
+local function ScrimModalOpen()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("windows")
+	local modal = ns.Gallery.scrimModal
+	modal:Open()
+	-- Both belong to UIParent; they move over the window for the picture.
+	local window = ns.Gallery.window:GetFrame()
+	modal.scrim:SetParent(window)
+	modal.scrim:ClearAllPoints()
+	modal.scrim:SetAllPoints(window)
+	modal.scrim:SetFrameLevel(window:GetFrameLevel() + 90)
+	local frame = modal:GetFrame()
+	frame:SetParent(window)
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", window, "CENTER")
+	frame:SetFrameLevel(window:GetFrameLevel() + 100)
+	return window
+end
+
 -- The Settings page with its sidebar scrolled down to a chosen row.
 local function SettingsScrolled()
 	local ns = Helpers.LoadGallery()
@@ -365,6 +385,7 @@ return {
 	{ name = "gallery-windows-gold", build = Page("windows", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-long-select-open", build = LongSelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-modal", build = ModalOpen, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-modal-scrim", build = ScrimModalOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-actions", build = Page("actions"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout", build = Page("layout"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout-gold", build = Page("layout", "gold"), options = { pad = 24, scale = SCALE } },
