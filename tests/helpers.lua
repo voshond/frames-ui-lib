@@ -215,6 +215,33 @@ function Helpers.InCombat(run)
 	return Mock.blockedCalls
 end
 
+-- CreateFrame calls and SetFrameLevel calls (on frames that exist before)
+-- while `run` runs: what a protected host must not see in combat.
+function Helpers.CountFrameCalls(run)
+	local made, levels = 0, 0
+	local create = _G.CreateFrame
+	_G.CreateFrame = function(...)
+		made = made + 1
+		return create(...)
+	end
+	local wrapped = {}
+	for _, object in ipairs(Mock.objects) do
+		local setLevel = object.SetFrameLevel
+		if setLevel then
+			rawset(object, "SetFrameLevel", function(...)
+				levels = levels + 1
+				return setLevel(...)
+			end)
+			wrapped[#wrapped + 1] = object
+		end
+	end
+	local ok, err = pcall(run)
+	_G.CreateFrame = create
+	for _, object in ipairs(wrapped) do rawset(object, "SetFrameLevel", nil) end
+	assert(ok, err)
+	return made, levels
+end
+
 -- Every texture region created on a frame (in creation order).
 function Helpers.Textures(frame)
 	local textures = {}

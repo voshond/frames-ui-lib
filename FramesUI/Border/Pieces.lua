@@ -109,16 +109,27 @@ function Pieces.Overlay(host)
 end
 
 --[[
-flat: layers marked `top` go on the host itself, in its OVERLAY draw layer
-(same sublevels), instead of on an overlay frame. That is one frame less,
-for a host whose content is only its own textures under OVERLAY (an aura
-icon): child frames of the host would draw over the lines.
+overlay (a box's or rail's opts.overlay) says where layers marked `top` go:
+
+- nil: the host's overlay frame (Pieces.Overlay), made and levelled here.
+- false: the host itself, in its OVERLAY draw layer (same sublevels). One
+  frame less, for a host whose content is only its own textures under
+  OVERLAY (an aura icon): child frames of the host would draw over the lines.
+- a frame: the caller's own overlay, made and levelled by the caller above
+  the host's content. The library then makes and re-levels no frame, so a
+  protected host (a unit button) can restyle in combat.
 ]]
-function Pieces.Texture(host, layer, flat)
+function Pieces.Texture(host, layer, overlay)
 	local spec = Pieces.LAYERS[layer]
 	local parent, drawLayer = host, spec[1]
 	if spec.top then
-		if flat then drawLayer = "OVERLAY" else parent = Pieces.Overlay(host) end
+		if overlay == false then
+			drawLayer = "OVERLAY"
+		elseif overlay then
+			parent = overlay
+		else
+			parent = Pieces.Overlay(host)
+		end
 	end
 	local texture = parent:CreateTexture(nil, drawLayer)
 	texture:SetDrawLayer(drawLayer, spec[2])
@@ -464,7 +475,7 @@ function Pieces.PlaceGlow(self)
 	for key, part in pairs(self.outline) do
 		local glow = self.glows[key]
 		if not glow then
-			glow = Pieces.Texture(self.host, "glow", self.opts.overlay == false)
+			glow = Pieces.Texture(self.host, "glow", self.opts.overlay)
 			self.glows[key] = glow
 		end
 		Pieces.SetShadow(glow, self.glowTier or "glow", part.name)

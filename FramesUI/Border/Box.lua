@@ -19,7 +19,8 @@ tooltip border's line and halo, on whole pixels.
 		inset = true,                 -- a soft inner shadow under the line (buttons, fields)
 		bevel = true,                 -- a fill lighter at the top
 		instant = true,               -- colours, glow and light jump, never animate (unit frames)
-		overlay = false,              -- lines on the host itself, no overlay frame (leaf hosts)
+		overlay = false,              -- lines on the host itself, no overlay frame (leaf hosts),
+		                              -- or a frame of the caller's (protected hosts, see below)
 		thin = true,                  -- shorter than two cells: no side edges (a ProgressBar's track)
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
@@ -76,7 +77,9 @@ The lines, glow and inner shadow draw on the host's overlay frame
 (Pieces.Overlay), above the host's content; the fill and outer shadow
 under it. overlay = false draws them on the host's OVERLAY draw layer
 instead, with no frame of their own: for a host with no child frames (an
-aura icon), one frame less per box.
+aura icon), one frame less per box. overlay = frame draws them on a frame
+the caller made and levelled out of combat: the box then makes and
+re-levels no frame, which a protected host in combat needs.
 ]]
 local Pieces = FUI.Pieces
 local Motion = FUI.Motion
@@ -134,7 +137,7 @@ function Box:New(context, host, opts)
 	end
 	if box.opts.hoverHalo then
 		box.hoverPieces = {}
-		if box.opts.overlay ~= false then Pieces.Overlay(host):EnableMouse(false) end
+		if box.opts.overlay == nil then Pieces.Overlay(host):EnableMouse(false) end
 		host:HookScript("OnHide", function() box:SetHoverHalo(false) end)
 	end
 	context:Register(box)
@@ -195,7 +198,7 @@ end
 local function Texture(box, key, layer)
 	local texture = box[key]
 	if not texture then
-		texture = Pieces.Texture(box.host, layer, box.opts.overlay == false)
+		texture = Pieces.Texture(box.host, layer, box.opts.overlay)
 		box[key] = texture
 	end
 	return texture
@@ -204,7 +207,7 @@ end
 local function Owned(box, list, key, layer)
 	local texture = list[key]
 	if not texture then
-		texture = Pieces.Texture(box.host, layer, box.opts.overlay == false)
+		texture = Pieces.Texture(box.host, layer, box.opts.overlay)
 		list[key] = texture
 	end
 	return texture
@@ -368,7 +371,7 @@ function Box:Apply()
 	self.size = size
 	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
 	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
-	if self.opts.overlay ~= false then Pieces.Overlay(self.host) end
+	if self.opts.overlay == nil then Pieces.Overlay(self.host) end
 	self:ApplyFill(size, texel)
 	self:ApplyInset()
 	if self.hoverPieces then self:ApplyHoverHalo() end

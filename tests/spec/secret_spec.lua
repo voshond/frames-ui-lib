@@ -109,3 +109,66 @@ describe("Context refresh in combat #secret", function()
 		assert.equals(1, applies)
 	end)
 end)
+
+describe("A caller's overlay on a protected host #secret", function()
+	local function Setup()
+		local FUI = Helpers.LoadLibrary()
+		local UI = FUI:New("Host")
+		local button = CreateFrame("Button", nil, UIParent, "SecureUnitButtonTemplate")
+		button:SetSize(120, 40)
+		local overlay = CreateFrame("Frame", nil, button)
+		overlay:SetAllPoints()
+		overlay:SetFrameLevel(button:GetFrameLevel() + 10)
+		return FUI, UI, button, overlay
+	end
+
+	-- Builds and restyles a box and a rail on `button` in lockdown.
+	local function Drive(UI, button, overlay)
+		local box, rail
+		local blocked = Helpers.InCombat(function()
+			box = UI:Box(button, { overlay = overlay, shadow = "inner", inset = true, instant = true, hoverHalo = {} })
+			box:SetGlow(true, "accent")
+			box:SetLight(true, "accent")
+			box:SetHoverHalo(true)
+			box:SetColors("accent", "danger")
+			box:Apply()
+			rail = UI:Rail(button, {
+				axis = "h", ends = "tee", instant = true, overlay = overlay,
+				from = { button, "TOPLEFT", 0, -20 }, to = { button, "TOPRIGHT", 0, -20 },
+			})
+			rail:SetGlow(true, "accent")
+			rail:Apply()
+		end)
+		return box, rail, blocked
+	end
+
+	for _, case in ipairs({ { "a frame", true }, { "false", false } }) do
+		it("makes and re-levels no frame with overlay = " .. case[1], function()
+			local _, UI, button, own = Setup()
+			local overlay = case[2] and own or false
+			local box, rail, blocked
+			local made, levels = Helpers.CountFrameCalls(function()
+				box, rail, blocked = Drive(UI, button, overlay)
+			end)
+			assert.equals(0, made)
+			assert.equals(0, levels)
+			assert.equals(0, #blocked)
+			local top = overlay or button
+			for _, texture in ipairs({ box.corners.tl, box.edges.top, select(2, next(box.glows)), rail.textures.fromPiece }) do
+				assert.equals(top, texture:GetParent())
+			end
+			assert.equals(overlay and "BORDER" or "OVERLAY", box.corners.tl.__state.layer)
+			assert.equals(button, box.fill:GetParent())
+		end)
+	end
+
+	it("still makes its own overlay frame without the option", function()
+		local _, UI, button, own = Setup()
+		local made = Helpers.CountFrameCalls(function()
+			local box = UI:Box(button, {})
+			assert.is_true(box.corners.tl:GetParent() ~= button)
+		end)
+		assert.equals(1, made)
+		assert.same({ 0, 1 }, { Helpers.CountFrameCalls(function() own:SetFrameLevel(5) end) })
+	end)
+end)
