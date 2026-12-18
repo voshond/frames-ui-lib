@@ -153,7 +153,6 @@ end
 function NavList:Layout()
 	local frame = self.frame
 	self:Collect()
-	self.area:SetSize(frame:GetWidth() or 0, frame:GetHeight() or 0)
 	self.tops, self.sections, self.nextHeader = {}, {}, {}
 	local header, top = nil, 0
 	for index, item in ipairs(self.shown) do
@@ -165,6 +164,9 @@ function NavList:Layout()
 		self.tops[index] = top
 		top = top + self:HeightOf(item)
 	end
+	-- Sized after the tops: a new size scrolls the area at once, and its
+	-- offset callback reads the tops of the rows that show now.
+	self.area:SetSize(frame:GetWidth() or 0, frame:GetHeight() or 0)
 	self.area:SetContentHeight(top)
 	self:Refresh()
 end

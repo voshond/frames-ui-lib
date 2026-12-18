@@ -2023,6 +2023,21 @@ describe("NavList #components", function()
 		assert.equals(160, nav.area:GetWidth())
 		assert.equals(400, nav.area:GetHeight())
 	end)
+
+	-- The area's new size scrolls it at once, and the scroll reads the tops
+	-- of the rows that show: Layout measures them before it sizes the area.
+	it("lays out grown items at a new size and keeps a valid scroll", function()
+		local _, UI = Setup()
+		local nav = UI:NavList(UIParent, { items = Items(1), height = 200 })
+		nav.area:ScrollTo(100, true)
+		nav:SetItemsRaw(Items(12))
+		nav:SetSize(160, 300)
+		assert.equals(300, nav.area:GetHeight())
+		assert.equals(12 * 228, nav.area:GetContentHeight())
+		local scroll = nav.area:GetScroll()
+		assert.is_true(scroll >= 0 and scroll <= 12 * 228 - 300)
+		assert.equals(nav.shown[nav:IndexAt(scroll)], nav.rows[1].item)
+	end)
 end)
 
 describe("Toggle #components", function()
