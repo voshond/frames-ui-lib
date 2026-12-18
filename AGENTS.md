@@ -35,9 +35,9 @@
 - Border sizes are nominal: draw with `Pieces.Metrics` / `Box:GetMetrics()`,
   which round each texel to whole physical pixels. Never use
   `theme.border.size` as a drawn size.
-- wowproof ignores texture `SetScale` and draws nine-slice margins unscaled,
-  and it caches texture conversions by file name (scripts/proof.sh clears
-  ours). Build art from plain textures with texture coordinates.
+- wowproof ignores texture `SetScale` and draws nine-slice margins unscaled.
+  Build art from plain textures with texture coordinates. Regenerated art
+  shows at once: wowproof names its cached conversions by content hash.
 - Don't edit `FramesUI/Libs/` (vendored) or `.wut/` (fetched).
 - Visual changes: run `scripts/proof.sh [names]` and look at the PNGs in
   `.proof/`. It is wow-ui-testing's render CLI: `--tree` writes the frame
