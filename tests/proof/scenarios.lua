@@ -397,6 +397,7 @@ return {
 	{ name = "navlist-in-box", build = NavInBox, options = { pad = 12, scale = 4 * SCALE } },
 	{ name = "gallery-settings-scope-open", build = ScopeOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-fonts-open", build = MediaOpen(1), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-tables", build = Page("tables"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-quests", build = Page("quests"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-quests-gold", build = Page("quests", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-quests-menu-open", build = QuestMenuOpen, options = { pad = 24, scale = SCALE } },

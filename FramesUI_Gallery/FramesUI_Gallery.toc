@@ -18,3 +18,4 @@ Pages\Glow.lua
 Pages\Symbols.lua
 Pages\Settings.lua
 Pages\Quests.lua
+Pages\Tables.lua
