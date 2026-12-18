@@ -75,5 +75,8 @@ return {
 		-- The open and close chevron of platform-fe's feedback ribbon.
 		{ "ribbon_chevron_left", grow = 0.5 },
 		{ "ribbon_chevron_right", grow = 0.5 },
+		{ "more_vert" },
+		-- Lucide, see FramesUI/Art/Lucide-LICENSE.txt.
+		{ "list_filter", grow = 0.4 },
 	},
 }

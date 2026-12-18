@@ -30,6 +30,7 @@ Theme.defaults = {
 		surfaceDisabled = { 0.09, 0.09, 0.1, 0.6 },
 		selected = { 0.31, 0.64, 1, 0.22 },
 		border = { 0.5, 0.5, 0.5, 1 },
+		tableSeparator = { 0.5, 0.5, 0.5, 1 },
 		borderHover = { 0.75, 0.75, 0.75, 1 },
 		borderStrong = { 1, 1, 1, 1 },
 		borderDisabled = { 0.32, 0.32, 0.32, 1 },

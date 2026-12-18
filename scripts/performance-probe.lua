@@ -111,3 +111,37 @@ for _, count in ipairs({ 500, 2000, 8000 }) do
 	for index = 1, count do texts[index]:Release() end
 	Print(string.format("release %d Text widgets: %.1f ms", count, (os.clock() - started) * 1000))
 end
+
+-- Keep the hook out of CPU measurements. Include all component calls in
+-- each scroll step and count frames separately from texture regions.
+local function TableProbe()
+	local columns, rows = {}, {}
+	for i = 1, 10 do columns[i] = { id = "n" .. i, type = "number" } end
+	for i = 1, 10000 do
+		local row = { id = i }
+		for j = 1, 10 do row[columns[j].id] = (i * 7919 + j) % 10000 end
+		rows[i] = row
+	end
+	local function Frames()
+		local counts = Census()
+		return (counts.Frame or 0) + (counts.Button or 0) + (counts.EditBox or 0) + (counts.ScrollFrame or 0)
+	end
+	local before = Frames()
+	local grid = UI:Table(UIParent, { width = 1200, height = 420, columns = columns, rows = rows })
+	local made = Frames()
+	local function Step(i) grid.list.area:ScrollTo(i * 28, true) end
+	local start = os.clock()
+	for i = 1, 100 do Step(i) end
+	local scroll = (os.clock() - start) * 10
+	local calls = Helpers.CountClientCalls("Components/", function() Step(101) end)
+	local extra = Frames() - made
+	start = os.clock()
+	grid:Sort("n1")
+	local sort = (os.clock() - start) * 1000
+	grid:Sort("n1", "clear")
+	start = os.clock()
+	grid:SetFilter("n1", { min = 5000 })
+	Print(("Table 10000x10: %d frames, %d pooled rows, +%d scroll frames, %d component calls/step, %.3f ms/step, %.2f ms sort, %.2f ms filter")
+		:format(made - before, #grid.list.rows, extra, calls, scroll, sort, (os.clock() - start) * 1000))
+end
+TableProbe()

@@ -3,18 +3,36 @@ local addonName, ns = ...
 --[[
 The FramesUI gallery: every border piece and component, in game. /fui
 opens it; /fui <page> opens a page (pieces, compare, components, fields, choices, windows,
-layout, sketch, glow, symbols, settings, quests).
+layout, sketch, glow, symbols, settings, quests, tables).
 Pages build the first time they show.
 ]]
 local FUI = LibStub("FramesUI-1.0")
-local UI = FUI:New(addonName)
+local PRESETS = { "bagsmith", "grey", "gold" }
+local UI = FUI:New(addonName, { preset = PRESETS[1] })
 ns.UI = UI
 
 local Gallery = { pages = {}, order = {} }
 ns.Gallery = Gallery
 
-local WIDTH, HEIGHT = 1140, 620
-local PRESETS = { "grey", "gold", "bagsmith" }
+local WIDTH, HEIGHT, NAV = 1280, 672, 140
+
+local SECTIONS = {
+	{ title = "Artwork", pages = { "pieces", "compare", "glow", "symbols" } },
+	{ title = "Controls", pages = { "components", "fields", "choices", "tables" } },
+	{ title = "Structure", pages = { "windows", "layout", "sketch" } },
+	{ title = "Examples", pages = { "settings", "quests" } },
+}
+
+local function Navigation(pages)
+	local items = {}
+	for _, section in ipairs(SECTIONS) do
+		items[#items + 1] = { text = section.title, header = true }
+		for _, key in ipairs(section.pages) do
+			items[#items + 1] = { id = key, text = pages[key].title }
+		end
+	end
+	return items
+end
 
 -- Runs apply now and again on every theme change, for page art that is
 -- coloured by hand rather than through a widget.
@@ -46,30 +64,36 @@ function Gallery:Build()
 
 	local close = panel.close
 
-	self.presetIndex = 1
-	local theme = UI:Button(header, {
-		text = "Theme: grey", size = "sm", width = 104,
-		onClick = function(button) Gallery:NextTheme(button) end,
+	self.presetIndex = self.presetIndex or 1
+	self.themeButton = UI:Button(header, {
+		text = "Theme: " .. PRESETS[self.presetIndex], size = "sm", width = 122,
+		onClick = function() self:SetPreset(PRESETS[self.presetIndex % #PRESETS + 1]) end,
 	})
-	theme:SetPoint("RIGHT", close:GetFrame(), "LEFT", -10, 0)
+	self.themeButton:SetPoint("RIGHT", close:GetFrame(), "LEFT", -10, 0)
 
-	-- The page tabs, left of the theme button: the close button sits as far
-	-- from the right wall as from the header's lines.
-	local tabs = {}
-	for index, key in ipairs(self.order) do tabs[index] = { value = key, label = self.pages[key].title } end
-	local margin = (panel.headerHeight - close:GetHeight()) / 2
-	self.tabs = UI:Tabs(panel, {
-		tabs = tabs, value = self.order[1],
-		right = margin + close:GetWidth() + 10 + theme:GetWidth() + 16,
-		onChange = function(_, key) Gallery:Show(key) end,
+	self.layout = UI:SplitPanel(frame, {
+		width = WIDTH, height = HEIGHT - panel.headerHeight, border = false, padding = "lg",
+		panes = { { key = "nav", size = NAV, fixed = true, padding = 0 }, { key = "page" } },
 	})
+	self.layout:SetPoint("TOPLEFT", 0, -panel.headerHeight)
+	-- SplitPanel already stops at the inner edge of the header and bottom rails.
+	local pane = self.layout:GetPane("nav")
+	local backing = pane:CreateTexture(nil, "BACKGROUND")
+	backing:SetAllPoints()
+	Gallery.Themed(function() backing:SetColorTexture(UI:ColorRGBA("background")) end)
+	self.nav = UI:NavList(pane, {
+		width = pane:GetWidth(), height = pane:GetHeight(), items = Navigation(self.pages), backing = "background",
+		onSelect = function(_, key) self:Show(key) end,
+	})
+	self.nav:SetPoint("TOPLEFT")
 end
 
-function Gallery:NextTheme(button)
-	self.presetIndex = self.presetIndex % #PRESETS + 1
-	local preset = PRESETS[self.presetIndex]
+function Gallery:SetPreset(preset)
+	for i, name in ipairs(PRESETS) do
+		if name == preset then self.presetIndex = i end
+	end
 	UI:SetTheme({ preset = preset })
-	button:SetText("Theme: " .. preset)
+	if self.themeButton then self.themeButton:SetText("Theme: " .. preset) end
 end
 
 -- Shows a page (the first one without a key), building it on first use.
@@ -78,14 +102,14 @@ function Gallery:Show(key)
 	key = self.pages[key] and key or self.current or self.order[1]
 	local page = self.pages[key]
 	if not page.frame then
-		page.frame = CreateFrame("Frame", nil, self.window:GetContent())
+		page.frame = CreateFrame("Frame", nil, self.layout:GetPane("page"))
 		page.frame:SetAllPoints()
 		page.build(UI, page.frame)
 	end
 	for otherKey, other in pairs(self.pages) do
 		if other.frame then other.frame:SetShown(otherKey == key) end
 	end
-	self.tabs:SetValue(key)
+	self.nav:Select(key)
 	self.current = key
 	self.window:Show()
 	return page.frame
