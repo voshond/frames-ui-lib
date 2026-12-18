@@ -41,7 +41,7 @@ function Button.BoxOptions(opts)
 	return {
 		corners = opts.corners, open = opts.open, fill = "surface", shadow = opts.shadow or false,
 		shine = opts.shine ~= false, halo = opts.halo or "outer",
-		inset = opts.inset ~= false, bevel = opts.bevel,
+		inset = opts.inset ~= false, bevel = opts.bevel, instant = opts.instant,
 	}
 end
 
@@ -146,7 +146,7 @@ function Button.ApplyStyle(widget, label)
 	if widget.box.opts.hoverHalo then
 		widget.box:SetHoverHalo(hovered)
 	else
-		FUI.Highlight.SetWash(widget.context, widget.wash, hovered)
+		FUI.Highlight.SetWash(widget.context, widget.wash, hovered, nil, widget.opts.instant)
 	end
 	widget:SetGlow(style.glow ~= nil, style.glow)
 	if label then

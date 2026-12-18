@@ -22,6 +22,9 @@ about 0.8 of the size.
 highlight = true lightens it under the mouse; icon:SetGlow(true, token)
 marks it (a proc, a new item).
 
+instant = true: the hover wash, colours and glow jump, never animate (as
+Box's instant; for icons on unit frames).
+
 overlay = false draws the border on the icon's own frame, with no overlay
 frame (see Box): one frame less per icon, for rows of auras. Only for an
 icon with no child frames: a cooldown swipe on it would cover the border.
@@ -60,6 +63,7 @@ function Icon:OnCreate(parent, opts)
 			shadow = opts.shadow or false,
 			border = opts.borderColor or "border",
 			overlay = opts.overlay,
+			instant = opts.instant,
 		})
 	end
 	if opts.highlight and self.box then
@@ -113,7 +117,7 @@ end
 function Icon:ApplyState()
 	self.texture:SetDesaturated(self.state.disabled == true)
 	self.texture:SetAlpha(self.state.disabled and 0.5 or 1)
-	if self.wash then FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.disabled) end
+	if self.wash then FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.disabled, nil, self.opts.instant) end
 end
 
 function Icon:SetTexture(texture)

@@ -14,6 +14,7 @@ segment separators, a tab's link to its header.
 		shadow = "inner",
 		shine = true,                           -- a brighter line, for a rail that is a top edge itself
 		shadowColor = "category",               -- the shadow as added light in a colour token: a halo
+		instant = true,                         -- colours and glow jump, never animate (unit frames)
 	})
 	rail:SetGlow(true, "accent", "inner", 0.8) -- inner is below or right of the line
 	rail:SetLight(true, "accent")               -- light running just below the line (right of a vertical one)
@@ -242,7 +243,7 @@ function Rail:ApplyColors()
 			if texture then texture:SetVertexColor(r, g, b, a) end
 		end
 	end
-	Motion.Color(self.context, self.host, "rail" .. self.id, self.context:Color(self.borderToken), Write)
+	Motion.Color(self.context, self.host, "rail" .. self.id, self.context:Color(self.borderToken), Write, self.opts.instant)
 end
 
 function Rail:SetColor(token)

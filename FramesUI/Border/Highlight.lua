@@ -10,7 +10,7 @@ Highlights from unit-frames:
 - The glow (unit-frames' frame glow, drawn under the frame): Box:SetGlow,
   in the border's own shape.
 
-The wash fades in and out through Motion.
+The wash fades in and out through Motion, unless the owner is instant.
 ]]
 local Pieces = FUI.Pieces
 local Motion = FUI.Motion
@@ -47,10 +47,11 @@ function Highlight.PlaceWash(wash, box)
 end
 
 -- token: a colour token or table, the theme's "hover" by default.
-function Highlight.SetWash(context, wash, shown, token)
+-- instant: jump there, no fade (the owner's opts.instant).
+function Highlight.SetWash(context, wash, shown, token, instant)
 	local color = context:Color(token or "hover")
 	target[1], target[2], target[3], target[4] = color[1], color[2], color[3], shown and (color[4] or 1) or 0
-	Motion.Color(context, wash, "wash", target, Writer(wash))
+	Motion.Color(context, wash, "wash", target, Writer(wash), instant)
 end
 
 -- Flat by default. A beam lights the whole edge with a hotspot at its centre.

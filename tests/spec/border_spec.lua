@@ -463,6 +463,46 @@ describe("Border boxes #border", function()
 		box:SetGlow(true, "accent")
 		assert.is_true(State(select(2, next(box.glows))).vertexColor[4] > 0)
 	end)
+
+	-- Polymorph tweens (Motion:to) started while `run` runs.
+	local function Tweens(run)
+		local motion = getmetatable(LibStub("Polymorph-1.0")(UIParent))
+		local to, count = motion.to, 0
+		motion.to = function(...)
+			count = count + 1
+			return to(...)
+		end
+		local ok, err = pcall(run)
+		motion.to = to
+		assert(ok, err)
+		return count
+	end
+
+	-- Hover and colour changes twice each: the second change of a channel is the
+	-- one that would animate.
+	local function Changes(UI, frame, instant)
+		local box = UI:Box(frame, { instant = instant })
+		local wash = LibStub("FramesUI-1.0").Highlight.Wash(box)
+		local rail = UI:Rail(frame, {
+			axis = "h", instant = instant, from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 },
+		})
+		local icon = UI:Icon(frame, { texture = 134400, size = 32, highlight = true, instant = instant })
+		local iconFrame = icon:GetFrame()
+		return Tweens(function()
+			for _, shown in ipairs({ true, false }) do
+				LibStub("FramesUI-1.0").Highlight.SetWash(UI, wash, shown, nil, instant)
+				rail:SetColor(shown and "accent" or "danger")
+				iconFrame:RunScript(shown and "OnEnter" or "OnLeave")
+			end
+		end)
+	end
+
+	it("starts no animation with instant in the wash, rails and icons", function()
+		local FUI, UI, frame = Setup()
+		FUI.motion = true
+		assert.is_true(Changes(UI, frame, false) >= 3)
+		assert.equals(0, Changes(UI, frame, true))
+	end)
 end)
 
 describe("Border rails #border", function()
