@@ -681,6 +681,17 @@ function Table:CreateEditor()
 	editor:Hide()
 end
 
+-- Keep both lines outside the clipped body so the scrollbar meets them
+-- without covering them. The outer box closes edges without a header or footer.
+local function BodyRail(frame, body, edge, anchor)
+	local line = frame:CreateTexture(nil, "ARTWORK")
+	line:SetHeight(1)
+	line:SetPoint(edge .. "LEFT", body, anchor .. "LEFT")
+	line:SetPoint(edge .. "RIGHT", body, anchor .. "RIGHT")
+	line:SetAlpha(0.35)
+	return line
+end
+
 function Table:OnCreate(parent, opts)
 	local ui = self.context
 	self.frame = CreateFrame("Frame", nil, parent)
@@ -733,6 +744,10 @@ function Table:OnCreate(parent, opts)
 		end,
 		onLeave = function(_, _, row) if GameTooltip:IsOwned(row) then GameTooltip:Hide() end end,
 	})
+	if self.box then
+		if opts.header ~= false then self.topRail = BodyRail(self.frame, self.list.frame, "BOTTOM", "TOP") end
+		if opts.footer then self.bottomRail = BodyRail(self.frame, self.list.frame, "TOP", "BOTTOM") end
+	end
 	Paint(ui, self.message, "text")
 	Paint(ui, self.footer, "textMuted")
 	self:RestoreState(opts.state or {})
@@ -741,6 +756,8 @@ function Table:OnCreate(parent, opts)
 end
 
 function Table:OnApply()
+	if self.topRail then self.topRail:SetColorTexture(self.context:ColorRGBA("tableSeparator")) end
+	if self.bottomRail then self.bottomRail:SetColorTexture(self.context:ColorRGBA("tableSeparator")) end
 	Paint(self.context, self.editor.title, "heading")
 	Paint(self.context, self.footer, "textMuted")
 	Paint(self.context, self.message, "text")

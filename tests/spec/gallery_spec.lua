@@ -17,14 +17,28 @@ describe("Gallery addon #gallery", function()
 		assert.is_false(gallery.window:IsShown())
 	end)
 
-	it("starts in Bagsmith and opens pages through the right navigation", function()
+	it("starts in Bagsmith and opens pages through the left navigation", function()
 		local ns = Helpers.LoadGallery()
 		local gallery = ns.Gallery
 		gallery:Show("pieces")
 		assert.same(LibStub("FramesUI-1.0"):New("Expected", { preset = "bagsmith" }).theme.colors, ns.UI.theme.colors)
 		gallery.themeButton.frame:RunScript("OnClick", "LeftButton")
 		assert.equals("Theme: grey", gallery.themeButton.text:GetText())
-		gallery.nav:Pick({ id = "tables" })
+		local nav = gallery.nav
+		local pane = gallery.layout:GetPane("nav")
+		assert.equals("nav", gallery.layout.panes[1].spec.key)
+		assert.equals(pane:GetHeight(), nav:GetHeight())
+		assert.equals(pane:GetWidth(), nav:GetWidth())
+		assert.is_true(nav.opts.items[1].header)
+		local listed = {}
+		for _, item in ipairs(nav.opts.items) do
+			if not item.header then listed[item.id] = item end
+		end
+		for _, key in ipairs(gallery.order) do assert.is_not_nil(listed[key]) end
+		nav:Pick(listed.settings)
+		assert.equals("Frames/Player", gallery.settingsNav:GetValue())
+		assert.equals(nav, gallery.nav)
+		nav:Pick(listed.tables)
 		assert.equals("tables", gallery.current)
 		assert.equals(gallery.layout:GetPane("page"), gallery.pages.tables.frame:GetParent())
 	end)

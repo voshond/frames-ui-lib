@@ -16,6 +16,24 @@ ns.Gallery = Gallery
 
 local WIDTH, HEIGHT, NAV = 1280, 672, 140
 
+local SECTIONS = {
+	{ title = "Artwork", pages = { "pieces", "compare", "glow", "symbols" } },
+	{ title = "Controls", pages = { "components", "fields", "choices", "tables" } },
+	{ title = "Structure", pages = { "windows", "layout", "sketch" } },
+	{ title = "Examples", pages = { "settings", "quests" } },
+}
+
+local function Navigation(pages)
+	local items = {}
+	for _, section in ipairs(SECTIONS) do
+		items[#items + 1] = { text = section.title, header = true }
+		for _, key in ipairs(section.pages) do
+			items[#items + 1] = { id = key, text = pages[key].title }
+		end
+	end
+	return items
+end
+
 -- Runs apply now and again on every theme change, for page art that is
 -- coloured by hand rather than through a widget.
 function Gallery.Themed(apply)
@@ -55,14 +73,16 @@ function Gallery:Build()
 
 	self.layout = UI:SplitPanel(frame, {
 		width = WIDTH, height = HEIGHT - panel.headerHeight, border = false, padding = "lg",
-		panes = { { key = "page" }, { key = "nav", size = NAV, fixed = true, padding = "md" } },
+		panes = { { key = "nav", size = NAV, fixed = true, padding = 0 }, { key = "page" } },
 	})
 	self.layout:SetPoint("TOPLEFT", 0, -panel.headerHeight)
-	local items = {}
-	for index, key in ipairs(self.order) do items[index] = { id = key, text = self.pages[key].title } end
+	-- SplitPanel already stops at the inner edge of the header and bottom rails.
 	local pane = self.layout:GetPane("nav")
+	local backing = pane:CreateTexture(nil, "BACKGROUND")
+	backing:SetAllPoints()
+	Gallery.Themed(function() backing:SetColorTexture(UI:ColorRGBA("background")) end)
 	self.nav = UI:NavList(pane, {
-		width = pane:GetWidth(), height = pane:GetHeight(), items = items, rowHeight = 32,
+		width = pane:GetWidth(), height = pane:GetHeight(), items = Navigation(self.pages), backing = "background",
 		onSelect = function(_, key) self:Show(key) end,
 	})
 	self.nav:SetPoint("TOPLEFT")

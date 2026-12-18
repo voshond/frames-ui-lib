@@ -69,7 +69,7 @@ end
 local function SettingsScrolled()
 	local ns = Helpers.LoadGallery()
 	ns.Gallery:Show("settings")
-	ns.Gallery.nav:Select("Profiles/Export")
+	ns.Gallery.settingsNav:Select("Profiles/Export")
 	return ns.Gallery.window:GetFrame()
 end
 
@@ -78,7 +78,7 @@ end
 local function SettingsPinned()
 	local ns = Helpers.LoadGallery()
 	ns.Gallery:Show("settings")
-	ns.Gallery.nav.area:ScrollTo(305, true)
+	ns.Gallery.settingsNav.area:ScrollTo(305, true)
 	return ns.Gallery.window:GetFrame()
 end
 
@@ -87,8 +87,8 @@ end
 local function NavInBox()
 	local ns = Helpers.LoadGallery()
 	ns.Gallery:Show("settings")
-	ns.Gallery.nav.area:ScrollTo(150, true)
-	return ns.Gallery.nav:GetFrame():GetParent()
+	ns.Gallery.settingsNav.area:ScrollTo(150, true)
+	return ns.Gallery.settingsNav:GetFrame():GetParent()
 end
 
 -- The Settings page with the scoped SearchBox's list open.

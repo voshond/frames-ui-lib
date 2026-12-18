@@ -55,7 +55,7 @@ local function Sidebar(UI, page)
 		onSelect = function(_, _, item) title:SetText(item.text) end,
 	})
 	nav:SetPoint("TOPLEFT", pad, -pad)
-	ns.Gallery.nav = nav
+	ns.Gallery.settingsNav = nav
 end
 
 local function Sliders(UI, page, x)
