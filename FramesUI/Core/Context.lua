@@ -51,23 +51,38 @@ function FUI:New(name, theme)
 	return context
 end
 
+--[[
+Combat lockdown: a refresh (RefreshAll, SetTheme, a screen change) never
+applies in it, since Apply sizes and levels frames that may be protected.
+The context waits and refreshes once when combat ends. Each deferred
+refresh counts in FUI.deferred and calls FUI.OnDeferred(context, reason),
+if an addon set it (reason: "refresh", "theme" or "screen"), so the wait
+can show.
+]]
+FUI.deferred = FUI.deferred or 0
+
 -- Borders are drawn on whole pixels, so a new UI scale or resolution
 -- redraws them.
 local screen = FUI.screenEvents or CreateFrame("Frame")
 FUI.screenEvents = screen
 screen:RegisterEvent("UI_SCALE_CHANGED")
 screen:RegisterEvent("DISPLAY_SIZE_CHANGED")
-screen:SetScript("OnEvent", function()
+screen:RegisterEvent("PLAYER_REGEN_ENABLED")
+screen:SetScript("OnEvent", function(_, event)
 	for _, context in ipairs(FUI.contexts) do
 		setmetatable(context, Context)
-		context:RefreshAll()
+		if event ~= "PLAYER_REGEN_ENABLED" then
+			context:RefreshAll("screen")
+		elseif context.pendingRefresh then
+			context:RefreshAll()
+		end
 	end
 end)
 
 -- Replaces the theme and restyles every widget and border of this context.
 function Context:SetTheme(theme)
 	self.theme = BuildTheme(theme)
-	self:RefreshAll()
+	self:RefreshAll("theme")
 end
 
 -- Widgets and borders restyle through Apply(); released ones unregister.
@@ -98,8 +113,16 @@ function Context:Compact()
 	self.stale = 0
 end
 
--- In creation order, so a parent restyles before its children.
-function Context:RefreshAll()
+-- In creation order, so a parent restyles before its children. In combat
+-- lockdown it waits for the end of combat (see above).
+function Context:RefreshAll(reason)
+	if InCombatLockdown() then
+		self.pendingRefresh = true
+		FUI.deferred = FUI.deferred + 1
+		if FUI.OnDeferred then FUI.OnDeferred(self, reason or "refresh") end
+		return
+	end
+	self.pendingRefresh = nil
 	self:Compact()
 	for _, member in ipairs(self.order) do member:Apply() end
 end

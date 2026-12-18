@@ -65,3 +65,47 @@ describe("Secret values and combat lockdown #secret", function()
 		assert.is_false(InCombatLockdown())
 	end)
 end)
+
+describe("Context refresh in combat #secret", function()
+	it("defers RefreshAll, SetTheme and screen changes, then flushes once", function()
+		local FUI = Helpers.LoadLibrary()
+		local UI = FUI:New("Host")
+		local applied = 0
+		UI:Register({ Apply = function() applied = applied + 1 end })
+		local reported = {}
+		FUI.OnDeferred = function(context, reason) reported[#reported + 1] = { context, reason } end
+		local before = FUI.deferred
+
+		Helpers.SetCombat(true)
+		UI:RefreshAll()
+		UI:SetTheme({ preset = "gold" })
+		Helpers.Mock.FireEvent("UI_SCALE_CHANGED")
+		assert.equals(0, applied)
+		assert.equals(3, FUI.deferred - before)
+		assert.same({ { UI, "refresh" }, { UI, "theme" }, { UI, "screen" } }, reported)
+
+		Helpers.SetCombat(false)
+		assert.equals(1, applied)
+		Helpers.Mock.FireEvent("PLAYER_REGEN_ENABLED")
+		assert.equals(1, applied)
+		UI:RefreshAll()
+		assert.equals(2, applied)
+		FUI.OnDeferred = nil
+	end)
+
+	it("applies no box and calls no protected method in lockdown", function()
+		local FUI = Helpers.LoadLibrary()
+		local UI = FUI:New("Host")
+		local button = CreateFrame("Button", nil, UIParent, "SecureUnitButtonTemplate")
+		button:SetSize(120, 40)
+		local box = UI:Box(button, { instant = true })
+		local apply, applies = box.Apply, 0
+		box.Apply = function(...) applies = applies + 1; return apply(...) end
+		local blocked = Helpers.InCombat(function()
+			UI:SetTheme({ preset = "bagsmith" })
+			Helpers.Mock.FireEvent("DISPLAY_SIZE_CHANGED")
+		end)
+		assert.equals(0, #blocked)
+		assert.equals(1, applies)
+	end)
+end)
