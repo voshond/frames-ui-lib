@@ -2,35 +2,92 @@ local _, ns = ...
 
 --[[
 A quest log's parts: a VirtualList of zones (NavHeaderRow, with a level
-range badge) and quests (a compact Checkbox to track, Badges for levels,
-ProgressBars for objectives, item Icons with tooltips, a ContextMenu on a
-right click), and a Diagram of the chosen quest's chain.
+range badge) and quests (QuestRow: a compact Checkbox to track, Badges for
+the level and chain step, ProgressBars for counted objectives, compact Icons
+for rewards and the party), lit from the left, a ContextMenu on a right
+click, and a Diagram of the chosen quest's chain.
 ]]
 local LOG_WIDTH, LOG_HEIGHT, COLUMN, CHAIN_WIDTH, CHAIN_HEIGHT = 300, 470, 324, 600, 300
-local ZONE_HEIGHT, QUEST_HEIGHT, PAD = 28, 42, 6
+local ZONE_HEIGHT = 24
 local PLAYER_LEVEL = 20
 
--- Blizzard's quest difficulty colours, by level against the player's.
+-- Blizzard's quest difficulty colours, by level against the player's: one
+-- table each, as QuestRow compares colours by identity.
+local RED, ORANGE, YELLOW, GREEN, GREY =
+	{ 1, 0.1, 0.1, 1 }, { 1, 0.5, 0.25, 1 }, { 1, 0.82, 0, 1 }, { 0.25, 0.75, 0.25, 1 }, { 0.5, 0.5, 0.5, 1 }
 local function LevelColor(level)
 	local gap = level - PLAYER_LEVEL
-	if gap >= 5 then return { 1, 0.1, 0.1, 1 } end
-	if gap >= 3 then return { 1, 0.5, 0.25, 1 } end
-	if gap >= -2 then return { 1, 0.82, 0, 1 } end
-	if gap >= -8 then return { 0.25, 0.75, 0.25, 1 } end
-	return { 0.5, 0.5, 0.5, 1 }
+	if gap >= 5 then return RED end
+	if gap >= 3 then return ORANGE end
+	if gap >= -2 then return YELLOW end
+	if gap >= -8 then return GREEN end
+	return GREY
 end
 
-local ZONES = {
-	{ "Elwynn Forest", { { "The Fargodeep Mine", 7 }, { "Gold Dust Exchange", 7 }, { "Report to Gryan", 9 }, { "A Fishy Peril", 10 } } },
-	{ "Westfall", { { "Westfall Stew", 14 }, { "Red Leather Bandanas", 15 }, { "The Defias Brotherhood", 18 },
-		{ "Patrolling Westfall", 14 }, { "Keeper of the Flame", 16 }, { "Poor Old Blanchy", 14 } } },
-	{ "Redridge Mountains", { { "Blackrock Menace", 21 }, { "Shadow Magic", 24 }, { "Messenger to Stormwind", 18 },
-		{ "Wanted: Lieutenant Fangore", 26 }, { "Encroaching Gnolls", 15 } } },
-	{ "Duskwood", { { "The Night Watch", 24 }, { "Worgen in the Woods", 25 }, { "Look to the Stars", 22 } } },
+-- The class icons' sheet and three of its cells (Blizzard's CLASS_ICON_TCOORDS).
+local CLASSES = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
+local PARTY = {
+	{ texture = CLASSES, texCoord = { 0, 0.25, 0, 0.25 } },
+	{ texture = CLASSES, texCoord = { 0.49609375, 0.7421875, 0.25, 0.5 }, desaturated = true },
+	{ texture = CLASSES, texCoord = { 0.25, 0.49609375, 0, 0.25 }, color = "danger", desaturated = true },
 }
 
--- Zones and their quests, each quest with an objective done so far. A
--- zone's badge is its quests' level range, coloured by the highest.
+-- Each quest: its name, level, and what sets it apart (done, a chain step,
+-- objectives, rewards, a party).
+local ZONES = {
+	{ "Elwynn Forest", {
+		{ "The Fargodeep Mine", 7, done = true, chain = "1/6", objectives = { "Ready to turn in" }, xp = 420 },
+		{ "Gold Dust Exchange", 7, chain = "2/6", objectives = { { "Gold Dust collected", 3, 10 } },
+			rewards = { 2589 }, xp = 450, money = "25s" },
+		{ "Report to Gryan", 9, chain = "3/6", objectives = { "Speak to Gryan Stoutmantle" }, xp = 300, party = 3 },
+		{ "A Fishy Peril", 10, objectives = { { "Murloc Fins", 2, 8 }, { "Murloc Scales", 5, 5 } },
+			rewards = { 2590, 2591, 2592 }, xp = 650, money = "1g 5s" },
+	} },
+	{ "Westfall", {
+		{ "Westfall Stew", 14, objectives = { { "Stringy Vulture Meat", 4, 6 }, { "Goretusk Snout", 1, 3 },
+			{ "Okra", 0, 3 } }, rewards = { 2593 }, xp = 1150, party = 2 },
+		{ "Red Leather Bandanas", 15, objectives = { { "Red Leather Bandana", 9, 15 } }, money = "50s" },
+		{ "The Defias Brotherhood", 18, chain = "4/6", objectives = { "Find the Defias hideout" },
+			rewards = { 2594, 2595 }, xp = 1500 },
+		{ "Poor Old Blanchy", 14, done = true, objectives = { "Ready to turn in" }, rewards = { 2596 }, xp = 900 },
+	} },
+	{ "Redridge Mountains", { { "Blackrock Menace", 21, objectives = { { "Blackrock Champion", 6, 12 } } },
+		{ "Shadow Magic", 24, objectives = { { "Midnight Orb", 1, 3 } }, rewards = { 2597, 2598 }, xp = 2100 },
+		{ "Wanted: Lieutenant Fangore", 26, objectives = { "Kill Lieutenant Fangore" }, money = "2g" } } },
+	{ "Duskwood", { { "The Night Watch", 24, objectives = { { "Skeletal Fiend", 3, 15 } } },
+		{ "Look to the Stars", 22, objectives = { "Speak to Jitters" } } } },
+}
+
+local function Objectives(list)
+	local out = {}
+	for index, spec in ipairs(list) do
+		if type(spec) == "string" then
+			out[index] = { text = spec }
+		else
+			out[index] = { text = spec[1] .. ": " .. spec[2] .. "/" .. spec[3], have = spec[2], need = spec[3],
+				done = spec[2] >= spec[3] }
+		end
+	end
+	return out
+end
+
+local function Rewards(list)
+	local out = {}
+	for index, itemID in ipairs(list or {}) do
+		out[index] = { texture = 134400 + itemID % 7, count = index == 1 and 5 or nil, tooltip = { itemID = itemID } }
+	end
+	return out
+end
+
+local function Party(count)
+	if not count then return nil end
+	local out = {}
+	for index = 1, count do out[index] = PARTY[index] end
+	return out
+end
+
+-- Zones and their quests. A zone's badge is its quests' level range,
+-- coloured by the highest.
 local function LogItems()
 	local items = {}
 	for zoneIndex, zone in ipairs(ZONES) do
@@ -43,57 +100,21 @@ local function LogItems()
 			badge = low .. "-" .. high, badgeColor = LevelColor(high), badgeTextColor = "onAccent",
 		}
 		for index, quest in ipairs(zone[2]) do
-			local needed = 4 + index % 3 * 3
 			items[#items + 1] = {
-				type = "quest", name = quest[1], level = quest[2], done = (index * 3) % (needed + 1), needed = needed,
-				itemID = 2589 + index, tracked = index % 2 == 1,
+				type = "quest", title = quest[1], name = quest[1], level = quest[2], color = LevelColor(quest[2]),
+				done = quest.done, chain = quest.chain, checked = index % 2 == 1,
+				objectives = Objectives(quest.objectives), rewards = Rewards(quest.rewards),
+				xp = quest.xp, money = quest.money, party = Party(quest.party),
 			}
 		end
 	end
 	return items
 end
 
--- A quest: a compact Checkbox to track it, its level, name and progress.
-local function QuestRow(UI)
-	return {
-		height = QUEST_HEIGHT,
-		create = function(row)
-			row.track = UI:Checkbox(row, {
-				compact = true,
-				onChange = function(_, checked) if row.item then row.item.tracked = checked end end,
-			})
-			-- Centred on the row, as the icon is; the title line stays on top.
-			row.track:SetPoint("LEFT", PAD, 0)
-			local track = row.track:GetFrame()
-			row.level = UI:Badge(row, {})
-			row.level:SetPoint("LEFT", row, "TOPLEFT", PAD + track:GetWidth() + 4, -(2 + track:GetHeight() / 2))
-			row.text = UI:Text(row, { style = "body" })
-			row.text:SetPoint("LEFT", row.level:GetFrame(), "RIGHT", 6, 0)
-			row.text:SetPoint("RIGHT", row, "RIGHT", -(PAD + 30), 0)
-			row.bar = UI:ProgressBar(row, {})
-			row.bar:SetPoint("BOTTOMLEFT", PAD + 24, 5)
-			row.bar:SetPoint("BOTTOMRIGHT", -(PAD + 30), 5)
-			row.icon = UI:Icon(row, { compact = true, size = 24 })
-			row.icon:SetPoint("RIGHT", -PAD, 0)
-		end,
-		bind = function(row, item)
-			row.track:SetChecked(item.tracked, true)
-			row.level:SetText(tostring(item.level))
-			row.level:SetColor(LevelColor(item.level), "onAccent")
-			row.text:SetText(item.name)
-			row.bar:SetValue(item.done, item.needed)
-			row.bar:SetSegments(item.needed)
-			row.bar:SetColor(item.done >= item.needed and "success" or nil)
-			row.icon:SetTexture(134400 + item.itemID % 7)
-			row.icon:SetTooltip({ itemID = item.itemID })
-		end,
-	}
-end
-
 local function QuestMenu(UI, item)
 	return {
 		{ text = item.name, isTitle = true },
-		{ text = "Track", checked = function() return item.tracked == true end, keepOpen = true, onClick = function() item.tracked = not item.tracked end },
+		{ text = "Track", checked = function() return item.checked == true end, keepOpen = true, onClick = function() item.checked = not item.checked end },
 		{ text = "Share", icon = 132320, disabled = true },
 		{ text = "Show on map", submenu = {
 			{ text = "Quest giver" },
@@ -114,7 +135,8 @@ local function Log(UI, page)
 	local items = LogItems()
 	local list = UI:VirtualList(holder, {
 		width = LOG_WIDTH - 2 * pad, height = LOG_HEIGHT - 2 * pad,
-		rowTypes = { zone = UI:NavHeaderRow({ height = ZONE_HEIGHT }), quest = QuestRow(UI) },
+		beamEdge = "left",
+		rowTypes = { zone = UI:NavHeaderRow({ height = ZONE_HEIGHT, haloSide = "left" }), quest = UI:QuestRow() },
 		items = items,
 		onRightClick = function(_, item)
 			if item.type == "quest" then UI:OpenMenu(QuestMenu(UI, item)) end
