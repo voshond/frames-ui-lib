@@ -141,6 +141,17 @@ local function SideTab(state, preset)
 	end
 end
 
+local function MenuProof(menu, window)
+	local base = window:GetFrameLevel() + 200
+	menu.frame:SetFrameLevel(base)
+	for depth, level in ipairs(menu.levels) do
+		level:SetFrameLevel(base + depth * 20)
+		level.box:Apply()
+		for _, menuRow in ipairs(level.rows) do menuRow:SetFrameLevel(base + depth * 20 + 1) end
+	end
+	return window
+end
+
 -- The Quests page with a quest's menu open at the cursor, its submenu out.
 local function QuestMenuOpen()
 	local ns = Helpers.LoadGallery()
@@ -158,14 +169,37 @@ local function QuestMenuOpen()
 	menu.levels[1]:ClearAllPoints()
 	menu.levels[1]:SetPoint("TOPLEFT", window, "TOPLEFT", 560, -440)
 	menu.levels[1].rows[4]:RunScript("OnEnter")
-	local base = window:GetFrameLevel() + 200
-	menu.frame:SetFrameLevel(base)
-	for depth, level in ipairs(menu.levels) do
-		level:SetFrameLevel(base + depth * 20)
-		level.box:Apply()
-		for _, menuRow in ipairs(level.rows) do menuRow:SetFrameLevel(base + depth * 20 + 1) end
+	return MenuProof(menu, window)
+end
+
+local function TableMenu(id, action, choice)
+	return function()
+		local ns = Helpers.LoadGallery()
+		ns.Gallery:Show("tables")
+		local window = ns.Gallery.window:GetFrame()
+		local grid = id == "role" and ns.Gallery.roster or ns.Gallery.market
+		if id == "role" then grid:SetFilter(id, { Tank = true, Healer = true }) end
+		if action == "Columns" then grid:SetVisible("quantity", false) end
+		grid.headers[id]:RunScript("OnClick", "RightButton")
+		local menu = ns.UI.menu
+		menu.frame:SetParent(window)
+		for _, row in ipairs(menu.levels[1].rows) do
+			if row.item.text == action then row:RunScript("OnEnter") end
+		end
+		if choice then
+			menu.levels[2].rows[choice]:RunScript("OnClick", "LeftButton")
+			-- The renderer ignores FULLSCREEN_DIALOG. Preserve relative levels
+			-- while drawing the editor above the table border.
+			local function Raise(frame)
+				local children = { frame:GetChildren() }
+				frame:SetFrameLevel(frame:GetFrameLevel() + 200)
+				for _, child in ipairs(children) do Raise(child) end
+			end
+			Raise(grid.editor)
+			return window
+		end
+		return MenuProof(menu, window)
 	end
-	return window
 end
 
 -- The Quests page with its log scrolled and a zone folded, the chain zoomed out.
@@ -397,6 +431,11 @@ return {
 	{ name = "navlist-in-box", build = NavInBox, options = { pad = 12, scale = 4 * SCALE } },
 	{ name = "gallery-settings-scope-open", build = ScopeOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-fonts-open", build = MediaOpen(1), options = { pad = 24, scale = SCALE } },
+	{ name = "table-filters", build = TableMenu("item", "Filter"), options = { pad = 24, scale = SCALE } },
+	{ name = "table-columns", build = TableMenu("item", "Columns"), options = { pad = 24, scale = SCALE } },
+	{ name = "table-text", build = TableMenu("item", "Filter", 2), options = { pad = 24, scale = SCALE } },
+	{ name = "table-price", build = TableMenu("price", "Filter", 2), options = { pad = 24, scale = SCALE } },
+	{ name = "table-roles", build = TableMenu("role", "Filter"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-tables", build = Page("tables"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-quests", build = Page("quests"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-quests-gold", build = Page("quests", "gold"), options = { pad = 24, scale = SCALE } },

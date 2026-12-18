@@ -49,6 +49,7 @@ ns.Gallery:AddPage("tables", "Tables", function(UI, page)
 			{ id = 5, name = "Mira", level = 54, role = "Healer", online = false },
 		},
 	})
+	ns.Gallery.market, ns.Gallery.roster = market, roster
 	roster:SetPoint("TOPLEFT", 614, -52)
 	roster:Sort("level", "desc")
 	roster:SetFilter("online", true)

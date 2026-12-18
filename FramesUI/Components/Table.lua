@@ -675,7 +675,7 @@ function Table:CreateEditor()
 	local editor = CreateFrame("Frame", nil, self.frame)
 	self.editor = editor
 	editor:SetWidth(210)
-	editor:SetFrameStrata("DIALOG")
+	editor:SetFrameStrata("FULLSCREEN_DIALOG")
 	editor:SetFrameLevel(self.frame:GetFrameLevel() + 40)
 	editor:SetClampedToScreen(true)
 	editor:EnableMouse(true)
@@ -719,8 +719,7 @@ function Table:OnCreate(parent, opts)
 			if self.prefs and (user or text ~= self.prefs.search) then self:Delay(Search) end
 		end
 		if self.box then
-			self.search = ui:SearchBox(self.frame, { onChange = Changed })
-			self.search.box:SetShown(false)
+			self.search = ui:SearchBox(self.frame, { bare = true, onChange = Changed })
 		else
 			self.search = ui:Input(self.frame, { placeholder = "Search", onChange = Changed })
 		end

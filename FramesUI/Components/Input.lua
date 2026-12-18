@@ -182,6 +182,7 @@ function Input:ApplyState()
 	local style = styles[self:GetStateName(styles)] or styles.normal
 	local border = self:ErrorBorder(style.border)
 	self.box:SetColors(style.fill, border)
+	if self.backing then self.backing:SetColorTexture(self.context:ColorRGBA(style.fill)) end
 	if self.itemRail then self.itemRail:SetColor(border) end
 	if self.unitRail then
 		self.unitRail:SetColor(border)
@@ -258,6 +259,7 @@ scopes, a picker for what to search in its right end.
 	})
 	search:GetText(); search:SetText("ore"); search:SetScope("names"); search:GetScope()
 
+bare = true keeps the input fill and leaves the border to the parent.
 placeholder defaults to "Search". Escape clears the text first, then
 leaves the field (onEscape returning false skips both). The scope picker is
 part of the field: a compact Select trigger behind a divider, with no
@@ -270,6 +272,11 @@ local SearchBox = Input:Extend("SearchBox")
 function SearchBox:OnCreate(parent, opts)
 	if opts.placeholder == nil then opts.placeholder = "Search" end
 	Input.OnCreate(self, parent, opts, true)
+	if opts.bare then
+		self.box:SetShown(false)
+		self.backing = self.control:CreateTexture(nil, "BACKGROUND")
+		self.backing:SetAllPoints()
+	end
 	self.glass = self.control:CreateTexture(nil, "ARTWORK")
 	FUI.Pieces.SetIcon(self.glass, "search")
 	self.clear = CreateFrame("Button", nil, self.control)
@@ -332,7 +339,9 @@ function SearchBox:OnApply(theme)
 	local size, pad = self:IconSize(), self.box:GetInset() + 4
 	self.glass:SetSize(size, size)
 	self.glass:ClearAllPoints()
-	self.glass:SetPoint("LEFT", self.control, "LEFT", pad, 0)
+	-- The visible magnifier sits a pixel below centre between the host rails.
+	local offset = self.backing and FUI.Pixel.Unit(self.control) or 0
+	self.glass:SetPoint("LEFT", self.control, "LEFT", pad, offset)
 	self.clear:SetSize(size, size)
 	self.clear:ClearAllPoints()
 	if not self.scope then

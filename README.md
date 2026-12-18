@@ -496,8 +496,8 @@ includes all matches, even outside the viewport.
 
 The table defaults to no border or padding. Use `bordered = true` for a Box
 with `corners = "chamfer"` or `"sharp"`. The bordered table uses rails
-between its search, header, rows and footer. The search icon and Clear
-filters button share the outer border. Set `header`, `columnLines` or
+between its search, header, rows and footer. The search field uses `SearchBox` with `bare = true`
+to keep the input fill inside the shared border. Set `header`, `columnLines` or
 `hover` to false to disable them. Set `rowLines`, `stripes` or `search` to
 true to enable them. Density options are `compact`, `normal` and
 `comfortable` for 22, 28 and 36 units per row.
