@@ -20,7 +20,7 @@ tooltip border's line and halo, on whole pixels.
 		bevel = true,                 -- a fill lighter at the top
 		instant = true,               -- colours, glow and light jump, never animate (unit frames)
 		overlay = false,              -- lines on the host itself, no overlay frame (leaf hosts),
-		                              -- or a frame of the caller's (protected hosts, see below)
+		                              -- or a frame of the caller's (see below)
 		thin = true,                  -- shorter than two cells: no side edges (a ProgressBar's track)
 		metrics = { size = s, texel = t, width = w, height = h }, -- known pixel metrics (see SetMetrics)
 	})
@@ -82,8 +82,8 @@ The lines, glow and inner shadow draw on the host's overlay frame
 under it. overlay = false draws them on the host's OVERLAY draw layer
 instead, with no frame of their own: for a host with no child frames (an
 aura icon), one frame less per box. overlay = frame draws them on a frame
-the caller made and levelled out of combat: the box then makes and
-re-levels no frame, which a protected host in combat needs.
+the caller made and levelled: the box then makes and re-levels no frame
+(many boxes, as on unit frames, share one).
 ]]
 local Pieces = FUI.Pieces
 local Motion = FUI.Motion

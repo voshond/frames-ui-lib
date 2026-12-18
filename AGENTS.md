@@ -64,17 +64,22 @@ asks the client what FramesUI may do on a `SecureUnitButtonTemplate` button
 in combat. Its probes run 1 second after combat starts; target an enemy so
 the colour curve result is secret.
 
-Expected from the 1.60.1.71542 API documentation (wowmock models the same).
-Client check pending: replace each line with the lab's answer.
+Client answers: Forever 1.60.1.71427, December 2026, in combat with an enemy
+targeted, UI scale 0.85.
 
-- `CreateFrame` with the protected button as parent: allowed (not a
-  protected function). A `Secure` template in combat is refused.
-- `SetFrameLevel` is protected: blocked on the protected button. On a
-  non-protected child of it: to confirm.
-- `SetVertexColor` takes secrets from tainted code (`AllowedWhenTainted`):
-  a secret curve result is accepted; `GetVertexColor` then reads back secret.
-- `SetAlpha` on a texture takes secrets and multiplies a secret vertex
-  alpha: to confirm by eye (swatch A matches B).
-- `GetEffectiveScale` and `GetScale` have the `Scale` secret aspect: they
-  read back secret once something secret set a scale in the chain;
-  otherwise readable.
+- `CreateFrame` with the protected button as parent: allowed.
+- `SetFrameLevel` on a non-protected child of the protected button: allowed,
+  for a child made before combat and one made in it. Only the protected
+  button itself is blocked (ADDON_ACTION_BLOCKED).
+- `SetVertexColor` takes a secret curve result (`UnitHealthPercent` with a
+  colour curve). `GetVertexColor` then reads its alpha back secret.
+- `SetAlpha` on a texture with a secret vertex alpha: accepted, and
+  `GetAlpha` then reads back secret. Nobody confirmed by eye that it
+  multiplies (lab swatch A matches B); only the call was checked.
+- `GetEffectiveScale` and `GetWidth` stay readable on the button and its
+  child (0.850, 240) while nothing secret sets a scale or size.
+
+So: never read a colour or alpha back and do arithmetic on it; keep colours
+the library sets in its own state. The caller's overlay (`overlay = frame`
+or `false`) and known metrics (`metrics`, `Box:SetMetrics`) are not needed
+against taint: they save frames and scale reads per apply.

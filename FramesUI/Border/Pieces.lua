@@ -117,8 +117,8 @@ overlay (a box's or rail's opts.overlay) says where layers marked `top` go:
   frame less, for a host whose content is only its own textures under
   OVERLAY (an aura icon): child frames of the host would draw over the lines.
 - a frame: the caller's own overlay, made and levelled by the caller above
-  the host's content. The library then makes and re-levels no frame, so a
-  protected host (a unit button) can restyle in combat.
+  the host's content. The library then makes and re-levels no frame: one
+  frame less per box, and no level work on apply (unit frames).
 ]]
 function Pieces.Texture(host, layer, overlay)
 	local spec = Pieces.LAYERS[layer]
