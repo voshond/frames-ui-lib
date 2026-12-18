@@ -528,10 +528,17 @@ function Table:Layout()
 	if self.search then
 		local height = self.clear:ControlHeight()
 		local width = self.clear:GetWidth()
-		Place(self.search.frame, pad, pad, math.max(1, w - width - 4), height)
+		Place(self.search.frame, pad, pad, math.max(1, w - width - (self.box and texel or 4)), height)
 		Place(self.clear.frame, pad + w - width, pad, width, height)
 		self.top = pad + height + (self.box and texel or 6)
 		RailAt(self.searchRail, self.top - 4 * texel)
+		if self.clearRail then
+			-- The tee bases meet the top wall and the rail below the search.
+			local anchors = self.clearRail.opts
+			anchors.from[3], anchors.from[4] = -pad, pad
+			anchors.to[3], anchors.to[4] = -pad, -trail
+			self.clearRail:Apply()
+		end
 	end
 	local y = self.top + (self.opts.header == false and 0 or 28 + texel)
 	local height = math.max(1, self.frame:GetHeight() - trail - y - (self.opts.footer and 26 + texel or 0))
@@ -718,7 +725,8 @@ function Table:OnCreate(parent, opts)
 			self.search = ui:Input(self.frame, { placeholder = "Search", onChange = Changed })
 		end
 		self.clear = ui:Button(self.frame, {
-			width = 108, text = "Clear filters", variant = self.box and "ghost" or "default",
+			width = 108, text = "Clear filters", symbol = "close", finish = "plain",
+			variant = self.box and "ghost" or "default",
 			inset = not self.box, shine = not self.box,
 			onClick = function() self:ClearFilters() end,
 		})
@@ -763,7 +771,13 @@ function Table:OnCreate(parent, opts)
 				from = { self.frame, "TOPLEFT" }, to = { self.frame, "TOPRIGHT" },
 			})
 		end
-		if self.search then self.searchRail = Rail() end
+		if self.search then
+			self.searchRail = Rail()
+			self.clearRail = ui:Rail(self.frame, {
+				axis = "v", ends = "tee", shadow = "inner",
+				from = { self.clear.frame, "TOPLEFT" }, to = { self.clear.frame, "BOTTOMLEFT" },
+			})
+		end
 		if opts.header ~= false then self.topRail = Rail() end
 		if opts.footer then self.bottomRail = Rail() end
 	end
@@ -794,6 +808,7 @@ function Table:OnRelease()
 	for _, h in pairs(self.headers) do if h.icon then h.icon:Release() end end
 	for _, widget in ipairs({ self.list, self.reset, self.editor.first, self.editor.second,
 		self.editor.close, self.editor.box, self.search, self.clear }) do widget:Release() end
+	if self.clearRail then self.clearRail:Release() end
 	if self.searchRail then self.searchRail:Release() end
 	if self.topRail then self.topRail:Release() end
 	if self.bottomRail then self.bottomRail:Release() end
