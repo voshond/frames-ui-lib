@@ -365,6 +365,7 @@ return {
 	{ name = "gallery-windows-gold", build = Page("windows", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-long-select-open", build = LongSelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-modal", build = ModalOpen, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-actions", build = Page("actions"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout", build = Page("layout"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout-gold", build = Page("layout", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout-hidden", build = LayoutHidden, options = { pad = 24, scale = SCALE } },
