@@ -41,7 +41,6 @@ Components/SelectionCard.lua
 Components/ChoiceGroup.lua
 Components/VirtualList.lua
 Components/Rows.lua
-Components/QuestRow.lua
 Components/ContextMenu.lua
 Components/Diagram.lua
 Core/Finish.lua
