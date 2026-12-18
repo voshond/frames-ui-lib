@@ -23,6 +23,7 @@ Components/Checkbox.lua
 Components/Icon.lua
 Components/ScrollArea.lua
 Components/Input.lua
+Components/ItemSearch.lua
 Components/Select.lua
 Components/SegmentButton.lua
 Components/Handle.lua

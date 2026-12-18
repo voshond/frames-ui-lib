@@ -10,7 +10,7 @@ A push button in the tooltip border.
 		-- Use "left", "right", "top" or "bottom" for a single beam.
 		-- For all edges use { style = "edge" or "wide", intensity = 0.2 }
 		variant = "primary",     -- "default", "primary", "ghost" or "tab" (a side tab, in its panel's colours)
-		size = "md",             -- "sm", "md", "lg": the theme's control heights
+		size = "md",             -- "sm", "md", "lg", "xl": the theme's control heights
 		icon = 134400,           -- optional, a texture path or file ID, left of the text
 		glyph = "chevron",       -- or a glyph of Art/Icons.tga, in the text's colour
 		symbol = "settings",     -- or a baked symbol of Art/Symbols.tga; finish = "plain" takes the text's colour

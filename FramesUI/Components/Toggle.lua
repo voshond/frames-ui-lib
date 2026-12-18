@@ -6,6 +6,7 @@ A switch: a small track with a knob that slides to its on or off end.
 
 	local glow = UI:Toggle(parent, {
 		label = "Show glow",
+		size = "md", -- sm, md, lg or xl. Omit for the original compact track.
 		description = "A soft light around the frame.",   -- muted, under the label
 		value = true,
 		tooltip = "Glow",
@@ -56,6 +57,7 @@ function Toggle:OnApply(theme)
 	local inset = self.box:GetInset()
 	-- The knob is as small as a box gets; the track holds it inside its inset.
 	local knob = 2 * (self.knobBox:GetMetrics())
+	if self.opts.size then knob = math.max(knob, theme.controls[self.opts.size] - 2 * inset) end
 	local height = knob + 2 * inset
 	local width = Pixel.Snap(self.track, 2 * knob + 2 * inset)
 	self.track:SetSize(width, height)

@@ -96,7 +96,7 @@ Theme.defaults = {
 	},
 	spacing = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16, xxl = 24 },
 	-- Control heights; a control is at least two border sizes tall.
-	controls = { xs = 18, sm = 24, md = 28, lg = 32, check = 20 },
+	controls = { xs = 18, sm = 24, md = 28, lg = 32, xl = 36, check = 20 },
 	-- Button colours: variant, then state, then fill/border/text tokens, and
 	-- glow: the colour of the glow around it in that state.
 	buttons = {
