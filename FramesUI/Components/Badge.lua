@@ -67,8 +67,14 @@ function Badge:OnApply(theme)
 	FUI.Pieces.SetFill(self.middle)
 	FUI.Pieces.SetFill(self.left, crop, 1 - crop)
 	FUI.Pieces.SetFill(self.right, crop, 1 - crop)
+	self:Resize()
+end
+
+-- As wide as its text: all a new text changes (list rows set it on every bind).
+function Badge:Resize()
+	local height = self.opts.height or HEIGHT
 	local width = Widget.TextWidth(self.text)
-	self.frame:SetSize(math.max(height, FUI.Pixel.Snap(frame, width + 2 * PADDING)), height)
+	self.frame:SetSize(math.max(height, FUI.Pixel.Snap(self.frame, width + 2 * PADDING)), height)
 	self:MeasureLater(Widget.Unmeasured(self.text))
 end
 
@@ -84,7 +90,7 @@ function Badge:SetText(text)
 	if text == self.text:GetText() then return end
 	self.opts.text = text
 	self.text:SetText(text)
-	self:Apply()
+	self:Resize()
 end
 
 function Badge:GetText()
