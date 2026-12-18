@@ -23,7 +23,7 @@ ns.Gallery:AddPage("tables", "Tables", function(UI, page)
 	})
 	market:SetPoint("TOPLEFT", 18, -16)
 	local roster = UI:Table(page, {
-		width = 470, height = 380, density = "comfortable", selection = "single", rowLines = true,
+		width = 470, height = 136, density = "comfortable", selection = "single",
 		columns = {
 			{ id = "name", label = "Character" },
 			{ id = "level", label = "Level", type = "number", width = 88 },
@@ -47,6 +47,7 @@ ns.Gallery:AddPage("tables", "Tables", function(UI, page)
 	})
 	roster:SetPoint("TOPLEFT", 614, -52)
 	roster:Sort("level", "desc")
+	roster:SetFilter("online", true)
 	roster:Select(1)
 	local elapsed = 0
 	page:SetScript("OnUpdate", function(_, dt)

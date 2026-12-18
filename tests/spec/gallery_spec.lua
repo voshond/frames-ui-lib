@@ -11,10 +11,22 @@ describe("Gallery addon #gallery", function()
 		for _, key in ipairs(gallery.order) do
 			assert.has_no_error(function() SlashCmdList.FRAMESUIGALLERY(key) end, key)
 			assert.equals(key, gallery.current)
-			assert.equals(key, gallery.tabs:GetValue())
+			assert.equals(key, gallery.nav:GetValue())
 		end
 		SlashCmdList.FRAMESUIGALLERY(gallery.order[#gallery.order])
 		assert.is_false(gallery.window:IsShown())
+	end)
+
+	it("starts in Bagsmith and opens pages through the right navigation", function()
+		local ns = Helpers.LoadGallery()
+		local gallery = ns.Gallery
+		gallery:Show("pieces")
+		assert.same(LibStub("FramesUI-1.0"):New("Expected", { preset = "bagsmith" }).theme.colors, ns.UI.theme.colors)
+		gallery.themeButton.frame:RunScript("OnClick", "LeftButton")
+		assert.equals("Theme: grey", gallery.themeButton.text:GetText())
+		gallery.nav:Pick({ id = "tables" })
+		assert.equals("tables", gallery.current)
+		assert.equals(gallery.layout:GetPane("page"), gallery.pages.tables.frame:GetParent())
 	end)
 
 	it("updates the custom glow from both sliders", function()

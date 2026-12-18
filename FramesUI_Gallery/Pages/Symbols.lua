@@ -42,7 +42,7 @@ local function Build(UI, page)
 	heading:SetPoint("TOPLEFT", 0, 0)
 	local intro = UI:Paragraph(page, {
 		width = 820,
-		text = "Material Symbols Rounded 700, baked by scripts/bake-symbols.lua. Each tile: gold at 20 and 40 "
+		text = "Each tile shows the gold symbol at 20 and 40 "
 			.. "pixels, then plain in the text colour.",
 	})
 	intro:SetPoint("TOPLEFT", heading:GetFrame(), "BOTTOMLEFT", 0, -6)

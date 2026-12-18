@@ -238,6 +238,7 @@ function Table:CreateRow(row)
 		row.line:SetPoint("BOTTOMLEFT")
 		row.line:SetPoint("BOTTOMRIGHT")
 		row.line:SetHeight(1)
+		row.line:SetAlpha(0.35)
 	end
 	for _, col in ipairs(self.columns) do
 		local c = col
@@ -265,7 +266,7 @@ function Table:Bind(row, item)
 		row.stripe:SetColorTexture(ui:ColorRGBA("text"))
 		row.stripe:SetAlpha(0.045)
 		row.tint:SetColorTexture(ui:ColorRGBA("selected"))
-		if row.line then row.line:SetColorTexture(ui:ColorRGBA("border")) end
+		if row.line then row.line:SetColorTexture(ui:ColorRGBA("tableSeparator")) end
 		for _, c in ipairs(self.columns) do
 			local cell = row.cells[c.id]
 			local pos = self.layout[c.id]
@@ -437,7 +438,7 @@ function Table:CreateHeader(c)
 	menu.filter = menu:CreateTexture(nil, "ARTWORK")
 	menu.filter:SetSize(15, 15)
 	menu.filter:SetPoint("RIGHT")
-	FUI.Pieces.SetSymbol(menu.filter, "filter_alt", "plain")
+	FUI.Pieces.SetSymbol(menu.filter, "list_filter", "plain")
 	menu.rank = Label(menu)
 	menu.rank:SetPoint("RIGHT", menu.glyph, "LEFT", 2, 0)
 	local function Open() self:Menu(c, header) end
@@ -503,7 +504,7 @@ function Table:Headers()
 			local rail = h.rail
 			local low, high = Limits(self.layout, p)
 			rail:EnableMouse(not p.fixed and c.resize ~= false and low < high)
-			rail.line:SetColorTexture(self.context:ColorRGBA("accent"))
+			rail.line:SetColorTexture(self.context:ColorRGBA("tableSeparator"))
 			rail.line:SetAlpha(self.opts.columnLines == false and 0 or 0.35)
 			Place(rail, self.pad + p.x + p.w - 4, self.top, 8, self.span)
 		end
