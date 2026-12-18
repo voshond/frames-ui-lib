@@ -8,7 +8,7 @@ local Helpers = { Mock = Mock, Loader = Loader }
 -- Client functions the mock leaves out. debugstack names the calling file
 -- the way the client does, so the library finds its art.
 Mock.Extend("FramesUI", {
-	globals = { "SLASH_FRAMESUIGALLERY1" },
+	globals = { "SLASH_FRAMESUIGALLERY1", "FramesUIGalleryResults" },
 	install = function()
 		_G.debugstack = function(level)
 			local info = debug.getinfo((level or 1) + 1, "Sl")

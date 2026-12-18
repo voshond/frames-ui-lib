@@ -57,6 +57,19 @@
 - Measure text with `Widget.TextWidth`; `GetStringWidth` can be stale right
   after `SetFont`.
 
+## Client checks
+
+A check only the client can answer gets a gallery lab page that writes its
+results as plain text lines. `Gallery.SaveResults(key, lines)` keeps them in
+SavedVariables (`FramesUIGalleryResults[key] = { build, time, lines }`), and
+`Gallery.ResultsBox` shows them read-only with a Copy button (it selects the
+text for Ctrl+C). Agents read them on arch after a /reload or logout:
+
+	ssh arch 'cat "/mnt/data02/Games/Faugus/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/WTF/Account/"*/SavedVariables/FramesUI_Gallery.lua'
+
+Or the owner pastes the box. Proof renders draw no EditBox text: check the
+box in game.
+
 ## Protected frames and secret values
 
 The gallery's lab page (`/fui lab`, `FramesUI_Gallery/Pages/ProtectedLab.lua`)

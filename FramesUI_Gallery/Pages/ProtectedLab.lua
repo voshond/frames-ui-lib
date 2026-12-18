@@ -4,8 +4,9 @@ local _, ns = ...
 The protected-frame lab: what FramesUI may do on a protected unit button in
 combat. The lab button is a SecureUnitButtonTemplate on UIParent (a parent
 of a protected frame turns protected too, so it stays off the gallery).
-The probes run 1 second after combat starts and on "Run probes"; each
-answer shows on the page and prints to chat ("FramesUI lab: ...").
+The probes run 1 second after combat starts and on "Run probes"; the
+answers go to SavedVariables (FramesUIGalleryResults.lab, see
+Gallery.SaveResults) and into the page's results box.
 
 Target an enemy before the pull: UnitHealthPercent with a colour curve
 returns a secret colour only while the target's health is restricted.
@@ -103,12 +104,11 @@ function Lab.Run()
 		ProbeColour()
 		ProbeScale()
 	end
-	for index, result in ipairs(Lab.results) do
-		local row = Lab.rows[index]
-		if row then row:SetText(result.question .. ": " .. result.answer) end
-		print("FramesUI lab: " .. result.question .. ": " .. result.answer)
-	end
-	for index = #Lab.results + 1, #Lab.rows do Lab.rows[index]:SetText("") end
+	local lines = {}
+	for index, result in ipairs(Lab.results) do lines[index] = result.question .. ": " .. result.answer end
+	local entry = ns.Gallery.SaveResults("lab", lines)
+	if Lab.box then Lab.box:ShowResults(entry) end
+	print("FramesUI lab: results saved, /fui lab shows them")
 end
 
 -- The secure button and its non-protected child with the swatches: built
@@ -152,13 +152,11 @@ events:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:SetScript("OnEvent", function(_, event, _, call)
 	if event == "PLAYER_REGEN_DISABLED" then
-		if Lab.rows then C_Timer.After(1, Lab.Run) end
+		if Lab.box then C_Timer.After(1, Lab.Run) end
 	else
 		blockedCall = call or event
 	end
 end)
-
-local ROWS = 16
 
 local function Build(UI, page)
 	local title = UI:Heading(page, { text = "Protected-frame lab", level = 1 })
@@ -176,14 +174,10 @@ local function Build(UI, page)
 	local run = UI:Button(page, { text = "Run probes", size = "sm", width = 120, onClick = function() Lab.Run() end })
 	run:SetPoint("TOPLEFT", swatches:GetFrame(), "BOTTOMLEFT", 0, -12)
 
-	Lab.rows = {}
-	local previous = run:GetFrame()
-	for index = 1, ROWS do
-		local row = UI:Text(page, { text = "" })
-		row:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, index == 1 and -12 or -4)
-		Lab.rows[index] = row
-		previous = row:GetFrame()
-	end
+	local box = ns.Gallery.ResultsBox(UI, page, 560, 330)
+	box:SetPoint("TOPLEFT", run:GetFrame(), "BOTTOMLEFT", 0, -12)
+	box:ShowResults(FramesUIGalleryResults and FramesUIGalleryResults.lab)
+	Lab.box = box
 
 	BuildButton()
 	page:HookScript("OnShow", function()

@@ -54,8 +54,17 @@ describe("Gallery addon #gallery", function()
 		assert.equals("accepted", answers["SetVertexColor takes a secret curve result"])
 		assert.equals("secret", answers["GetVertexColor alpha after it"])
 		assert.is_not_nil(answers["SetAlpha on a secret vertex alpha"]:find("^accepted"))
-		assert.equals(lab.results[#lab.results].question .. ": " .. lab.results[#lab.results].answer,
-			lab.rows[#lab.results]:GetText())
+		local saved = FramesUIGalleryResults.lab
+		assert.equals(#lab.results, #saved.lines)
+		assert.equals("SetVertexColor takes a secret curve result: accepted", saved.lines[6])
+		assert.is_not_nil(saved.build:find("^%d+%.%d+%.%d+%.%d+$"))
+		assert.equals(ns.Gallery.ResultsText(saved), lab.box:GetText())
+
+		-- Read-only: typing puts the results back; Copy selects them.
+		lab.box.edit:SetText("typed")
+		lab.box:OnTextChanged("typed", true)
+		assert.equals(ns.Gallery.ResultsText(saved), lab.box:GetText())
+		assert.has_no_error(function() lab.box.copy:GetFrame():Click() end)
 		Helpers.Mock.inCombat = false
 	end)
 
