@@ -1,9 +1,10 @@
 # Working on frames-ui-lib
 
-- FramesUI is where UI component capabilities live. Consuming addons
-  (MagicMap, AccountManager, unit-frames, ...) keep only minor styling and
-  layout. Component work done in an addon flows back here as a component or
-  option, and the addon then uses it.
+- Primitives (lists, rails, halos, badges, bars, icons, diagrams), widget
+  options, theme capability and performance fixes belong here. When an
+  addon (MagicMap, AccountManager, unit-frames) needs one, add it here and
+  the addon uses it. A composition only one addon uses (MagicMap's quest
+  row) stays in that addon; the gallery may show it as an example.
 - Target: WoW Forever 1.60.1, Interface 16001, Lua 5.1. API reference:
   Gethe/wow-ui-source, branch `forever`. Never invent API signatures or
   texture paths.
