@@ -111,7 +111,8 @@ end
 --[[
 overlay (a box's or rail's opts.overlay) says where layers marked `top` go:
 
-- nil: the host's overlay frame (Pieces.Overlay), made and levelled here.
+- nil or true: the host's overlay frame (Pieces.Overlay), made and levelled
+  here.
 - false: the host itself, in its OVERLAY draw layer (same sublevels). One
   frame less, for a host whose content is only its own textures under
   OVERLAY (an aura icon): child frames of the host would draw over the lines.
@@ -125,15 +126,20 @@ function Pieces.Texture(host, layer, overlay)
 	if spec.top then
 		if overlay == false then
 			drawLayer = "OVERLAY"
-		elseif overlay then
-			parent = overlay
-		else
+		elseif Pieces.OwnsOverlay(overlay) then
 			parent = Pieces.Overlay(host)
+		else
+			parent = overlay
 		end
 	end
 	local texture = parent:CreateTexture(nil, drawLayer)
 	texture:SetDrawLayer(drawLayer, spec[2])
 	return texture
+end
+
+-- Whether the library makes and levels the overlay frame for this option.
+function Pieces.OwnsOverlay(overlay)
+	return overlay == nil or overlay == true
 end
 
 -- Moves a texture made with Pieces.Texture to another layer.

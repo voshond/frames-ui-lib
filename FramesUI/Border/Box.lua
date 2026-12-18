@@ -137,7 +137,7 @@ function Box:New(context, host, opts)
 	end
 	if box.opts.hoverHalo then
 		box.hoverPieces = {}
-		if box.opts.overlay == nil then Pieces.Overlay(host):EnableMouse(false) end
+		if Pieces.OwnsOverlay(box.opts.overlay) then Pieces.Overlay(host):EnableMouse(false) end
 		host:HookScript("OnHide", function() box:SetHoverHalo(false) end)
 	end
 	context:Register(box)
@@ -371,7 +371,7 @@ function Box:Apply()
 	self.size = size
 	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
 	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
-	if self.opts.overlay == nil then Pieces.Overlay(self.host) end
+	if Pieces.OwnsOverlay(self.opts.overlay) then Pieces.Overlay(self.host) end
 	self:ApplyFill(size, texel)
 	self:ApplyInset()
 	if self.hoverPieces then self:ApplyHoverHalo() end
