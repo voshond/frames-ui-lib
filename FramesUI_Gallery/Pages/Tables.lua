@@ -22,6 +22,10 @@ ns.Gallery:AddPage("tables", "Tables", function(UI, page)
 		},
 	})
 	market:SetPoint("TOPLEFT", 18, -16)
+	-- Keep the last auction fully visible at each theme's control height.
+	ns.Gallery.Themed(function()
+		market:SetHeight(market:GetHeight() - market.list:GetHeight() + 15 * market.rowHeight)
+	end)
 	local roster = UI:Table(page, {
 		width = 470, height = 136, density = "comfortable", selection = "single",
 		columns = {

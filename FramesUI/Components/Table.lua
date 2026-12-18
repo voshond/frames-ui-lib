@@ -511,20 +511,32 @@ function Table:Headers()
 	end
 end
 
+-- A horizontal rail draws its line on the fourth texel. Keep the line
+-- outside the scroll viewport and tee both ends into the box walls.
+local function RailAt(rail, offset)
+	if not rail or rail.opts.from[4] == -offset then return end
+	rail.opts.from[4], rail.opts.to[4] = -offset, -offset
+	rail:Apply()
+end
+
 function Table:Layout()
 	self:StopDrag(false)
-	local pad = self.box and self.box:GetInset() + 3 or 0
-	local w = math.max(1, self.frame:GetWidth() - pad * 2)
+	local texel = self.box and select(2, self.box:GetMetrics()) or 0
+	local pad, trail = 4 * texel, 2 * texel
+	local w = math.max(1, self.frame:GetWidth() - pad - trail)
 	self.pad, self.top = pad, pad
 	if self.search then
 		local height = self.clear:ControlHeight()
 		local width = self.clear:GetWidth()
 		Place(self.search.frame, pad, pad, math.max(1, w - width - 4), height)
 		Place(self.clear.frame, pad + w - width, pad, width, height)
-		self.top = pad + height + 6
+		self.top = pad + height + (self.box and texel or 6)
+		RailAt(self.searchRail, self.top - 4 * texel)
 	end
-	local y = self.top + (self.opts.header == false and 0 or 28)
-	local height = math.max(1, self.frame:GetHeight() - pad - y - (self.opts.footer and 26 or 0))
+	local y = self.top + (self.opts.header == false and 0 or 28 + texel)
+	local height = math.max(1, self.frame:GetHeight() - trail - y - (self.opts.footer and 26 + texel or 0))
+	RailAt(self.topRail, y - 4 * texel)
+	RailAt(self.bottomRail, y + height - 3 * texel)
 	self.span = y + height - self.top
 	Place(self.list.frame, pad, y, w, height)
 	self.layout = self:Measure(self.list.area:GetContent():GetWidth())
@@ -534,7 +546,7 @@ function Table:Layout()
 	end
 	Place(self.message, pad, y + height / 2 - 22, w, 20)
 	Place(self.reset.frame, pad + w / 2 - 55, y + height / 2, 110, 26)
-	Place(self.footer, pad, y + height, w, 26)
+	Place(self.footer, pad, y + height + texel, w, 26)
 	self:Summary()
 end
 
@@ -681,17 +693,6 @@ function Table:CreateEditor()
 	editor:Hide()
 end
 
--- Keep both lines outside the clipped body so the scrollbar meets them
--- without covering them. The outer box closes edges without a header or footer.
-local function BodyRail(frame, body, edge, anchor)
-	local line = frame:CreateTexture(nil, "ARTWORK")
-	line:SetHeight(1)
-	line:SetPoint(edge .. "LEFT", body, anchor .. "LEFT")
-	line:SetPoint(edge .. "RIGHT", body, anchor .. "RIGHT")
-	line:SetAlpha(0.35)
-	return line
-end
-
 function Table:OnCreate(parent, opts)
 	local ui = self.context
 	self.frame = CreateFrame("Frame", nil, parent)
@@ -706,10 +707,21 @@ function Table:OnCreate(parent, opts)
 	self.reset = ui:Button(self.frame, { text = "Clear filters", size = "sm", onClick = function() self:ClearFilters() end })
 	if opts.search then
 		local function Search() self:SetSearch(self.search:GetText()) end
-		self.search = ui:Input(self.frame, { placeholder = "Search", onChange = function(_, _, user)
-			if user then self:Delay(Search) end
-		end })
-		self.clear = ui:Button(self.frame, { width = 108, text = "Clear filters", onClick = function() self:ClearFilters() end })
+		local function Changed(_, text, user)
+			-- SearchBox also clears through Escape and its clear icon.
+			if self.prefs and (user or text ~= self.prefs.search) then self:Delay(Search) end
+		end
+		if self.box then
+			self.search = ui:SearchBox(self.frame, { onChange = Changed })
+			self.search.box:SetShown(false)
+		else
+			self.search = ui:Input(self.frame, { placeholder = "Search", onChange = Changed })
+		end
+		self.clear = ui:Button(self.frame, {
+			width = 108, text = "Clear filters", variant = self.box and "ghost" or "default",
+			inset = not self.box, shine = not self.box,
+			onClick = function() self:ClearFilters() end,
+		})
 	end
 	self:CreateEditor()
 	for _, c in ipairs(self.columns) do
@@ -745,8 +757,15 @@ function Table:OnCreate(parent, opts)
 		onLeave = function(_, _, row) if GameTooltip:IsOwned(row) then GameTooltip:Hide() end end,
 	})
 	if self.box then
-		if opts.header ~= false then self.topRail = BodyRail(self.frame, self.list.frame, "BOTTOM", "TOP") end
-		if opts.footer then self.bottomRail = BodyRail(self.frame, self.list.frame, "TOP", "BOTTOM") end
+		local function Rail()
+			return ui:Rail(self.frame, {
+				axis = "h", ends = "tee", shadow = "inner",
+				from = { self.frame, "TOPLEFT" }, to = { self.frame, "TOPRIGHT" },
+			})
+		end
+		if self.search then self.searchRail = Rail() end
+		if opts.header ~= false then self.topRail = Rail() end
+		if opts.footer then self.bottomRail = Rail() end
 	end
 	Paint(ui, self.message, "text")
 	Paint(ui, self.footer, "textMuted")
@@ -756,8 +775,6 @@ function Table:OnCreate(parent, opts)
 end
 
 function Table:OnApply()
-	if self.topRail then self.topRail:SetColorTexture(self.context:ColorRGBA("tableSeparator")) end
-	if self.bottomRail then self.bottomRail:SetColorTexture(self.context:ColorRGBA("tableSeparator")) end
 	Paint(self.context, self.editor.title, "heading")
 	Paint(self.context, self.footer, "textMuted")
 	Paint(self.context, self.message, "text")
@@ -777,5 +794,8 @@ function Table:OnRelease()
 	for _, h in pairs(self.headers) do if h.icon then h.icon:Release() end end
 	for _, widget in ipairs({ self.list, self.reset, self.editor.first, self.editor.second,
 		self.editor.close, self.editor.box, self.search, self.clear }) do widget:Release() end
+	if self.searchRail then self.searchRail:Release() end
+	if self.topRail then self.topRail:Release() end
+	if self.bottomRail then self.bottomRail:Release() end
 	if self.box then self.box:Release() end
 end
