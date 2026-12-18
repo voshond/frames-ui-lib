@@ -1,0 +1,100 @@
+# luajit scripts/performance-probe.lua at 65803cb plus FUL-11 (FramesUI MINOR 35).
+# Bytes and calls are per operation and repeat exactly; the release timings in ms vary from run to run.
+== motion false
+create Box                             24596 B    74 calls    2 frames    9 textures  
+    ClearAllPoints=9 CreateTexture=9 GetEffectiveScale=1 SetColorTexture=1 SetFrameLevel=1 SetPoint=14 SetShown=9 SetSize=5 SetTexCoord=8 SetTexture=8 SetVertexColor=9
+create Box, shadow and inset           52736 B   202 calls    2 frames   25 textures  
+    ClearAllPoints=25 CreateTexture=25 GetEffectiveScale=1 SetColorTexture=1 SetFrameLevel=1 SetPoint=46 SetShown=25 SetSize=5 SetTexCoord=24 SetTexture=24 SetVertexColor=25
+create Button                          46223 B   154 calls    2 frames   18 textures  FontString=1
+    ClearAllPoints=21 CreateTexture=18 GetEffectiveScale=4 SetColorTexture=2 SetFont=2 SetFrameLevel=1 SetPoint=32 SetShown=17 SetSize=5 SetTexCoord=16 SetTextColor=1 SetTexture=16 SetVertexColor=19
+create Icon                            28750 B    84 calls    2 frames   10 textures  FontString=1
+    ClearAllPoints=10 CreateTexture=10 GetEffectiveScale=2 SetColorTexture=1 SetFont=2 SetFrameLevel=1 SetPoint=17 SetShown=9 SetSize=5 SetTexCoord=9 SetTextColor=1 SetTexture=9 SetVertexColor=8
+create Icon, overlay = false           26435 B    83 calls    1 frames   10 textures  FontString=1
+    ClearAllPoints=10 CreateTexture=10 GetEffectiveScale=2 SetColorTexture=1 SetFont=2 SetPoint=17 SetShown=9 SetSize=5 SetTexCoord=9 SetTextColor=1 SetTexture=9 SetVertexColor=8
+Button hover                            1440 B    13 calls    0 frames    0 textures  
+    ClearAllPoints=1 SetPoint=1 SetTextColor=1 SetVertexColor=10
+Button selected (glow)                  2534 B    21 calls    0 frames    0 textures  
+    ClearAllPoints=1 SetPoint=1 SetTextColor=1 SetVertexColor=18
+Box:SetColors, new                       936 B     9 calls    0 frames    0 textures  
+    SetVertexColor=9
+Box:SetColors, same                        9 B     0 calls    0 frames    0 textures  
+    
+Box:SetGlow, toggle                      950 B     8 calls    0 frames    0 textures  
+    SetVertexColor=8
+Box:SetGlow, same                          8 B     0 calls    0 frames    0 textures  
+    
+Box:SetColors, new, instant              936 B     9 calls    0 frames    0 textures  
+    SetVertexColor=9
+Box:SetColors, same, instant               9 B     0 calls    0 frames    0 textures  
+    
+Box:SetGlow, toggle, instant             951 B     8 calls    0 frames    0 textures  
+    SetVertexColor=8
+Box:SetGlow, same, instant                 8 B     0 calls    0 frames    0 textures  
+    
+Box:Apply, nothing changed             12600 B   135 calls    0 frames    0 textures  
+    ClearAllPoints=25 GetEffectiveScale=1 SetBlendMode=8 SetColorTexture=1 SetPoint=46 SetShown=25 SetSize=4 SetVertexColor=25
+== motion true
+create Box                             33145 B    74 calls    2 frames    9 textures  
+    ClearAllPoints=9 CreateTexture=9 GetEffectiveScale=1 SetColorTexture=1 SetFrameLevel=1 SetPoint=14 SetShown=9 SetSize=5 SetTexCoord=8 SetTexture=8 SetVertexColor=9
+create Box, shadow and inset           62887 B   202 calls    2 frames   25 textures  
+    ClearAllPoints=25 CreateTexture=25 GetEffectiveScale=1 SetColorTexture=1 SetFrameLevel=1 SetPoint=46 SetShown=25 SetSize=5 SetTexCoord=24 SetTexture=24 SetVertexColor=25
+create Button                          81758 B   154 calls    2 frames   18 textures  FontString=1
+    ClearAllPoints=21 CreateTexture=18 GetEffectiveScale=4 SetColorTexture=2 SetFont=2 SetFrameLevel=1 SetPoint=32 SetShown=17 SetSize=5 SetTexCoord=16 SetTextColor=1 SetTexture=16 SetVertexColor=19
+create Icon                            34505 B    84 calls    2 frames   10 textures  FontString=1
+    ClearAllPoints=10 CreateTexture=10 GetEffectiveScale=2 SetColorTexture=1 SetFont=2 SetFrameLevel=1 SetPoint=17 SetShown=9 SetSize=5 SetTexCoord=9 SetTextColor=1 SetTexture=9 SetVertexColor=8
+create Icon, overlay = false           31908 B    83 calls    1 frames   10 textures  FontString=1
+    ClearAllPoints=10 CreateTexture=10 GetEffectiveScale=2 SetColorTexture=1 SetFont=2 SetPoint=17 SetShown=9 SetSize=5 SetTexCoord=9 SetTextColor=1 SetTexture=9 SetVertexColor=8
+Button hover                            6092 B     2 calls    0 frames    0 textures  
+    ClearAllPoints=1 SetPoint=1
+Button selected (glow)                  7499 B     2 calls    0 frames    0 textures  
+    ClearAllPoints=1 SetPoint=1
+Box:SetColors, new                      3077 B     0 calls    0 frames    0 textures  
+    
+Box:SetColors, same                       27 B     0 calls    0 frames    0 textures  
+    
+Box:SetGlow, toggle                     1528 B     0 calls    0 frames    0 textures  
+    
+Box:SetGlow, same                         14 B     0 calls    0 frames    0 textures  
+    
+Box:SetColors, new, instant              936 B     9 calls    0 frames    0 textures  
+    SetVertexColor=9
+Box:SetColors, same, instant               9 B     0 calls    0 frames    0 textures  
+    
+Box:SetGlow, toggle, instant             951 B     8 calls    0 frames    0 textures  
+    SetVertexColor=8
+Box:SetGlow, same, instant                 8 B     0 calls    0 frames    0 textures  
+    
+Box:Apply, nothing changed             14958 B   118 calls    0 frames    0 textures  
+    ClearAllPoints=25 GetEffectiveScale=1 SetBlendMode=8 SetColorTexture=1 SetPoint=46 SetShown=25 SetSize=4 SetVertexColor=8
+== unit frames
+unit box: create                       51860 B   202 calls    2 frames   25 textures  
+    ClearAllPoints=25 CreateTexture=25 GetEffectiveScale=1 SetColorTexture=1 SetFrameLevel=1 SetPoint=46 SetShown=25 SetSize=5 SetTexCoord=24 SetTexture=24 SetVertexColor=25
+unit box: create with glow             65782 B   274 calls    2 frames   33 textures  
+    ClearAllPoints=33 CreateTexture=33 GetEffectiveScale=1 SetBlendMode=8 SetColorTexture=1 SetFrameLevel=1 SetPoint=62 SetShown=33 SetSize=5 SetTexCoord=32 SetTexture=32 SetVertexColor=33
+unit box: Apply, nothing changed       16453 B   175 calls    0 frames    0 textures  
+    ClearAllPoints=33 GetEffectiveScale=1 SetBlendMode=8 SetColorTexture=1 SetPoint=62 SetShown=33 SetSize=4 SetVertexColor=33
+unit box: SetColors, new                 936 B     9 calls    0 frames    0 textures  
+    SetVertexColor=9
+unit box: SetColors, same                  9 B     0 calls    0 frames    0 textures  
+    
+unit box: glow toggle                    832 B     8 calls    0 frames    0 textures  
+    SetVertexColor=8
+unit box: hover toggle                   512 B     8 calls    0 frames    0 textures  
+    SetShown=8
+compact icon 16: create                 7913 B    30 calls    1 frames    5 textures  
+    CreateTexture=5 SetPoint=6 SetSize=5 SetTexCoord=5 SetTexture=5 SetVertexColor=4
+compact icon 24: create                18372 B    54 calls    1 frames    9 textures  
+    CreateTexture=9 SetPoint=14 SetSize=5 SetTexCoord=9 SetTexture=9 SetVertexColor=8
+compact icon 40: create                13457 B    54 calls    1 frames    9 textures  
+    CreateTexture=9 SetPoint=14 SetSize=5 SetTexCoord=9 SetTexture=9 SetVertexColor=8
+compact icon 24: SetBorderColor          824 B     8 calls    0 frames    0 textures  
+    SetVertexColor=8
+raid 40: create (280 icons)          4450136 B 16480 calls  360 frames 2400 textures  
+    ClearAllPoints=1000 CreateTexture=2400 GetEffectiveScale=40 SetColorTexture=40 SetFrameLevel=40 SetPoint=3520 SetShown=1000 SetSize=1600 SetTexCoord=2360 SetTexture=2360 SetVertexColor=2120
+raid 40: colour pass                  187200 B  1800 calls    0 frames    0 textures  
+    SetVertexColor=1800
+raid 40: hover sweep                   40960 B   640 calls    0 frames    0 textures  
+    SetShown=640
+release 500 Text widgets: 11.0 ms
+release 2000 Text widgets: 20.9 ms
+release 8000 Text widgets: 326.7 ms

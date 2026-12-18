@@ -5,6 +5,9 @@ Not a client CPU test: run it on two checkouts to compare a change.
 Run from the repository root:
 
   luajit scripts/performance-probe.lua
+
+tests/perf-baseline.txt holds its output before the unit-frame work;
+release timings in milliseconds vary from run to run.
 ]]
 dofile("tests/wut.lua")
 package.path = "tests/?.lua;" .. package.path
@@ -23,6 +26,16 @@ local WATCHED = {
 	SetColorTexture = true, SetFont = true, SetFrameLevel = true, SetPoint = true, SetShown = true, SetSize = true,
 	SetTexCoord = true, SetTextColor = true, SetTexture = true, SetVertexColor = true, Show = true,
 }
+
+-- Every widget method goes through one mock wrapper, which tail-calls its
+-- implementation under the same name. Count the wrapper only, and only when
+-- the library calls it: the mock's SetShown calls Show or Hide itself.
+local WRAPPER = debug.getinfo(UIParent.SetPoint, "S")
+local function ClientCall(info)
+	if info.source ~= WRAPPER.source or info.linedefined ~= WRAPPER.linedefined then return false end
+	local caller = debug.getinfo(4, "S")
+	return not caller or caller.source ~= WRAPPER.source
+end
 
 local function Census()
 	local counts = {}
@@ -49,8 +62,8 @@ local function Measure(label, run, times)
 	collectgarbage("restart")
 	local calls, total = {}, 0
 	debug.sethook(function()
-		local info = debug.getinfo(2, "n")
-		if info and WATCHED[info.name] then
+		local info = debug.getinfo(2, "nS")
+		if info and WATCHED[info.name] and ClientCall(info) then
 			calls[info.name] = (calls[info.name] or 0) + 1
 			total = total + 1
 		end
@@ -62,7 +75,14 @@ local function Measure(label, run, times)
 		local each = (count - (before[kind] or 0)) / (times + 1)
 		if each >= 1 then made[kind] = each end
 	end
-	Print(string.format("%-36s %7.0f B %5d calls  %s", label, bytes, total, Sorted(made, "%s=%g")))
+	-- Frames of any kind (Frame, Button), and textures, apart from the rest.
+	local frames, textures, other = 0, made.Texture or 0, {}
+	for kind, each in pairs(made) do
+		if kind ~= "Texture" and kind ~= "FontString" then frames = frames + each end
+		if kind ~= "Texture" and kind ~= "Frame" and kind ~= "Button" then other[kind] = each end
+	end
+	Print(string.format("%-36s %7.0f B %5d calls %4g frames %4g textures  %s",
+		label, bytes, total, frames, textures, Sorted(other, "%s=%g")))
 	Print("    " .. Sorted(calls, "%s=%d"))
 end
 
@@ -103,7 +123,77 @@ for _, motion in ipairs({ false, true }) do
 	Measure("Box:Apply, nothing changed", function() box:Apply() end)
 end
 
+--[[
+Unit frames: a Box straight on a unit button (no Widget, so no SetSize on
+a protected host), instant colours, an outer shadow and a hover halo, and
+compact aura icons. A raid of 40 frames with 7 auras each.
+]]
 FUI.motion = false
+Print("== unit frames")
+local UNIT_BOX = { instant = true, shadow = "outer", halo = "outer", hoverHalo = { style = "wide", intensity = 0.4 } }
+local function UnitButton(width, height)
+	local frame = CreateFrame("Button", nil, parent)
+	frame:SetSize(width or 200, height or 48)
+	return frame
+end
+local function UnitBox(button) return UI:Box(button or UnitButton(), UNIT_BOX) end
+local function Glowing(box)
+	box:SetGlow(true, "accent", "outer")
+	return box
+end
+Measure("unit box: create", function() UnitBox() end, 20)
+Measure("unit box: create with glow", function() Glowing(UnitBox()) end, 20)
+local unit, on = Glowing(UnitBox()), false
+Measure("unit box: Apply, nothing changed", function() unit:Apply() end)
+Measure("unit box: SetColors, new", function()
+	on = not on
+	unit:SetColors(on and "surface" or "panel", on and "accent" or "border")
+end)
+Measure("unit box: SetColors, same", function() unit:SetColors("panel", "border") end)
+Measure("unit box: glow toggle", function() on = not on; unit:SetGlow(on, "accent", "outer") end)
+Measure("unit box: hover toggle", function() on = not on; unit:SetHoverHalo(on) end)
+local cell = UI:BorderSize(parent)
+-- One icon with edges first, so the first measured size pays no first use.
+UI:Icon(parent, { compact = true, size = 40, borderSize = cell, texture = 134400 })
+for _, size in ipairs({ 16, 24, 40 }) do
+	Measure("compact icon " .. size .. ": create", function()
+		UI:Icon(parent, { compact = true, size = size, borderSize = cell, texture = 134400 })
+	end, 20)
+end
+local aura = UI:Icon(parent, { compact = true, size = 24, borderSize = cell, texture = 134400 })
+Measure("compact icon 24: SetBorderColor", function() on = not on; aura:SetBorderColor(on and "accent" or "border") end)
+
+local RAID, AURAS = 40, 7
+local raid
+Measure(string.format("raid %d: create (%d icons)", RAID, RAID * AURAS), function()
+	raid = {}
+	for index = 1, RAID do
+		local button = UnitButton(90, 36)
+		local member = { box = UnitBox(button), auras = {} }
+		for slot = 1, AURAS do
+			member.auras[slot] = UI:Icon(button, { compact = true, size = 16, borderSize = cell, texture = 134400 })
+		end
+		raid[index] = member
+	end
+end, 1)
+local function ColourPass()
+	on = not on
+	for _, member in ipairs(raid) do
+		member.box:SetColors(on and "surface" or "panel", on and "accent" or "border")
+		member.box:SetGlow(on, "accent", "outer")
+		for _, icon in ipairs(member.auras) do icon:SetBorderColor(on and "accent" or "border") end
+	end
+end
+-- The first glow makes the glow pieces; measure the passes after it.
+ColourPass()
+Measure(string.format("raid %d: colour pass", RAID), ColourPass, 10)
+Measure(string.format("raid %d: hover sweep", RAID), function()
+	for _, member in ipairs(raid) do
+		member.box:SetHoverHalo(true)
+		member.box:SetHoverHalo(false)
+	end
+end, 10)
+
 for _, count in ipairs({ 500, 2000, 8000 }) do
 	local texts = {}
 	for index = 1, count do texts[index] = UI:Text(parent, { text = "x" }) end
