@@ -157,6 +157,20 @@ describe("Badge #components", function()
 		UI:SetTheme({ preset = "gold" })
 		assert.same({ 1, 0.5, 0.25, 1 }, State(badge.right).vertexColor)
 	end)
+
+	it("only resizes on a new text: its corners and colours stay", function()
+		local _, UI = Setup()
+		local badge = UI:Badge(UIParent, { text = "7" })
+		local corner = State(badge.left).points[1]
+		-- GetText, SetText, the text's width, the pixel's scale, SetSize, and
+		-- the text and its width again for MeasureLater: a list row sets it
+		-- on every bind.
+		local calls = Helpers.CountClientCalls("FramesUI/", function() badge:SetText("14") end)
+		assert.equals(7, calls)
+		assert.equals("14", badge:GetText())
+		assert.equals(corner, State(badge.left).points[1])
+		assert.equals(1, Helpers.CountClientCalls("FramesUI/", function() badge:SetText("14") end))
+	end)
 end)
 
 describe("Icon tooltips #components", function()
