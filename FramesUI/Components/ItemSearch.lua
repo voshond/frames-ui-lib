@@ -17,6 +17,10 @@ local ItemSearch = Input:Extend("ItemSearch")
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local LIMIT = 6
 
+local function ItemIDLabel(item)
+	return item and "ID: " .. item.id or ""
+end
+
 local function Texture(item)
 	return item and (item.icon or C_Item.GetItemIconByID(item.id)) or QUESTION
 end
@@ -65,7 +69,7 @@ function ItemSearch:Insets()
 	local _, texel = self.box:GetMetrics()
 	self:PlaceSegment(self.itemRail, height - 2 * texel)
 	self.idText:SetFont(self.context:Font("small"))
-	self.idText:SetText(self.item and tostring(self.item.id) or "")
+	self.idText:SetText(ItemIDLabel(self.item))
 	return height, self.item and FUI.Widget.TextWidth(self.idText) + 6 or 0
 end
 
@@ -208,7 +212,7 @@ function ItemSearch:ShowMatches()
 		row.nameText:SetText(item.name)
 		row.id:SetFont(self.context:Font("small"))
 		row.id:SetTextColor(self.context:ColorRGBA("textMuted"))
-		row.id:SetText(tostring(item.id))
+		row.id:SetText(ItemIDLabel(item))
 		row:Show()
 	end
 	for i = count + 1, #self.rows do self.rows[i]:Hide() end
