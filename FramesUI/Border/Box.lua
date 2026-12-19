@@ -335,30 +335,60 @@ function Box:ApplyShadow(key, target, name, texel)
 	shadow:SetShown(self.shown ~= false)
 end
 
+--[[
+Where the fill sits: its inset from the host's left, top, right and bottom
+edges. Under an open edge the fill runs to the line of the rail it joins
+(or, for a side tab, to the fill of the box it joins), and to the frame's
+edge where the corners run through and nothing is joined.
+]]
+local function FillInset(opts, edge, size, inset)
+	if not IsOpen(opts, edge) then return inset end
+	local first = CornerStyle(opts, EDGE_CORNERS[edge][1])
+	local last = CornerStyle(opts, EDGE_CORNERS[edge][2])
+	if not IsJoin(first) and not IsJoin(last) and (first == "through" or last == "through") then return 0 end
+	return size - inset
+end
+
+function Box:FillInsets(size, texel)
+	local opts, inset = self.opts, self:GetInset(texel)
+	return FillInset(opts, "left", size, inset), FillInset(opts, "top", size, inset),
+		FillInset(opts, "right", size, inset), FillInset(opts, "bottom", size, inset)
+end
+
+local function PlaceAt(texture, host, left, top, right, bottom)
+	texture:ClearAllPoints()
+	texture:SetPoint("TOPLEFT", host, "TOPLEFT", left, -top)
+	texture:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -right, bottom)
+end
+
+--[[
+Puts a texture of the caller's (a wash) exactly where the fill is, also on
+a box without a fill, and keeps it there when the box restyles: placing it
+again does nothing.
+]]
+function Box:PlaceInside(texture)
+	self.inside = self.inside or {}
+	if self.inside[texture] then return end
+	self.inside[texture] = true
+	PlaceAt(texture, self.host, self:FillInsets(self.size, self.texel))
+end
+
+-- fill = false makes no fill texture; a fill token set later makes it.
 function Box:ApplyFill(size, texel)
-	local fill = Texture(self, "fill", "fill")
-	local inset = self:GetInset(texel)
-	--[[
-	Under an open edge the fill runs to the line of the rail it joins (or,
-	for a side tab, to the fill of the box it joins), and to the frame's
-	edge where the corners run through and nothing is joined.
-	]]
-	local function Inset(edge)
-		if not IsOpen(self.opts, edge) then return inset end
-		local first = CornerStyle(self.opts, EDGE_CORNERS[edge][1])
-		local last = CornerStyle(self.opts, EDGE_CORNERS[edge][2])
-		if not IsJoin(first) and not IsJoin(last) and (first == "through" or last == "through") then return 0 end
-		return size - inset
+	if self.fillToken ~= false or self.fill then
+		local fill = Texture(self, "fill", "fill")
+		PlaceAt(fill, self.host, self:FillInsets(size, texel))
+		if self.opts.bevel then
+			Pieces.SetFill(fill)
+		else
+			fill:SetColorTexture(1, 1, 1, 1)
+		end
+		fill:SetShown(self.fillToken ~= false and self.shown ~= false)
 	end
-	fill:ClearAllPoints()
-	fill:SetPoint("TOPLEFT", self.host, "TOPLEFT", Inset("left"), -Inset("top"))
-	fill:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -Inset("right"), Inset("bottom"))
-	if self.opts.bevel then
-		Pieces.SetFill(fill)
-	else
-		fill:SetColorTexture(1, 1, 1, 1)
+	if self.inside then
+		local left, top, right, bottom = self:FillInsets(size, texel)
+		for texture in pairs(self.inside) do PlaceAt(texture, self.host, left, top, right, bottom) end
 	end
-	fill:SetShown(self.fillToken ~= false and self.shown ~= false)
 	self:ApplyNotches(texel)
 end
 
@@ -391,7 +421,7 @@ end
 function Box:Apply()
 	if self.released then return end
 	local size, texel = self:GetMetrics()
-	self.size = size
+	self.size, self.texel = size, texel
 	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
 	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
 	if Pieces.OwnsOverlay(self.opts.overlay) then Pieces.Overlay(self.host) end
@@ -626,6 +656,7 @@ function Box:SetColors(fill, border)
 	if fill then self.fillToken, raw.fill = fill, nil end
 	if border then self.borderToken, raw.border = border, nil end
 	if self.released then return end
+	if fill and not self.fill then self:ApplyFill(self.size, self.texel) end
 	self:ApplyColors()
 end
 

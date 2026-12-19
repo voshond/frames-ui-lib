@@ -253,6 +253,47 @@ describe("Border boxes #border", function()
 		Near(0, edge[2][4], "edge right"); Near(-pad, edge[2][5], "edge bottom")
 	end)
 
+	it("makes no fill texture with fill = false, and one when a fill token comes later", function()
+		local _, UI, frame = Setup()
+		local function Textures()
+			local count = 0
+			for _, object in ipairs(Helpers.Mock.objects) do
+				if object.__type == "Texture" then count = count + 1 end
+			end
+			return count
+		end
+		local before = Textures()
+		local filled = UI:Box(frame, { shadow = false })
+		local made = Textures() - before
+		before = Textures()
+		local box = UI:Box(frame, { fill = false, shadow = false })
+		assert.equals(made - 1, Textures() - before)
+		assert.is_nil(box.fill)
+		box:Apply()
+		box:SetShown(false)
+		box:SetShown(true)
+		box:SetFillColorRGBA(1, 0, 0, 1)
+		assert.is_nil(box.fill)
+		box:SetColors("panel")
+		assert.is_true(State(box.fill).shown)
+		assert.same(State(filled.fill).points, State(box.fill).points)
+	end)
+
+	it("washes a box without a fill where its fill would be, and follows its shape", function()
+		local FUI, UI, frame = Setup()
+		local filled = UI:Box(frame, { shadow = false, open = { bottom = true }, corners = { bl = "join", br = "join" } })
+		local box = UI:Box(frame, { fill = false, shadow = false })
+		local wash = FUI.Highlight.Wash(box)
+		assert.is_nil(box.fill)
+		local inset = box:GetInset()
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", inset, -inset }, State(wash).points[1])
+		assert.same({ "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset }, State(wash).points[2])
+		box:SetShape({ open = { bottom = true }, corners = { bl = "join", br = "join" } })
+		assert.same(State(filled.fill).points, State(wash).points)
+		FUI.Highlight.SetWash(UI, wash, true, nil, true)
+		assert.same(UI.theme.colors.hover, State(wash).vertexColor)
+	end)
+
 	it("puts the fill under the border at the inset, and to the rail under an open edge", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { open = { bottom = true } })
