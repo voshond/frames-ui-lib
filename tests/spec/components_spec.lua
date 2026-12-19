@@ -232,6 +232,23 @@ describe("Highlights #components", function()
 		assert.same(State(button.box.fill).points, State(button.wash).points)
 	end)
 
+	it("allocates nothing on a hover, a selection or a compact icon's colour with motion off", function()
+		local FUI, UI = Setup()
+		FUI.motion = false
+		local button = UI:Button(UIParent, { text = "Go" })
+		local icon = UI:Icon(UIParent, { compact = true, size = 24, texture = 134400 })
+		local on = false
+		local function Toggled(run)
+			return Helpers.LibraryAllocated(function()
+				on = not on
+				run(on)
+			end)
+		end
+		assert.equals(0, Toggled(function(on) button:SetState("hover", on) end), "hover")
+		assert.equals(0, Toggled(function(on) button:SetSelected(on) end), "selected")
+		assert.equals(0, Toggled(function(on) icon:SetBorderColor(on and "accent" or "border") end), "compact icon")
+	end)
+
 	it("glows around a selected button in the border's shape", function()
 		local FUI, UI = Setup()
 		local button = UI:Button(UIParent, { text = "Go" })

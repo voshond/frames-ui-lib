@@ -119,7 +119,8 @@ function Box:New(context, host, opts)
 	nextId = nextId + 1
 	local box = setmetatable({
 		context = context, host = host, opts = opts or {}, id = nextId,
-		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {}, lights = {},
+		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, parts = {}, glows = {}, insets = {}, lights = {},
+		lightPlaced = {}, trims = {},
 		notches = {}, notched = {}, raw = {}, rawColors = { border = {}, fill = {} }, signature = {},
 	}, self)
 	local metrics = box.opts.metrics
@@ -182,10 +183,12 @@ local function Drawn(style)
 	return style ~= false and style ~= "through"
 end
 
+local NONE_OPEN = {}
+
 -- The piece a join corner turns with, and whether it turns along a side.
 local function JoinPiece(opts, corner)
 	local spec = CORNERS[corner]
-	local open = opts.open or {}
+	local open = opts.open or NONE_OPEN
 	if spec.join and (open.bottom or not (open.left or open.right)) then return spec.join, false end
 	for edge, piece in pairs(spec.side) do
 		if open[edge] then return piece, true end
@@ -322,7 +325,14 @@ end
 function Box:ApplyShadow(key, target, name, texel)
 	local tier = self.opts.shadow
 	local shadow = self.shadows[key]
-	self.outline[key] = name and { target = target, name = name, texel = texel } or nil
+	-- The outline's parts are made once per key and reused.
+	local part = name and self.parts[key]
+	if name and not part then
+		part = {}
+		self.parts[key] = part
+	end
+	if part then part.target, part.name, part.texel = target, name, texel end
+	self.outline[key] = part or nil
 	self.shadowShown[key] = tier and name and true or false
 	if not self.shadowShown[key] then
 		if shadow then shadow:Hide() end
@@ -537,7 +547,8 @@ function Box:SetLight(shown, token)
 	self.lightShown = shown
 	if token then self.lightToken = token end
 	if self.released then return end
-	self:ApplyLight()
+	-- Lights placed once stay placed (Apply moves them); a toggle only tints.
+	if next(self.lights) then self:TintLight() else self:ApplyLight() end
 end
 
 -- Whether the piece under an outline key carries light: not a join corner,
@@ -596,7 +607,12 @@ local function PlaceFeet(box, edge, part, size, placed)
 	local span = extent - start - finish - skipped
 	if span <= 0 then return nil, false end
 	local length = math.min(20 * part.texel, span / count)
-	local trim = {}
+	local trim = box.trims[edge]
+	if not trim then
+		trim = {}
+		box.trims[edge] = trim
+	end
+	trim.top, trim.bottom, trim.left, trim.right = nil, nil, nil, nil
 	for _, ending in ipairs(ends) do
 		local corner, side = ending[1], ending[2]
 		if not box:Lit("corner." .. corner) then
@@ -624,7 +640,8 @@ end
 function Box:ApplyLight()
 	if not self.lightShown and not next(self.lights) then return end
 	local size = self.size
-	local placed = {}
+	local placed = self.lightPlaced
+	for key in pairs(placed) do placed[key] = nil end
 	self.measuresHost = false
 	for key, part in pairs(self.outline) do
 		if self:Lit(key) then
@@ -643,7 +660,10 @@ function Box:ApplyLight()
 		if placed[key] then light:SetBlendMode("ADD") end
 		light:SetShown(self.shown ~= false and placed[key] == true)
 	end
-	self.lightPlaced = placed
+	self:TintLight()
+end
+
+function Box:TintLight()
 	local color = self.context:Color(self.lightToken or "accent")
 	tint[1], tint[2], tint[3] = color[1], color[2], color[3]
 	tint[4] = self.lightShown and (color[4] or 1) or 0
@@ -710,14 +730,8 @@ end
 function Box:ShowPieces(shown)
 	self.shown = shown
 	if not shown then self:SetHoverHalo(false) end
-	for _, list in ipairs({ self.corners, self.edges }) do
-		for key, texture in pairs(list) do
-			local visible = shown
-			if list == self.edges then visible = shown and EdgeShown(self.opts, key) end
-			if list == self.corners then visible = shown and Drawn(CornerStyle(self.opts, key)) end
-			texture:SetShown(visible)
-		end
-	end
+	for key, texture in pairs(self.corners) do texture:SetShown(shown and Drawn(CornerStyle(self.opts, key))) end
+	for key, texture in pairs(self.edges) do texture:SetShown(shown and EdgeShown(self.opts, key)) end
 	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
 	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
 	if self.innerGlow then

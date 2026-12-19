@@ -194,11 +194,15 @@ holds them. Allocates nothing: Box and Rail skip an Apply whose metrics,
 shape, options and theme are all unchanged. signature.n = nil forces the
 next one to count as changed.
 ]]
+local NIL = {}
+
 function Pieces.Changed(signature, ...)
 	local count = select("#", ...)
 	local changed = signature.n ~= count
 	for index = 1, count do
+		-- No holes: a value that turns non-nil later never grows the table.
 		local value = select(index, ...)
+		if value == nil then value = NIL end
 		if signature[index] ~= value then
 			signature[index] = value
 			changed = true
@@ -314,11 +318,13 @@ end
 -- Anchors a shadow set with SetShadow around the piece or strip it belongs to.
 -- trim: units to leave out at its ends ({ top =, bottom =, left =, right = }),
 -- for a strip whose last cell another piece covers.
+local NO_TRIM = {}
+
 function Pieces.PlaceShadow(shadow, target, texel, trim)
 	local Atlas = FUI.Atlas
 	local bounds = shadowBounds[shadow]
 	local near, far = Atlas.crop, Atlas.cell - Atlas.crop
-	trim = trim or {}
+	trim = trim or NO_TRIM
 	shadow:ClearAllPoints()
 	shadow:SetPoint("TOPLEFT", target, "TOPLEFT",
 		(bounds.left - near) * texel + (trim.left or 0), (near - bounds.top) * texel - (trim.top or 0))

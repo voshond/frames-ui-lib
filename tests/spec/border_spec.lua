@@ -339,6 +339,51 @@ describe("Border boxes #border", function()
 		assert.is_true(Helpers.CountClientCalls("FramesUI/", function() box:Apply() end) > 1)
 	end)
 
+	it("allocates nothing on toggles and setters, instant or with motion off", function()
+		local FUI, UI, frame = Setup()
+		FUI.motion = false
+		local size, texel = UI:BorderSize(frame)
+		local on = false
+		local function Toggled(run)
+			return Helpers.LibraryAllocated(function()
+				on = not on
+				run(on)
+			end)
+		end
+		local function Unit(instant)
+			-- Known metrics, as on unit frames: the mock's size getters allocate.
+			local box = UI:Box(frame, {
+				instant = instant, shadow = "outer", halo = "outer", hoverHalo = { style = "wide", intensity = 0.4 },
+				metrics = { size = size, texel = texel, width = 200, height = 100 },
+			})
+			box:SetGlow(true, "accent", "outer")
+			box:SetLight(true)
+			return box
+		end
+		local sharp, joined = { corners = "sharp" }, { corners = { bl = "join", br = "join" }, open = { bottom = true } }
+		for _, instant in ipairs({ true, false }) do
+			local box = Unit(instant)
+			local name = instant and "instant " or ""
+			assert.equals(0, Toggled(function(on) box:SetColors(on and "surface" or "panel", on and "accent" or "border") end), name .. "SetColors")
+			assert.equals(0, Toggled(function(on) box:SetGlow(on, "accent", "outer") end), name .. "SetGlow")
+			assert.equals(0, Toggled(function(on) box:SetGlowColor(on and 1 or 0, 0, 0, 1) end), name .. "SetGlowColor")
+			assert.equals(0, Toggled(function(on) box:SetBorderColorRGBA(on and 1 or 0, 0, 0, 1) end), name .. "SetBorderColorRGBA")
+			assert.equals(0, Toggled(function(on) box:SetFillColorRGBA(on and 1 or 0, 0, 0, 1) end), name .. "SetFillColorRGBA")
+			assert.equals(0, Toggled(function(on) box:SetHoverHalo(on) end), name .. "SetHoverHalo")
+			assert.equals(0, Toggled(function(on) box:SetLight(on) end), name .. "SetLight")
+			assert.equals(0, Toggled(function(on) box:SetShown(on) end), name .. "SetShown")
+			assert.equals(0, Toggled(function(on) box:SetShape(on and sharp or joined) end), name .. "SetShape")
+			assert.equals(0, Toggled(function(on) box:SetMetrics(on and size or 2 * size, on and texel or 2 * texel, 200, 100) end), name .. "SetMetrics")
+		end
+		local rail = UI:Rail(frame, {
+			axis = "h", instant = true, shadow = "inner", from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 },
+		})
+		assert.equals(0, Toggled(function(on) rail:SetColor(on and "accent" or "border") end), "Rail:SetColor")
+		assert.equals(0, Toggled(function(on) rail:SetLight(on, "accent") end), "Rail:SetLight")
+		assert.equals(0, Toggled(function(on) rail:SetGlow(on, "accent") end), "Rail:SetGlow")
+		assert.equals(0, Toggled(function(on) rail:SetShown(on) end), "Rail:SetShown")
+	end)
+
 	it("puts the fill under the border at the inset, and to the rail under an open edge", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { open = { bottom = true } })

@@ -1,6 +1,8 @@
 --[[
 Offline census of FramesUI in the mocked client: per operation, the Lua
-bytes it allocates, the client calls it makes and the objects it creates.
+bytes the library allocates (the mock's setters stubbed out; a create also
+counts its new objects' mock state), the client calls it makes and the
+objects it creates.
 Not a client CPU test: run it on two checkouts to compare a change.
 Run from the repository root:
 
@@ -50,16 +52,12 @@ local function Sorted(map, format)
 	return table.concat(lines, " ")
 end
 
--- Runs `run` `times` times for the bytes, once more under the call hook.
+-- Runs `run` `times` times for the bytes the library allocates (the mock's
+-- setters stubbed, see Helpers.LibraryAllocated), once more under the call hook.
 local function Measure(label, run, times)
 	times = times or 100
+	local bytes = Helpers.LibraryAllocated(run, times)
 	local before = Census()
-	collectgarbage("collect")
-	collectgarbage("stop")
-	local start = collectgarbage("count")
-	for _ = 1, times do run() end
-	local bytes = (collectgarbage("count") - start) * 1024 / times
-	collectgarbage("restart")
 	local calls, total = {}, 0
 	debug.sethook(function()
 		local info = debug.getinfo(2, "nS")
@@ -72,7 +70,7 @@ local function Measure(label, run, times)
 	debug.sethook()
 	local made = {}
 	for kind, count in pairs(Census()) do
-		local each = (count - (before[kind] or 0)) / (times + 1)
+		local each = count - (before[kind] or 0)
 		if each >= 1 then made[kind] = each end
 	end
 	-- Frames of any kind (Frame, Button), and textures, apart from the rest.

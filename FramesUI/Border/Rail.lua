@@ -59,6 +59,9 @@ local function EndPiece(axis, side, style, base)
 	return (style == "cap" and "end." or "fade.") .. direction
 end
 
+-- The pieces that draw the line: they take the border colour.
+local LINES = { "fromPiece", "toPiece", "strip" }
+
 local nextId = 0
 
 function Rail:New(context, host, opts)
@@ -66,7 +69,15 @@ function Rail:New(context, host, opts)
 	local rail = setmetatable({ context = context, host = host, opts = opts, id = nextId, textures = {}, signature = {} }, self)
 	assert(opts.axis == "h" or opts.axis == "v", "FramesUI: a rail needs axis \"h\" or \"v\"")
 	assert(opts.from and opts.to, "FramesUI: a rail needs from and to anchors")
-	rail.glows, rail.outline = {}, {}
+	rail.glows, rail.outline, rail.parts, rail.names = {}, {}, {}, {}
+	rail.channel = "rail" .. nextId
+	rail.writeLines = function(r, g, b, a)
+		local textures = rail.textures
+		for _, key in ipairs(LINES) do
+			local texture = textures[key]
+			if texture then texture:SetVertexColor(r, g, b, a) end
+		end
+	end
 	Pieces.InitGlow(rail, "railGlow" .. nextId)
 	rail.borderToken = opts.border or "border"
 	context:Register(rail)
@@ -226,15 +237,20 @@ function Rail:Apply()
 	Pieces.SetStrip(strip, opts.axis, self:Variant())
 	strip:Show()
 	self:ApplyShadow("stripShadow", strip, Pieces.StripShadow(opts.axis), texel)
-	local names = {
-		fromPiece = first and EndPiece(opts.axis, "from", fromStyle, fromBase),
-		toPiece = last and EndPiece(opts.axis, "to", toStyle, toBase),
-		strip = Pieces.StripShadow(opts.axis),
-	}
+	local names = self.names
+	names.fromPiece = first and EndPiece(opts.axis, "from", fromStyle, fromBase)
+	names.toPiece = last and EndPiece(opts.axis, "to", toStyle, toBase)
+	names.strip = Pieces.StripShadow(opts.axis)
 	self:ApplyLight(names, texel)
 	for key in pairs(LIGHTS) do
 		local name = names[key]
-		self.outline[key] = name and { name = name, target = self.textures[key], texel = texel } or nil
+		local part = self.parts[key]
+		if name and not part then
+			part = {}
+			self.parts[key] = part
+		end
+		if part then part.name, part.target, part.texel = name, self.textures[key], texel end
+		self.outline[key] = name and part or nil
 	end
 	self.glowPlaced = false
 	self:ApplyGlow()
@@ -244,16 +260,8 @@ function Rail:Apply()
 	end
 end
 
-local LINES = { "fromPiece", "toPiece", "strip" }
-
 function Rail:ApplyColors()
-	local function Write(r, g, b, a)
-		for _, key in ipairs(LINES) do
-			local texture = self.textures[key]
-			if texture then texture:SetVertexColor(r, g, b, a) end
-		end
-	end
-	Motion.Color(self.context, self.host, "rail" .. self.id, self.context:Color(self.borderToken), Write, self.opts.instant)
+	Motion.Color(self.context, self.host, self.channel, self.context:Color(self.borderToken), self.writeLines, self.opts.instant)
 end
 
 function Rail:SetColor(token)
