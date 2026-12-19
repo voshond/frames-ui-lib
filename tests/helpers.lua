@@ -161,6 +161,29 @@ function Helpers.LoadLibrary()
 	return FUI
 end
 
+--[[
+An older copy of the library, from git at `commit`, loaded first as the
+addon "Old" embeds it; build(OldFUI) makes widgets with it. Then this copy
+loads over it as "Host" embeds it. Returns the library and build's result.
+]]
+function Helpers.LoadUpgrade(commit, build)
+	Install()
+	local dir = os.tmpname()
+	os.remove(dir)
+	assert(os.execute(string.format("mkdir -p '%s' && git archive %s FramesUI | tar -x -C '%s'", dir, commit, dir)))
+	local toc = io.open(dir .. "/Old.toc", "w")
+	toc:write("## Interface: 16001\n## Title: Old\n\nFramesUI\\lib.xml\n")
+	toc:close()
+	Loader.LoadToc(dir .. "/Old.toc", "Old")
+	local old = LibStub("FramesUI-1.0")
+	old.motion = false
+	old:SetMediaPath(dir .. "/FramesUI")
+	local built = build(old)
+	Loader.LoadToc("tests/fixtures/Host/Host.toc", "Host")
+	os.execute(string.format("rm -rf '%s'", dir))
+	return LibStub("FramesUI-1.0"), built
+end
+
 -- The gallery addon with its embedded library. Returns its namespace
 -- ({ UI, Gallery }).
 function Helpers.LoadGallery()

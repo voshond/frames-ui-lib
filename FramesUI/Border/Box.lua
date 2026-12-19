@@ -116,34 +116,21 @@ local EDGE_CORNERS = {
 
 local nextId = 0
 
+-- The tables a box keeps its pieces and state in.
+local TABLES = {
+	"corners", "edges", "shadows", "shadowShown", "outline", "parts", "glows", "insets", "lights", "lightPlaced", "trims",
+	"notches", "notched", "raw", "signature",
+}
+
 function Box:New(context, host, opts)
 	nextId = nextId + 1
-	local box = setmetatable({
-		context = context, host = host, opts = opts or {}, id = nextId,
-		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, parts = {}, glows = {}, insets = {}, lights = {},
-		lightPlaced = {}, trims = {},
-		notches = {}, notched = {}, raw = {}, rawColors = { border = {}, fill = {} }, signature = {},
-	}, self)
+	local box = setmetatable({ context = context, host = host, opts = opts or {}, id = nextId }, self)
 	local metrics = box.opts.metrics
 	if metrics then box.metrics = { size = metrics.size, texel = metrics.texel, width = metrics.width, height = metrics.height } end
 	box.glowReach = box.opts.glowReach
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
-	-- Motion channels on the host (boxes can share one) and their writers,
-	-- made once.
-	box.channels = { border = "border" .. nextId, fill = "fill" .. nextId, glow = "glow" .. nextId, light = "light" .. nextId }
-	box.writeBorder = function(r, g, b, a)
-		for _, texture in pairs(box.corners) do texture:SetVertexColor(r, g, b, a) end
-		for _, texture in pairs(box.edges) do texture:SetVertexColor(r, g, b, a) end
-	end
-	box.writeFill = function(r, g, b, a)
-		if box.fill then box.fill:SetVertexColor(r, g, b, a) end
-		for _, notch in pairs(box.notches) do notch:SetVertexColor(r, g, b, a) end
-	end
-	Pieces.InitGlow(box, box.channels.glow)
-	box.writeLight = function(r, g, b, a)
-		for _, light in pairs(box.lights) do light:SetVertexColor(r, g, b, a) end
-	end
+	box:Upgrade()
 	if box.opts.hoverHalo then
 		box.hoverPieces = {}
 		if Pieces.OwnsOverlay(box.opts.overlay) then Pieces.Overlay(host):EnableMouse(false) end
@@ -152,6 +139,34 @@ function Box:New(context, host, opts)
 	context:Register(box)
 	box:Apply()
 	return box
+end
+
+--[[
+Makes the tables, Motion channels (on the host, which boxes can share) and
+colour writers the box lacks: all of them for a new box, the newer ones for
+a box an older copy built (Finish.lua). The next Apply redraws it whole.
+]]
+function Box:Upgrade()
+	for _, key in ipairs(TABLES) do
+		if not self[key] then self[key] = {} end
+	end
+	if not self.rawColors then self.rawColors = { border = {}, fill = {} } end
+	local id = self.id
+	if not self.channels then
+		self.channels = { border = "border" .. id, fill = "fill" .. id, glow = "glow" .. id, light = "light" .. id }
+	end
+	self.writeBorder = function(r, g, b, a)
+		for _, texture in pairs(self.corners) do texture:SetVertexColor(r, g, b, a) end
+		for _, texture in pairs(self.edges) do texture:SetVertexColor(r, g, b, a) end
+	end
+	self.writeFill = function(r, g, b, a)
+		if self.fill then self.fill:SetVertexColor(r, g, b, a) end
+		for _, notch in pairs(self.notches) do notch:SetVertexColor(r, g, b, a) end
+	end
+	if not self.writeGlow then Pieces.InitGlow(self, self.channels.glow) end
+	self.writeLight = function(r, g, b, a)
+		for _, light in pairs(self.lights) do light:SetVertexColor(r, g, b, a) end
+	end
 end
 
 local function CornerStyle(opts, corner)
