@@ -120,7 +120,7 @@ function Box:New(context, host, opts)
 	local box = setmetatable({
 		context = context, host = host, opts = opts or {}, id = nextId,
 		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {}, lights = {},
-		notches = {}, notched = {}, raw = {}, rawColors = { border = {}, fill = {} },
+		notches = {}, notched = {}, raw = {}, rawColors = { border = {}, fill = {} }, signature = {},
 	}, self)
 	local metrics = box.opts.metrics
 	if metrics then box.metrics = { size = metrics.size, texel = metrics.texel, width = metrics.width, height = metrics.height } end
@@ -417,10 +417,27 @@ function Box:SetShape(shape)
 	self:Apply()
 end
 
+-- Whether anything Apply draws from changed since the last one (see
+-- Pieces.Changed). Feet of light that measure the host always redraw.
+function Box:Changed(size, texel)
+	local opts, metrics = self.opts, self.metrics
+	local open, edgeStart = opts.open, opts.edgeStart
+	return Pieces.Changed(self.signature, size, texel, self.context.theme, self.fillToken,
+		metrics and metrics.width, metrics and metrics.height,
+		opts.shadow, opts.shine, opts.halo, opts.inset, opts.bevel, opts.thin, opts.fillInset, opts.joinShine,
+		opts.hoverHalo, opts.size,
+		CornerStyle(opts, "tl"), CornerStyle(opts, "tr"), CornerStyle(opts, "bl"), CornerStyle(opts, "br"),
+		IsOpen(opts, "top"), IsOpen(opts, "bottom"), IsOpen(opts, "left"), IsOpen(opts, "right"),
+		edgeStart and edgeStart.top, edgeStart and edgeStart.bottom, edgeStart and edgeStart.left,
+		edgeStart and edgeStart.right) or self.measuresHost == true
+end
+
 -- Measures once: everything below uses self.size, or the texel it is given.
+-- An Apply with nothing changed returns at once.
 function Box:Apply()
 	if self.released then return end
 	local size, texel = self:GetMetrics()
+	if not self:Changed(size, texel) then return end
 	self.size, self.texel = size, texel
 	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
 	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
@@ -570,6 +587,7 @@ local function PlaceFeet(box, edge, part, size, placed)
 	local start, finish = box:EdgeSpan(edge, size)
 	-- The host's length along the edge: the caller's metrics, if they have it.
 	local metrics, extent = box.metrics, nil
+	box.measuresHost = box.measuresHost or not (metrics and (vertical and metrics.height or metrics.width))
 	if vertical then
 		extent = metrics and metrics.height or box.host:GetHeight()
 	else
@@ -607,6 +625,7 @@ function Box:ApplyLight()
 	if not self.lightShown and not next(self.lights) then return end
 	local size = self.size
 	local placed = {}
+	self.measuresHost = false
 	for key, part in pairs(self.outline) do
 		if self:Lit(key) then
 			local edge = key:match("^edge%.(%a+)$")

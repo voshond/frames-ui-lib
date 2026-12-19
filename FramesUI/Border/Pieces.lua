@@ -188,6 +188,26 @@ function Pieces.Metrics(region, nominal, scale)
 	return TEXELS * texel, texel
 end
 
+--[[
+Whether the values differ from the ones stored in signature, which then
+holds them. Allocates nothing: Box and Rail skip an Apply whose metrics,
+shape, options and theme are all unchanged. signature.n = nil forces the
+next one to count as changed.
+]]
+function Pieces.Changed(signature, ...)
+	local count = select("#", ...)
+	local changed = signature.n ~= count
+	for index = 1, count do
+		local value = select(index, ...)
+		if signature[index] ~= value then
+			signature[index] = value
+			changed = true
+		end
+	end
+	signature.n = count
+	return changed
+end
+
 local function AtlasCoords(file, cell, crop, span)
 	local column, row = cell[1], cell[2]
 	local left = (column * span + crop) / file.width

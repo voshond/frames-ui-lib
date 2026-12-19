@@ -294,6 +294,51 @@ describe("Border boxes #border", function()
 		assert.same(UI.theme.colors.hover, State(wash).vertexColor)
 	end)
 
+	it("skips an unchanged Apply with known metrics: no client call, no byte", function()
+		local FUI, UI, frame = Setup()
+		local size, texel = FUI.Pieces.Metrics(frame, UI.theme.border.size)
+		local box = UI:Box(frame, {
+			instant = true, shadow = "outer", halo = "outer", hoverHalo = { style = "wide", intensity = 0.4 },
+			metrics = { size = size, texel = texel, width = 200, height = 100 },
+		})
+		box:SetGlow(true, "accent", "outer")
+		box:SetLight(true)
+		box:Apply()
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() box:Apply() end))
+		assert.equals(0, Helpers.Allocated(function() box:Apply() end))
+	end)
+
+	it("redraws an Apply when its shape, options, metrics or theme changed", function()
+		local FUI, UI, frame = Setup()
+		local box = UI:Box(frame, { shadow = false })
+		local function Redraws(change)
+			change()
+			return Helpers.CountClientCalls("FramesUI/", function() box:Apply() end) > 1
+		end
+		assert.is_false(Redraws(function() end))
+		assert.is_true(Redraws(function() box.opts.open = { bottom = true } end))
+		assert.is_true(Redraws(function() box.opts.open.bottom = false end))
+		assert.is_true(Redraws(function() box.opts.corners = { tl = "sharp" } end))
+		assert.is_true(Redraws(function() box.opts.edgeStart = { left = 20 } end))
+		assert.is_true(Redraws(function() box.opts.thin = true end))
+		assert.is_true(Redraws(function() UI.theme = FUI:New("Other").theme end))
+		local size, texel = box:GetMetrics()
+		box:SetMetrics(size, texel, 200, 100)
+		assert.is_false(Redraws(function() end))
+		assert.is_true(Redraws(function() box.metrics.texel = 2 * texel end))
+		-- SetShape redraws at once.
+		box:SetShape({ corners = "sharp" })
+		assert.equals("corner.tl", PieceName(FUI, box.corners.tl))
+	end)
+
+	it("keeps redrawing feet of light that measure the host", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, { shadow = false, corners = { bl = "join", br = "join" }, open = { bottom = true } })
+		box:SetLight(true)
+		assert.is_not_nil(box.lights["foot.left.s"])
+		assert.is_true(Helpers.CountClientCalls("FramesUI/", function() box:Apply() end) > 1)
+	end)
+
 	it("puts the fill under the border at the inset, and to the rail under an open edge", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { open = { bottom = true } })
@@ -453,7 +498,7 @@ describe("Border boxes #border", function()
 		assert.equals(1, Calls(box.corners.tl, "SetVertexColor", function() box:SetColors(nil, "accent") end))
 	end)
 
-	it("turns its glow on and off by colour alone, and lays it out again on Apply", function()
+	it("turns its glow on and off by colour alone, and lays it out again on a new shape", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, {})
 		box:SetGlow(true)
@@ -463,7 +508,7 @@ describe("Border boxes #border", function()
 			box:SetGlow(true)
 		end))
 		assert.is_true(State(glow).vertexColor[4] > 0)
-		assert.is_true(Calls(glow, "SetPoint", function() box:Apply() end) > 0)
+		assert.is_true(Calls(glow, "SetPoint", function() box:SetShape({ corners = "sharp" }) end) > 0)
 	end)
 
 	it("keeps the art of a piece that shows it already", function()
@@ -547,6 +592,27 @@ describe("Border boxes #border", function()
 end)
 
 describe("Border rails #border", function()
+	it("skips an unchanged Apply and SetLight, and shows again after SetShown", function()
+		local _, UI, frame = Setup()
+		local rail = UI:Rail(frame, {
+			axis = "h", shadow = "inner", from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 },
+		})
+		rail:SetLight(true, "accent")
+		-- Only the measure: the host's effective scale.
+		assert.equals(1, Helpers.CountClientCalls("FramesUI/", function() rail:Apply() end))
+		assert.equals(1, Helpers.CountClientCalls("FramesUI/", function() rail:SetLight(true, "accent") end))
+		assert.equals(0, Helpers.Allocated(function() rail:Apply() end))
+		-- An anchor moved in place redraws.
+		rail.opts.to[4] = -30
+		assert.is_true(Helpers.CountClientCalls("FramesUI/", function() rail:Apply() end) > 1)
+		assert.equals(-30, State(rail.textures.toPiece).points[1][5])
+		rail:SetShown(false)
+		assert.is_false(rail.textures.strip:IsShown())
+		rail:SetShown(true)
+		assert.is_true(rail.textures.strip:IsShown())
+		assert.is_true(rail.textures.stripLight:IsShown())
+	end)
+
 	local function RailPieces(UI, frame, opts)
 		opts.from = opts.from or { frame, "TOPLEFT", 0, -20 }
 		opts.to = opts.to or (opts.axis == "h" and { frame, "TOPRIGHT", 0, -20 } or { frame, "BOTTOMLEFT", 40, 0 })

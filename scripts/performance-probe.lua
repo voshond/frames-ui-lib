@@ -145,6 +145,13 @@ Measure("unit box: create", function() UnitBox() end, 20)
 Measure("unit box: create with glow", function() Glowing(UnitBox()) end, 20)
 local unit, on = Glowing(UnitBox()), false
 Measure("unit box: Apply, nothing changed", function() unit:Apply() end)
+local known = UnitButton()
+local knownSize, knownTexel = UI:BorderSize(known)
+local metricsBox = Glowing(UI:Box(known, {
+	instant = true, shadow = "outer", halo = "outer", hoverHalo = UNIT_BOX.hoverHalo,
+	metrics = { size = knownSize, texel = knownTexel, width = 200, height = 48 },
+}))
+Measure("unit box: Apply, same, metrics", function() metricsBox:Apply() end)
 Measure("unit box: SetColors, new", function()
 	on = not on
 	unit:SetColors(on and "surface" or "panel", on and "accent" or "border")

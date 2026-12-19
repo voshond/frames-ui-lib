@@ -63,7 +63,7 @@ local nextId = 0
 
 function Rail:New(context, host, opts)
 	nextId = nextId + 1
-	local rail = setmetatable({ context = context, host = host, opts = opts, id = nextId, textures = {} }, self)
+	local rail = setmetatable({ context = context, host = host, opts = opts, id = nextId, textures = {}, signature = {} }, self)
 	assert(opts.axis == "h" or opts.axis == "v", "FramesUI: a rail needs axis \"h\" or \"v\"")
 	assert(opts.from and opts.to, "FramesUI: a rail needs from and to anchors")
 	rail.glows, rail.outline = {}, {}
@@ -95,7 +95,8 @@ local function Ends(opts)
 end
 
 local function Bases(opts)
-	local bases = opts.bases or {}
+	local bases = opts.bases
+	if not bases then return 3, 12 end
 	return bases[1] or 3, bases[2] or 12
 end
 
@@ -158,6 +159,7 @@ end
 
 -- Light running along the line on its inner side (below it, or right of a
 -- vertical rail): the pieces' light tier, tinted and added beside the line.
+-- The same light again does nothing (Apply skips it).
 function Rail:SetLight(shown, token)
 	self.lightShown = shown == true
 	if token then self.lightToken = token end
@@ -189,6 +191,8 @@ Rail.SetGlowColor = Pieces.SetGlowColor
 Rail.SetGlowMix = Pieces.SetGlowMix
 Rail.ApplyGlow = Pieces.ApplyGlow
 
+-- An Apply with nothing changed (metrics, ends, anchors, options, light,
+-- theme) returns at once (see Pieces.Changed).
 function Rail:Apply()
 	if self.released then return end
 	local opts = self.opts
@@ -196,6 +200,12 @@ function Rail:Apply()
 	local horizontal = opts.axis == "h"
 	local fromStyle, toStyle = Ends(opts)
 	local fromBase, toBase = Bases(opts)
+	local from, to = opts.from, opts.to
+	if not Pieces.Changed(self.signature, size, texel, self.context.theme, opts.axis, opts.shadow, opts.shine,
+		opts.shadowColor, self.lightShown, self.lightToken, self.hidden, fromStyle, toStyle, fromBase, toBase,
+		from[1], from[2], from[3], from[4], to[1], to[2], to[3], to[4]) then
+		return
+	end
 	local first = self:ApplyEnd("from", fromStyle, fromBase, size, texel)
 	local last = self:ApplyEnd("to", toStyle, toBase, size, texel)
 
@@ -204,13 +214,11 @@ function Rail:Apply()
 	if first then
 		strip:SetPoint("TOPLEFT", first, horizontal and "TOPRIGHT" or "BOTTOMLEFT")
 	else
-		local from = opts.from
 		strip:SetPoint("TOPLEFT", from[1], from[2], from[3] or 0, from[4] or 0)
 	end
 	if last then
 		strip:SetPoint("BOTTOMRIGHT", last, horizontal and "BOTTOMLEFT" or "TOPRIGHT")
 	else
-		local to = opts.to
 		local x, y = to[3] or 0, to[4] or 0
 		if horizontal then y = y - size else x = x + size end
 		strip:SetPoint("BOTTOMRIGHT", to[1], to[2], x, y)
@@ -256,6 +264,8 @@ end
 function Rail:SetShown(shown)
 	self.hidden = not shown
 	if shown then
+		-- Hiding skipped Apply: show everything again.
+		self.signature.n = nil
 		self:Apply()
 	else
 		for _, glow in pairs(self.glows) do glow:Hide() end
