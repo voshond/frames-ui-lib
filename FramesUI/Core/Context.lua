@@ -51,23 +51,38 @@ function FUI:New(name, theme)
 	return context
 end
 
+--[[
+Combat lockdown: a refresh (RefreshAll, SetTheme, a screen change) never
+applies in it, since Apply sizes and levels frames that may be protected.
+The context waits and refreshes once when combat ends. Each deferred
+refresh counts in FUI.deferred and calls FUI.OnDeferred(context, reason),
+if an addon set it (reason: "refresh", "theme" or "screen"), so the wait
+can show.
+]]
+FUI.deferred = FUI.deferred or 0
+
 -- Borders are drawn on whole pixels, so a new UI scale or resolution
 -- redraws them.
 local screen = FUI.screenEvents or CreateFrame("Frame")
 FUI.screenEvents = screen
 screen:RegisterEvent("UI_SCALE_CHANGED")
 screen:RegisterEvent("DISPLAY_SIZE_CHANGED")
-screen:SetScript("OnEvent", function()
+screen:RegisterEvent("PLAYER_REGEN_ENABLED")
+screen:SetScript("OnEvent", function(_, event)
 	for _, context in ipairs(FUI.contexts) do
 		setmetatable(context, Context)
-		context:RefreshAll()
+		if event ~= "PLAYER_REGEN_ENABLED" then
+			context:RefreshAll("screen")
+		elseif context.pendingRefresh then
+			context:RefreshAll()
+		end
 	end
 end)
 
 -- Replaces the theme and restyles every widget and border of this context.
 function Context:SetTheme(theme)
 	self.theme = BuildTheme(theme)
-	self:RefreshAll()
+	self:RefreshAll("theme")
 end
 
 -- Widgets and borders restyle through Apply(); released ones unregister.
@@ -98,9 +113,18 @@ function Context:Compact()
 	self.stale = 0
 end
 
--- In creation order, so a parent restyles before its children.
-function Context:RefreshAll()
-	self:Compact()
+-- In creation order, so a parent restyles before its children. In combat
+-- lockdown it waits for the end of combat (see above).
+function Context:RefreshAll(reason)
+	if InCombatLockdown() then
+		self.pendingRefresh = true
+		FUI.deferred = FUI.deferred + 1
+		if FUI.OnDeferred then FUI.OnDeferred(self, reason or "refresh") end
+		return
+	end
+	self.pendingRefresh = nil
+	-- Only with released members: a refresh with none allocates nothing.
+	if (self.stale or 0) > 0 then self:Compact() end
 	for _, member in ipairs(self.order) do member:Apply() end
 end
 
@@ -133,7 +157,22 @@ function Context:Spacing(key)
 end
 
 -- The drawn border size and one texel on a region (UIParent by default):
--- the theme's size rounded to whole physical pixels per texel.
-function Context:BorderSize(region)
-	return FUI.Pieces.Metrics(region or UIParent, self.theme.border.size)
+-- a nominal size (the theme's by default) rounded to whole physical pixels
+-- per texel. scale: the region's effective scale, if the caller knows it.
+-- A Box takes the result as its metrics (Box:SetMetrics).
+function Context:BorderSize(region, nominal, scale)
+	return FUI.Pieces.Metrics(region or UIParent, nominal or self.theme.border.size, scale)
+end
+
+--[[
+The glow reach step (Box:SetGlowReach) nearest a glow size setting in UI
+units (unit-frames' 4 to 32), for a border of this texel (BorderSize's
+second value): a step reaches 11 x step - 3 texels, up to step
+Pieces.MAX_GLOW_REACH. shortSide, the frame's shorter side in units, caps
+it so the grown corners of one side never meet.
+]]
+function Context:GlowReach(size, texel, shortSide)
+	local reach = math.max(1, math.min(FUI.Pieces.MAX_GLOW_REACH, math.floor((size / texel + 3) / 11 + 0.5)))
+	if shortSide then reach = math.min(reach, FUI.Pieces.GlowReachCap(shortSide / texel)) end
+	return reach
 end

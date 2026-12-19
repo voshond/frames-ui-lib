@@ -44,6 +44,7 @@
 	<Script file="Components\Rows.lua"/>
 	<Script file="Components\ContextMenu.lua"/>
 	<Script file="Components\Diagram.lua"/>
+	<Script file="Components\ActionSlot.lua"/>
 	<Script file="Components\Table.lua"/>
 	<Script file="Core\Finish.lua"/>
 </Ui>

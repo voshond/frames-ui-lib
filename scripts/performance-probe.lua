@@ -1,10 +1,15 @@
 --[[
 Offline census of FramesUI in the mocked client: per operation, the Lua
-bytes it allocates, the client calls it makes and the objects it creates.
+bytes the library allocates (the mock's setters stubbed out; a create also
+counts its new objects' mock state), the client calls it makes and the
+objects it creates.
 Not a client CPU test: run it on two checkouts to compare a change.
 Run from the repository root:
 
   luajit scripts/performance-probe.lua
+
+tests/perf-baseline.txt holds its output before the unit-frame work;
+release timings in milliseconds vary from run to run.
 ]]
 dofile("tests/wut.lua")
 package.path = "tests/?.lua;" .. package.path
@@ -24,6 +29,16 @@ local WATCHED = {
 	SetTexCoord = true, SetTextColor = true, SetTexture = true, SetVertexColor = true, Show = true,
 }
 
+-- Every widget method goes through one mock wrapper, which tail-calls its
+-- implementation under the same name. Count the wrapper only, and only when
+-- the library calls it: the mock's SetShown calls Show or Hide itself.
+local WRAPPER = debug.getinfo(UIParent.SetPoint, "S")
+local function ClientCall(info)
+	if info.source ~= WRAPPER.source or info.linedefined ~= WRAPPER.linedefined then return false end
+	local caller = debug.getinfo(4, "S")
+	return not caller or caller.source ~= WRAPPER.source
+end
+
 local function Census()
 	local counts = {}
 	for _, object in ipairs(Mock.objects) do counts[object.__type] = (counts[object.__type] or 0) + 1 end
@@ -37,20 +52,16 @@ local function Sorted(map, format)
 	return table.concat(lines, " ")
 end
 
--- Runs `run` `times` times for the bytes, once more under the call hook.
+-- Runs `run` `times` times for the bytes the library allocates (the mock's
+-- setters stubbed, see Helpers.LibraryAllocated), once more under the call hook.
 local function Measure(label, run, times)
 	times = times or 100
+	local bytes = Helpers.LibraryAllocated(run, times)
 	local before = Census()
-	collectgarbage("collect")
-	collectgarbage("stop")
-	local start = collectgarbage("count")
-	for _ = 1, times do run() end
-	local bytes = (collectgarbage("count") - start) * 1024 / times
-	collectgarbage("restart")
 	local calls, total = {}, 0
 	debug.sethook(function()
-		local info = debug.getinfo(2, "n")
-		if info and WATCHED[info.name] then
+		local info = debug.getinfo(2, "nS")
+		if info and WATCHED[info.name] and ClientCall(info) then
 			calls[info.name] = (calls[info.name] or 0) + 1
 			total = total + 1
 		end
@@ -59,10 +70,17 @@ local function Measure(label, run, times)
 	debug.sethook()
 	local made = {}
 	for kind, count in pairs(Census()) do
-		local each = (count - (before[kind] or 0)) / (times + 1)
+		local each = count - (before[kind] or 0)
 		if each >= 1 then made[kind] = each end
 	end
-	Print(string.format("%-36s %7.0f B %5d calls  %s", label, bytes, total, Sorted(made, "%s=%g")))
+	-- Frames of any kind (Frame, Button), and textures, apart from the rest.
+	local frames, textures, other = 0, made.Texture or 0, {}
+	for kind, each in pairs(made) do
+		if kind ~= "Texture" and kind ~= "FontString" then frames = frames + each end
+		if kind ~= "Texture" and kind ~= "Frame" and kind ~= "Button" then other[kind] = each end
+	end
+	Print(string.format("%-36s %7.0f B %5d calls %4g frames %4g textures  %s",
+		label, bytes, total, frames, textures, Sorted(other, "%s=%g")))
 	Print("    " .. Sorted(calls, "%s=%d"))
 end
 
@@ -103,7 +121,133 @@ for _, motion in ipairs({ false, true }) do
 	Measure("Box:Apply, nothing changed", function() box:Apply() end)
 end
 
+--[[
+Unit frames: a Box straight on a unit button (no Widget, so no SetSize on
+a protected host), instant colours, an outer shadow and a hover halo, and
+compact aura icons. A raid of 40 frames with 7 auras each.
+]]
 FUI.motion = false
+Print("== unit frames")
+local UNIT_BOX = { instant = true, shadow = "outer", halo = "outer", hoverHalo = { style = "wide", intensity = 0.4 } }
+local function UnitButton(width, height)
+	local frame = CreateFrame("Button", nil, parent)
+	frame:SetSize(width or 200, height or 48)
+	return frame
+end
+local function UnitBox(button) return UI:Box(button or UnitButton(), UNIT_BOX) end
+local function Glowing(box)
+	box:SetGlow(true, "accent", "outer")
+	return box
+end
+Measure("unit box: create", function() UnitBox() end, 20)
+Measure("unit box: create with glow", function() Glowing(UnitBox()) end, 20)
+local unit, on = Glowing(UnitBox()), false
+Measure("unit box: Apply, nothing changed", function() unit:Apply() end)
+local known = UnitButton()
+local knownSize, knownTexel = UI:BorderSize(known)
+local metricsBox = Glowing(UI:Box(known, {
+	instant = true, shadow = "outer", halo = "outer", hoverHalo = UNIT_BOX.hoverHalo,
+	metrics = { size = knownSize, texel = knownTexel, width = 200, height = 48 },
+}))
+Measure("unit box: Apply, same, metrics", function() metricsBox:Apply() end)
+Measure("unit box: SetColors, new", function()
+	on = not on
+	unit:SetColors(on and "surface" or "panel", on and "accent" or "border")
+end)
+Measure("unit box: SetColors, same", function() unit:SetColors("panel", "border") end)
+Measure("unit box: glow toggle", function() on = not on; unit:SetGlow(on, "accent", "outer") end)
+Measure("unit box: hover toggle", function() on = not on; unit:SetHoverHalo(on) end)
+local cell = UI:BorderSize(parent)
+-- One icon with edges first, so the first measured size pays no first use.
+UI:Icon(parent, { compact = true, size = 40, borderSize = cell, texture = 134400 })
+for _, size in ipairs({ 16, 24, 40 }) do
+	Measure("compact icon " .. size .. ": create", function()
+		UI:Icon(parent, { compact = true, size = size, borderSize = cell, texture = 134400 })
+	end, 20)
+end
+local aura = UI:Icon(parent, { compact = true, size = 24, borderSize = cell, texture = 134400 })
+Measure("compact icon 24: SetBorderColor", function() on = not on; aura:SetBorderColor(on and "accent" or "border") end)
+
+local RAID, AURAS = 40, 7
+local raid
+Measure(string.format("raid %d: create (%d icons)", RAID, RAID * AURAS), function()
+	raid = {}
+	for index = 1, RAID do
+		local button = UnitButton(90, 36)
+		local member = { box = UnitBox(button), auras = {} }
+		for slot = 1, AURAS do
+			member.auras[slot] = UI:Icon(button, { compact = true, size = 16, borderSize = cell, texture = 134400 })
+		end
+		raid[index] = member
+	end
+end, 1)
+local function ColourPass()
+	on = not on
+	for _, member in ipairs(raid) do
+		member.box:SetColors(on and "surface" or "panel", on and "accent" or "border")
+		member.box:SetGlow(on, "accent", "outer")
+		for _, icon in ipairs(member.auras) do icon:SetBorderColor(on and "accent" or "border") end
+	end
+end
+-- The first glow makes the glow pieces; measure the passes after it.
+ColourPass()
+Measure(string.format("raid %d: colour pass", RAID), ColourPass, 10)
+Measure(string.format("raid %d: hover sweep", RAID), function()
+	for _, member in ipairs(raid) do
+		member.box:SetHoverHalo(true)
+		member.box:SetHoverHalo(false)
+	end
+end, 10)
+
+--[[
+The budget configuration (tests/spec budgets): the unit frame's Box as the
+plan draws it, instant, with no shadow or fill, on the frame's own border
+child and with known metrics; aura borders with UI:CompactBorder on the
+aura button's cover.
+]]
+Print("== unit-frame budgets")
+local function BudgetFrame()
+	local button = UnitButton(200, 48)
+	local border = CreateFrame("Frame", nil, button)
+	border:SetAllPoints()
+	return button, border
+end
+local function BudgetBox(button, border)
+	return UI:Box(button, {
+		instant = true, shadow = false, fill = false, overlay = border,
+		metrics = { size = knownSize, texel = knownTexel, width = 200, height = 48 },
+	})
+end
+local budgetFrames = {}
+for index = 1, 25 do budgetFrames[index] = { BudgetFrame() } end
+local made = 0
+Measure("budget box: create", function()
+	made = made + 1
+	local frame = budgetFrames[made]
+	BudgetBox(frame[1], frame[2])
+end, 20)
+local budget = BudgetBox(BudgetFrame())
+budget:SetGlow(true, "accent")
+Measure("budget box: SetGlowColor", function() budget:SetGlowColor(1, 0.1, 0, 1) end)
+Measure("budget box: SetBorderColorRGBA", function() budget:SetBorderColorRGBA(1, 0.1, 0, 1) end)
+Measure("budget box: Apply, same", function() budget:Apply() end)
+local auraButton = CreateFrame("Button", nil, parent)
+local auraCover = CreateFrame("Frame", nil, auraButton)
+for _, size in ipairs({ 16, 40 }) do
+	Measure("compact border " .. size .. ": create", function()
+		UI:CompactBorder(auraCover, { anchor = auraButton, size = size, borderSize = cell, tint = false })
+	end, 20)
+end
+local budgetUI = FUI:New("Budget")
+for index = 1, RAID do
+	local button, border = BudgetFrame()
+	budgetUI:Box(button, {
+		instant = true, shadow = false, fill = false, overlay = border,
+		metrics = { size = knownSize, texel = knownTexel, width = 200, height = 48 },
+	})
+end
+Measure(string.format("raid %d: refresh, same settings", RAID), function() budgetUI:RefreshAll() end, 10)
+
 for _, count in ipairs({ 500, 2000, 8000 }) do
 	local texts = {}
 	for index = 1, count do texts[index] = UI:Text(parent, { text = "x" }) end

@@ -62,3 +62,45 @@
   and no `corners = "sharp"` unless asked.
 - Measure text with `Widget.TextWidth`; `GetStringWidth` can be stale right
   after `SetFont`.
+
+## Client checks
+
+A check only the client can answer gets a gallery lab page that writes its
+results as plain text lines. `Gallery.SaveResults(key, lines)` keeps them in
+SavedVariables (`FramesUIGalleryResults[key] = { build, time, lines }`), and
+`Gallery.ResultsBox` shows them read-only with a Copy button (it selects the
+text for Ctrl+C). Agents read them on arch after a /reload or logout:
+
+	ssh arch 'cat "/mnt/data02/Games/Faugus/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/WTF/Account/"*/SavedVariables/FramesUI_Gallery.lua'
+
+Or the owner pastes the box's text. Ask for one of the two, never for chat
+lines or screenshots. Proof renders draw no EditBox text, so check the box
+in game.
+
+## Protected frames and secret values
+
+The gallery's lab page (`/fui lab`, `FramesUI_Gallery/Pages/ProtectedLab.lua`)
+asks the client what FramesUI may do on a `SecureUnitButtonTemplate` button
+in combat. Its probes run 1 second after combat starts; target an enemy so
+the colour curve result is secret. Its results are `FramesUIGalleryResults.lab`
+and the page's copy box (see Client checks).
+
+Client answers: Forever 1.60.1.71427, December 2026, in combat with an enemy
+targeted, UI scale 0.85.
+
+- `CreateFrame` with the protected button as parent: allowed.
+- `SetFrameLevel` on a non-protected child of the protected button: allowed,
+  for a child made before combat and one made in it. Only the protected
+  button itself is blocked (ADDON_ACTION_BLOCKED).
+- `SetVertexColor` takes a secret curve result (`UnitHealthPercent` with a
+  colour curve). `GetVertexColor` then reads its alpha back secret.
+- `SetAlpha` on a texture with a secret vertex alpha: accepted, and
+  `GetAlpha` then reads back secret. Nobody confirmed by eye that it
+  multiplies (lab swatch A matches B); only the call was checked.
+- `GetEffectiveScale` and `GetWidth` stay readable on the button and its
+  child (0.850, 240) while nothing secret sets a scale or size.
+
+So: never read a colour or alpha back and do arithmetic on it; keep colours
+the library sets in its own state. The caller's overlay (`overlay = frame`
+or `false`) and known metrics (`metrics`, `Box:SetMetrics`) are not needed
+against taint: they save frames and scale reads per apply.

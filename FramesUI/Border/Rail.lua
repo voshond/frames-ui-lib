@@ -14,6 +14,8 @@ segment separators, a tab's link to its header.
 		shadow = "inner",
 		shine = true,                           -- a brighter line, for a rail that is a top edge itself
 		shadowColor = "category",               -- the shadow as added light in a colour token: a halo
+		instant = true,                         -- colours and glow jump, never animate (unit frames)
+		overlay = false,                        -- as Box: lines on the host, or a frame of the caller's
 	})
 	rail:SetGlow(true, "accent", "inner", 0.8) -- inner is below or right of the line
 	rail:SetLight(true, "accent")               -- light running just below the line (right of a vertical one)
@@ -57,14 +59,25 @@ local function EndPiece(axis, side, style, base)
 	return (style == "cap" and "end." or "fade.") .. direction
 end
 
+-- The pieces that draw the line: they take the border colour.
+local LINES = { "fromPiece", "toPiece", "strip" }
+
 local nextId = 0
 
 function Rail:New(context, host, opts)
 	nextId = nextId + 1
-	local rail = setmetatable({ context = context, host = host, opts = opts, id = nextId, textures = {} }, self)
+	local rail = setmetatable({ context = context, host = host, opts = opts, id = nextId, textures = {}, signature = {} }, self)
 	assert(opts.axis == "h" or opts.axis == "v", "FramesUI: a rail needs axis \"h\" or \"v\"")
 	assert(opts.from and opts.to, "FramesUI: a rail needs from and to anchors")
-	rail.glows, rail.outline = {}, {}
+	rail.glows, rail.outline, rail.parts, rail.names = {}, {}, {}, {}
+	rail.channel = "rail" .. nextId
+	rail.writeLines = function(r, g, b, a)
+		local textures = rail.textures
+		for _, key in ipairs(LINES) do
+			local texture = textures[key]
+			if texture then texture:SetVertexColor(r, g, b, a) end
+		end
+	end
 	Pieces.InitGlow(rail, "railGlow" .. nextId)
 	rail.borderToken = opts.border or "border"
 	context:Register(rail)
@@ -80,7 +93,7 @@ end
 function Rail:Texture(key, layer)
 	local texture = self.textures[key]
 	if not texture then
-		texture = Pieces.Texture(self.host, layer)
+		texture = Pieces.Texture(self.host, layer, self.opts.overlay)
 		self.textures[key] = texture
 	end
 	return texture
@@ -93,7 +106,8 @@ local function Ends(opts)
 end
 
 local function Bases(opts)
-	local bases = opts.bases or {}
+	local bases = opts.bases
+	if not bases then return 3, 12 end
 	return bases[1] or 3, bases[2] or 12
 end
 
@@ -156,6 +170,7 @@ end
 
 -- Light running along the line on its inner side (below it, or right of a
 -- vertical rail): the pieces' light tier, tinted and added beside the line.
+-- The same light again does nothing (Apply skips it).
 function Rail:SetLight(shown, token)
 	self.lightShown = shown == true
 	if token then self.lightToken = token end
@@ -183,9 +198,12 @@ function Rail:ApplyLight(names, texel)
 end
 
 Rail.SetGlow = Pieces.SetGlow
+Rail.SetGlowColor = Pieces.SetGlowColor
 Rail.SetGlowMix = Pieces.SetGlowMix
 Rail.ApplyGlow = Pieces.ApplyGlow
 
+-- An Apply with nothing changed (metrics, ends, anchors, options, light,
+-- theme) returns at once (see Pieces.Changed).
 function Rail:Apply()
 	if self.released then return end
 	local opts = self.opts
@@ -193,6 +211,12 @@ function Rail:Apply()
 	local horizontal = opts.axis == "h"
 	local fromStyle, toStyle = Ends(opts)
 	local fromBase, toBase = Bases(opts)
+	local from, to = opts.from, opts.to
+	if not Pieces.Changed(self.signature, size, texel, self.context.theme, opts.axis, opts.shadow, opts.shine,
+		opts.shadowColor, self.lightShown, self.lightToken, self.hidden, fromStyle, toStyle, fromBase, toBase,
+		from[1], from[2], from[3], from[4], to[1], to[2], to[3], to[4]) then
+		return
+	end
 	local first = self:ApplyEnd("from", fromStyle, fromBase, size, texel)
 	local last = self:ApplyEnd("to", toStyle, toBase, size, texel)
 
@@ -201,13 +225,11 @@ function Rail:Apply()
 	if first then
 		strip:SetPoint("TOPLEFT", first, horizontal and "TOPRIGHT" or "BOTTOMLEFT")
 	else
-		local from = opts.from
 		strip:SetPoint("TOPLEFT", from[1], from[2], from[3] or 0, from[4] or 0)
 	end
 	if last then
 		strip:SetPoint("BOTTOMRIGHT", last, horizontal and "BOTTOMLEFT" or "TOPRIGHT")
 	else
-		local to = opts.to
 		local x, y = to[3] or 0, to[4] or 0
 		if horizontal then y = y - size else x = x + size end
 		strip:SetPoint("BOTTOMRIGHT", to[1], to[2], x, y)
@@ -215,15 +237,20 @@ function Rail:Apply()
 	Pieces.SetStrip(strip, opts.axis, self:Variant())
 	strip:Show()
 	self:ApplyShadow("stripShadow", strip, Pieces.StripShadow(opts.axis), texel)
-	local names = {
-		fromPiece = first and EndPiece(opts.axis, "from", fromStyle, fromBase),
-		toPiece = last and EndPiece(opts.axis, "to", toStyle, toBase),
-		strip = Pieces.StripShadow(opts.axis),
-	}
+	local names = self.names
+	names.fromPiece = first and EndPiece(opts.axis, "from", fromStyle, fromBase)
+	names.toPiece = last and EndPiece(opts.axis, "to", toStyle, toBase)
+	names.strip = Pieces.StripShadow(opts.axis)
 	self:ApplyLight(names, texel)
 	for key in pairs(LIGHTS) do
 		local name = names[key]
-		self.outline[key] = name and { name = name, target = self.textures[key], texel = texel } or nil
+		local part = self.parts[key]
+		if name and not part then
+			part = {}
+			self.parts[key] = part
+		end
+		if part then part.name, part.target, part.texel = name, self.textures[key], texel end
+		self.outline[key] = name and part or nil
 	end
 	self.glowPlaced = false
 	self:ApplyGlow()
@@ -233,16 +260,8 @@ function Rail:Apply()
 	end
 end
 
-local LINES = { "fromPiece", "toPiece", "strip" }
-
 function Rail:ApplyColors()
-	local function Write(r, g, b, a)
-		for _, key in ipairs(LINES) do
-			local texture = self.textures[key]
-			if texture then texture:SetVertexColor(r, g, b, a) end
-		end
-	end
-	Motion.Color(self.context, self.host, "rail" .. self.id, self.context:Color(self.borderToken), Write)
+	Motion.Color(self.context, self.host, self.channel, self.context:Color(self.borderToken), self.writeLines, self.opts.instant)
 end
 
 function Rail:SetColor(token)
@@ -253,6 +272,8 @@ end
 function Rail:SetShown(shown)
 	self.hidden = not shown
 	if shown then
+		-- Hiding skipped Apply: show everything again.
+		self.signature.n = nil
 		self:Apply()
 	else
 		for _, glow in pairs(self.glows) do glow:Hide() end

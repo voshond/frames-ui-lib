@@ -22,6 +22,9 @@ about 0.8 of the size.
 highlight = true lightens it under the mouse; icon:SetGlow(true, token)
 marks it (a proc, a new item).
 
+instant = true: the hover wash, colours and glow jump, never animate (as
+Box's instant; for icons on unit frames).
+
 overlay = false draws the border on the icon's own frame, with no overlay
 frame (see Box): one frame less per icon, for rows of auras. Only for an
 icon with no child frames: a cooldown swipe on it would cover the border.
@@ -60,6 +63,7 @@ function Icon:OnCreate(parent, opts)
 			shadow = opts.shadow or false,
 			border = opts.borderColor or "border",
 			overlay = opts.overlay,
+			instant = opts.instant,
 		})
 	end
 	if opts.highlight and self.box then
@@ -113,7 +117,7 @@ end
 function Icon:ApplyState()
 	self.texture:SetDesaturated(self.state.disabled == true)
 	self.texture:SetAlpha(self.state.disabled and 0.5 or 1)
-	if self.wash then FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.disabled) end
+	if self.wash then FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.disabled, nil, self.opts.instant) end
 end
 
 function Icon:SetTexture(texture)
@@ -140,14 +144,203 @@ function Icon:OnRelease()
 end
 
 --[[
+The compact border on a caller's frame: an Icon.Compact's four chamfered
+corners (and its edges above two cells), for a frame the library must not
+size or measure, such as a native aura button. It makes no frame, never
+calls SetSize on a frame, and never measures: the caller gives the size
+and borderSize (UI:BorderSize, measured out of combat).
+
+	local border = UI:CompactBorder(button.ufCover, {
+		anchor = button,                 -- the region the pieces line up with (default: the holder)
+		size = 24,                       -- or width = 24, height = 18
+		borderSize = cell,               -- required: the border never measures
+		color = "border",                -- the lines' first colour: a token or { r, g, b, a }
+		tint = false,                    -- after setup the library never touches the pieces
+		glow = "accent",                 -- optional glow pieces, blended ADD: a token, a colour or true
+		fill = "panel",                  -- optional fill inside the inset
+	})
+	local lines, glows, fill = border:GetTextures()  -- e.g. for the engine's dispel tint
+
+The holder holds the pieces: give it the frame that must draw them, such
+as a cover above a cooldown swipe. Lines draw on its OVERLAY layer (or
+opts.layer), glow on ARTWORK, the fill on BACKGROUND. Up to two cells the
+four corners meet without overlapping; a side longer than two cells adds
+its two edges.
+
+tint = false hands the pieces to the caller (the engine's PreserveAsset
+tint, say): the border sets their art, points and first colour once, and
+afterwards never calls SetVertexColor, Show or Hide on them; ApplyColor,
+SetColor, SetColorRGBA, SetGlowColor and SetShown then raise an error.
+Toggle the holder instead. Otherwise those restyle it; it follows no theme
+change on its own: its owner calls ApplyColor.
+]]
+local CompactBorder = FUI.Class:Extend("CompactBorder")
+FUI.Widgets.CompactBorder = CompactBorder
+
+local TEXELS = 14
+-- Each corner: its piece, its point, and whether its quarter starts from
+-- the cell's right and bottom texels.
+local CORNERS = {
+	{ "chamfer.tl", "TOPLEFT" },
+	{ "chamfer.tr", "TOPRIGHT", true },
+	{ "chamfer.bl", "BOTTOMLEFT", false, true },
+	{ "chamfer.br", "BOTTOMRIGHT", true, true },
+}
+-- The edges, as a Box's: their strip, whether they run across, and their
+-- points with offsets in cells.
+local EDGES = {
+	{ "top", true, "TOPLEFT", 1, 0, "TOPRIGHT", -1, -1 },
+	{ "bottom", true, "BOTTOMLEFT", 1, 1, "BOTTOMRIGHT", -1, 0 },
+	{ "left", false, "TOPLEFT", 0, -1, "BOTTOMLEFT", 1, 1 },
+	{ "right", false, "TOPRIGHT", -1, -1, "BOTTOMRIGHT", 0, 1 },
+}
+
+-- A corner's glow: its quarter of the glow cell, with the glow's reach
+-- outwards. Inwards the line goes on, so it stops where the quarter does:
+-- an edge's glow or the next corner's carries on, as with a Box's clipped
+-- shadow cells.
+local function CornerGlow(border, corner, anchor, left, top, texelsX, texelsY, texel)
+	local reach = FUI.Atlas.pad
+	local right, bottom = corner[3], corner[4]
+	local piece = border.holder:CreateTexture(nil, "ARTWORK")
+	FUI.Pieces.SetShadowPart(piece, "glow", corner[1],
+		right and left or -reach, right and TEXELS + reach or texelsX,
+		bottom and top or -reach, bottom and TEXELS + reach or texelsY)
+	piece:SetPoint(corner[2], anchor, corner[2], (right and reach or -reach) * texel, (bottom and -reach or reach) * texel)
+	piece:SetSize((texelsX + reach) * texel, (texelsY + reach) * texel)
+	return piece
+end
+
+function CompactBorder:New(context, holder, opts)
+	opts = opts or {}
+	local cell = opts.borderSize
+	assert(type(cell) == "number", "FramesUI: a compact border needs borderSize (UI:BorderSize, measured by the caller)")
+	local width, height = opts.width or opts.size, opts.height or opts.size
+	assert(type(width) == "number" and type(height) == "number", "FramesUI: a compact border needs size, or width and height")
+	local border = setmetatable({
+		context = context, holder = holder, opts = opts, tint = opts.tint ~= false,
+		lines = {}, corners = {}, token = opts.color or "border",
+	}, self)
+	local anchor = opts.anchor or holder
+	local layer = opts.layer or "OVERLAY"
+	local texel = cell / TEXELS
+	if opts.glow then border.glows = {} end
+	-- A corner's part of the frame along each axis, and its texels of the cell.
+	local partX, partY = math.min(width / 2, cell), math.min(height / 2, cell)
+	local texelsX, texelsY = partX / texel, partY / texel
+	for index, corner in ipairs(CORNERS) do
+		local texture = holder:CreateTexture(nil, layer)
+		local left = corner[3] and TEXELS - texelsX or 0
+		local top = corner[4] and TEXELS - texelsY or 0
+		FUI.Pieces.SetRailPart(texture, corner[1], left, left + texelsX, top, top + texelsY)
+		texture:SetPoint(corner[2], anchor, corner[2])
+		texture:SetSize(partX, partY)
+		border.corners[index] = texture
+		border.lines[index] = texture
+		if border.glows then
+			border.glows[index] = CornerGlow(border, corner, anchor, left, top, texelsX, texelsY, texel)
+		end
+	end
+	for _, edge in ipairs(EDGES) do
+		if (edge[2] and width or height) > 2 * cell then
+			local texture = holder:CreateTexture(nil, layer)
+			FUI.Pieces.SetStrip(texture, edge[1])
+			texture:SetPoint("TOPLEFT", anchor, edge[3], edge[4] * cell, edge[5] * cell)
+			texture:SetPoint("BOTTOMRIGHT", anchor, edge[6], edge[7] * cell, edge[8] * cell)
+			border.edges = border.edges or {}
+			border.edges[#border.edges + 1] = texture
+			border.lines[#border.lines + 1] = texture
+			if border.glows then
+				local piece = holder:CreateTexture(nil, "ARTWORK")
+				FUI.Pieces.SetShadow(piece, "glow", FUI.Pieces.StripShadow(edge[1]))
+				FUI.Pieces.PlaceShadow(piece, texture, texel)
+				border.glows[#border.glows + 1] = piece
+			end
+		end
+	end
+	if border.glows then
+		local r, g, b, a = context:ColorRGBA(opts.glow == true and "accent" or opts.glow)
+		local opacity = context.theme.glow.opacity
+		for _, piece in ipairs(border.glows) do
+			piece:SetBlendMode("ADD")
+			piece:SetVertexColor(r, g, b, a)
+			piece:SetAlpha(opacity)
+		end
+	end
+	if opts.fill then
+		local inset = context.theme.border.inset * texel
+		local fill = holder:CreateTexture(nil, "BACKGROUND")
+		fill:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset, -inset)
+		fill:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset, inset)
+		fill:SetColorTexture(1, 1, 1, 1)
+		fill:SetVertexColor(context:ColorRGBA(opts.fill))
+		border.fill = fill
+	end
+	border:WriteColor(context:ColorRGBA(border.token))
+	return border
+end
+
+-- The line pieces (corners, then edges), the glow pieces or nil, and the
+-- fill or nil: the border's own tables, to read, not to change.
+function CompactBorder:GetTextures()
+	return self.lines, self.glows, self.fill
+end
+
+function CompactBorder:WriteColor(r, g, b, a)
+	for _, line in ipairs(self.lines) do line:SetVertexColor(r, g, b, a) end
+end
+
+local function CheckTint(border, method)
+	if not border.tint then error("FramesUI: " .. method .. " on a tint = false compact border: toggle or tint its holder", 3) end
+end
+
+-- Writes the lines' colour token (this one, or the current one) again.
+function CompactBorder:ApplyColor(token)
+	CheckTint(self, "ApplyColor")
+	if token then self.token = token end
+	self:WriteColor(self.context:ColorRGBA(self.token or "border"))
+end
+
+function CompactBorder:SetColor(token)
+	CheckTint(self, "SetColor")
+	if not token or token == self.token then return end
+	self:ApplyColor(token)
+end
+
+-- A raw colour, also a secret one: no token or comparison.
+function CompactBorder:SetColorRGBA(r, g, b, a)
+	CheckTint(self, "SetColorRGBA")
+	self.token = nil
+	self:WriteColor(r, g, b, a)
+end
+
+function CompactBorder:SetGlowColor(r, g, b, a)
+	CheckTint(self, "SetGlowColor")
+	if not self.glows then return end
+	for _, piece in ipairs(self.glows) do piece:SetVertexColor(r, g, b, a) end
+end
+
+function CompactBorder:SetShown(shown)
+	CheckTint(self, "SetShown")
+	shown = shown ~= false
+	if shown == (self.shown ~= false) then return end
+	self.shown = shown
+	for _, line in ipairs(self.lines) do line:SetShown(shown) end
+	if self.glows then
+		for _, piece in ipairs(self.glows) do piece:SetShown(shown) end
+	end
+	if self.fill then self.fill:SetShown(shown) end
+end
+
+--[[
 compact = true: the chamfered look alone, cheap enough for every row of a
-list. It draws the icon, cropped and inset as an Icon's, and the four
-chamfered corners of an Icon's border (Rails.tga pieces, halo on both
-sides) as plain textures on its own frame: no Box, overlay frame or Motion
-tables. Each corner shows only its quarter of the icon, so up to two
-border cells the corners meet without overlapping; a bigger icon adds the
-four edges between them. It has no highlight, glow or other corners; its
-border colour changes at once.
+list. It draws the icon, cropped and inset as an Icon's, and a
+CompactBorder on its own frame: the four chamfered corners of an Icon's
+border (Rails.tga pieces, halo on both sides), with no Box, overlay frame
+or Motion tables. Each corner shows only its quarter of the icon, so up
+to two border cells the corners meet without overlapping; a bigger icon
+adds the four edges between them. It has no highlight, glow or other
+corners; its border colour changes at once.
 
 	local icon = UI:Icon(row, {
 		compact = true,
@@ -171,24 +364,6 @@ SetBorderColor 4, SetCount 1 (5 the first time a count shows).
 ]]
 local Compact = FUI.Class.Extend(Icon, "CompactIcon")
 Icon.Compact = Compact
-
-local TEXELS = 14
--- Each corner: its piece, its point, and whether its quarter starts from
--- the cell's right and bottom texels.
-local CORNERS = {
-	{ "chamfer.tl", "TOPLEFT" },
-	{ "chamfer.tr", "TOPRIGHT", true },
-	{ "chamfer.bl", "BOTTOMLEFT", false, true },
-	{ "chamfer.br", "BOTTOMRIGHT", true, true },
-}
--- The edges of an icon over two cells, as a Box's: their strip, and their
--- points with offsets in cells.
-local EDGES = {
-	{ "top", "TOPLEFT", 1, 0, "TOPRIGHT", -1, -1 },
-	{ "bottom", "BOTTOMLEFT", 1, 1, "BOTTOMRIGHT", -1, 0 },
-	{ "left", "TOPLEFT", 0, -1, "BOTTOMLEFT", 1, 1 },
-	{ "right", "TOPRIGHT", -1, -1, "BOTTOMRIGHT", 0, 1 },
-}
 
 local function Enter(frame)
 	local icon = frame.icon
@@ -225,31 +400,10 @@ function Compact:OnCreate(parent, opts)
 	else
 		self:SetTexture(opts.texture)
 	end
-	-- A corner's quarter of the icon, and its texels of the cell.
-	local part = math.min(size / 2, cell)
-	local texels = part / cell * TEXELS
-	self.corners = {}
-	for index, corner in ipairs(CORNERS) do
-		local texture = frame:CreateTexture(nil, "OVERLAY")
-		local left = corner[3] and TEXELS - texels or 0
-		local top = corner[4] and TEXELS - texels or 0
-		FUI.Pieces.SetRailPart(texture, corner[1], left, left + texels, top, top + texels)
-		texture:SetPoint(corner[2])
-		texture:SetSize(part, part)
-		self.corners[index] = texture
-	end
-	if size > 2 * cell then
-		self.edges = {}
-		for index, edge in ipairs(EDGES) do
-			local texture = frame:CreateTexture(nil, "OVERLAY")
-			FUI.Pieces.SetStrip(texture, edge[1])
-			texture:SetPoint("TOPLEFT", frame, edge[2], edge[3] * cell, edge[4] * cell)
-			texture:SetPoint("BOTTOMRIGHT", frame, edge[5], edge[6] * cell, edge[7] * cell)
-			self.edges[index] = texture
-		end
-	end
 	self.borderToken = opts.borderColor or "border"
-	self:ApplyState()
+	self.border = CompactBorder:New(self.context, frame, { size = size, borderSize = cell, color = self.borderToken })
+	self.corners, self.edges = self.border.corners, self.border.edges
+	self:ApplyTexture()
 	self:SetCount(opts.count)
 	if opts.tooltip then self:SetTooltip(opts.tooltip) end
 end
@@ -260,17 +414,17 @@ function Compact:OnApply()
 end
 
 function Compact:ApplyBorder()
-	local r, g, b, a = self.context:ColorRGBA(self.borderToken)
-	for _, corner in ipairs(self.corners) do corner:SetVertexColor(r, g, b, a) end
-	if self.edges then
-		for _, edge in ipairs(self.edges) do edge:SetVertexColor(r, g, b, a) end
-	end
+	self.border:ApplyColor(self.borderToken)
+end
+
+function Compact:ApplyState()
+	self:ApplyBorder()
+	self:ApplyTexture()
 end
 
 -- Leaves the texture's tint alone unless it is or was disabled, or opts.color
 -- tints it: the caller may tint it (icon.texture).
-function Compact:ApplyState()
-	self:ApplyBorder()
+function Compact:ApplyTexture()
 	if self.opts.color then self.texture:SetVertexColor(self.context:ColorRGBA(self.opts.color)) end
 	if self.state.disabled or self.dimmed then
 		self.dimmed = self.state.disabled

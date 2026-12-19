@@ -65,6 +65,26 @@ local function ModalOpen()
 	return window
 end
 
+-- The Windows page dimmed by the scrim modal's scrim, the modal over it.
+local function ScrimModalOpen()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("windows")
+	local modal = ns.Gallery.scrimModal
+	modal:Open()
+	-- Both belong to UIParent; they move over the window for the picture.
+	local window = ns.Gallery.window:GetFrame()
+	modal.scrim:SetParent(window)
+	modal.scrim:ClearAllPoints()
+	modal.scrim:SetAllPoints(window)
+	modal.scrim:SetFrameLevel(window:GetFrameLevel() + 90)
+	local frame = modal:GetFrame()
+	frame:SetParent(window)
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", window, "CENTER")
+	frame:SetFrameLevel(window:GetFrameLevel() + 100)
+	return window
+end
+
 -- The Settings page with its sidebar scrolled down to a chosen row.
 local function SettingsScrolled()
 	local ns = Helpers.LoadGallery()
@@ -372,6 +392,78 @@ local function HoverComparison(beams)
 	return root
 end
 
+-- Compact borders on aura-button-like frames: the icon, and a cover above it
+-- that holds the border. Columns are sizes; rows are plain, glowing and
+-- dispel-tinted (tint = false, coloured once), and a non-square one.
+local COMPACT_SIZES = { 12, 16, 20, 24, 40 }
+local function CompactBorders()
+	local UI = Helpers.LoadLibrary():New("CompactBorders")
+	local cell = UI:BorderSize(UIParent)
+	local root = CreateFrame("Frame", nil, UIParent)
+	root:SetSize(300, 240)
+	root:SetPoint("CENTER")
+	local background = root:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(UI:ColorRGBA("background"))
+	local rows = {
+		{},
+		{ glow = "accent" },
+		{ tint = false, color = { 0.64, 0.21, 0.93, 1 }, glow = { 0.64, 0.21, 0.93, 1 } },
+	}
+	local function Aura(x, y, width, height, opts)
+		local button = CreateFrame("Button", nil, root)
+		button:SetSize(width, height)
+		button:SetPoint("TOPLEFT", root, "TOPLEFT", x, -y)
+		local inset = UI.theme.border.inset * cell / 14
+		local icon = button:CreateTexture(nil, "BACKGROUND")
+		icon:SetPoint("TOPLEFT", inset, -inset)
+		icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+		icon:SetTexture(134400)
+		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		local cover = CreateFrame("Frame", nil, button)
+		cover:SetAllPoints()
+		cover:SetFrameLevel(button:GetFrameLevel() + 2)
+		opts.anchor, opts.width, opts.height, opts.borderSize = button, width, height, cell
+		UI:CompactBorder(cover, opts)
+	end
+	for row, base in ipairs(rows) do
+		local x = 16
+		for _, size in ipairs(COMPACT_SIZES) do
+			local opts = {}
+			for key, value in pairs(base) do opts[key] = value end
+			Aura(x, 16 + (row - 1) * 60, size, size, opts)
+			x = x + size + 20
+		end
+	end
+	Aura(16, 196, 40, 24, { glow = "accent" })
+	Aura(76, 196, 24, 16, {})
+	return root
+end
+
+-- Glow reach steps 1x, 2x and 3x on unit-frame boxes, at one and two
+-- pixels per texel; each frame is tall enough for 3x.
+local function GlowReach()
+	local FUI = Helpers.LoadLibrary()
+	local UI = FUI:New("GlowReach")
+	local root = CreateFrame("Frame", nil, UIParent)
+	root:SetSize(620, 260)
+	root:SetPoint("CENTER")
+	local background = root:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(UI:ColorRGBA("background"))
+	for row, size in ipairs({ 14, 20 }) do
+		local themed = FUI:New("GlowReach" .. size, { border = { size = size } })
+		for column, reach in ipairs({ 1, 2, 3 }) do
+			local unit = CreateFrame("Button", nil, root)
+			unit:SetSize(150, row == 1 and 56 or 110)
+			unit:SetPoint("TOPLEFT", root, "TOPLEFT", 40 + (column - 1) * 200, row == 1 and -30 or -110)
+			local box = themed:Box(unit, { instant = true, glowReach = reach })
+			box:SetGlow(true, { 1, 0.08, 0.02, 1 })
+		end
+	end
+	return root
+end
+
 local function HeaderHalos()
 	local UI = Helpers.LoadGallery().UI
 	local list = UI:VirtualList(UIParent, {
@@ -397,6 +489,8 @@ return {
 	{ name = "hover-comparison", build = function() return HoverComparison(false) end, options = { pad = 12, scale = SCALE } },
 	{ name = "hover-beams", build = function() return HoverComparison(true) end, options = { pad = 12, scale = SCALE } },
 	{ name = "header-halos", build = HeaderHalos, options = { pad = 12, scale = 2 * SCALE } },
+	{ name = "compact-borders", build = CompactBorders, options = { pad = 8, scale = 2 * SCALE } },
+	{ name = "glow-reach", build = GlowReach, options = { pad = 8, scale = SCALE } },
 
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
@@ -411,6 +505,8 @@ return {
 	{ name = "gallery-windows-gold", build = Page("windows", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-long-select-open", build = LongSelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-modal", build = ModalOpen, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-modal-scrim", build = ScrimModalOpen, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-actions", build = Page("actions"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout", build = Page("layout"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout-gold", build = Page("layout", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-layout-hidden", build = LayoutHidden, options = { pad = 24, scale = SCALE } },

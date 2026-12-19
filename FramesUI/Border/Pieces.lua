@@ -109,20 +109,37 @@ function Pieces.Overlay(host)
 end
 
 --[[
-flat: layers marked `top` go on the host itself, in its OVERLAY draw layer
-(same sublevels), instead of on an overlay frame. That is one frame less,
-for a host whose content is only its own textures under OVERLAY (an aura
-icon): child frames of the host would draw over the lines.
+overlay (a box's or rail's opts.overlay) says where layers marked `top` go:
+
+- nil or true: the host's overlay frame (Pieces.Overlay), made and levelled
+  here.
+- false: the host itself, in its OVERLAY draw layer (same sublevels). One
+  frame less, for a host whose content is only its own textures under
+  OVERLAY (an aura icon): child frames of the host would draw over the lines.
+- a frame: the caller's own overlay, made and levelled by the caller above
+  the host's content. The library then makes and re-levels no frame: one
+  frame less per box, and no level work on apply (unit frames).
 ]]
-function Pieces.Texture(host, layer, flat)
+function Pieces.Texture(host, layer, overlay)
 	local spec = Pieces.LAYERS[layer]
 	local parent, drawLayer = host, spec[1]
 	if spec.top then
-		if flat then drawLayer = "OVERLAY" else parent = Pieces.Overlay(host) end
+		if overlay == false then
+			drawLayer = "OVERLAY"
+		elseif Pieces.OwnsOverlay(overlay) then
+			parent = Pieces.Overlay(host)
+		else
+			parent = overlay
+		end
 	end
-	local texture = parent:CreateTexture(nil, drawLayer)
-	texture:SetDrawLayer(drawLayer, spec[2])
+	-- The sublevel with it: one client call less than SetDrawLayer after.
+	local texture = parent:CreateTexture(nil, drawLayer, nil, spec[2])
 	return texture
+end
+
+-- Whether the library makes and levels the overlay frame for this option.
+function Pieces.OwnsOverlay(overlay)
+	return overlay == nil or overlay == true
 end
 
 -- Moves a texture made with Pieces.Texture to another layer.
@@ -154,20 +171,45 @@ function Pieces.SetGrain(texture, file)
 end
 
 -- One physical pixel in the region's units.
-local function PixelUnit(region)
-	return FUI.Pixel.Unit(region)
+local function PixelUnit(region, scale)
+	return FUI.Pixel.Unit(region, scale)
 end
 
 --[[
 The drawn size of a border on `region` for a nominal size in UI units: the
 nearest whole number of physical pixels per texel (at least one), times
 the cell's 14 texels. Returns the size and one texel, in the region's units.
+scale: the region's effective scale, if the caller knows it.
 ]]
-function Pieces.Metrics(region, nominal)
-	local unit = PixelUnit(region)
+function Pieces.Metrics(region, nominal, scale)
+	local unit = PixelUnit(region, scale)
 	local pixels = math.max(1, math.floor(nominal / TEXELS / unit + 0.5))
 	local texel = pixels * unit
 	return TEXELS * texel, texel
+end
+
+--[[
+Whether the values differ from the ones stored in signature, which then
+holds them. Allocates nothing: Box and Rail skip an Apply whose metrics,
+shape, options and theme are all unchanged. signature.n = nil forces the
+next one to count as changed.
+]]
+local NIL = {}
+
+function Pieces.Changed(signature, ...)
+	local count = select("#", ...)
+	local changed = signature.n ~= count
+	for index = 1, count do
+		-- No holes: a value that turns non-nil later never grows the table.
+		local value = select(index, ...)
+		if value == nil then value = NIL end
+		if signature[index] ~= value then
+			signature[index] = value
+			changed = true
+		end
+	end
+	signature.n = count
+	return changed
 end
 
 local function AtlasCoords(file, cell, crop, span)
@@ -268,24 +310,62 @@ function Pieces.SetShadow(texture, tier, name)
 		(y + bounds.top) / shadows.height, (y + bounds.bottom) / shadows.height)
 end
 
+--[[
+Texels `left` to `right` and `top` to `bottom` of a piece's shadow (or
+glow), counted from the piece's cell as SetRailPart counts them: below 0 or
+above 14 reaches into the shadow's padding. A compact border's corner glow
+shows only its quarter, with its outer padding.
+]]
+function Pieces.SetShadowPart(texture, tier, name, left, right, top, bottom)
+	local Atlas = FUI.Atlas
+	local shadows = Atlas.shadows
+	local cells = shadows.tiers[tier]
+	if not cells then error("FramesUI: no shadow tier " .. tostring(tier), 2) end
+	local cell = cells[name]
+	if not cell then error("FramesUI: no shadow for " .. tostring(name), 2) end
+	drawn[texture] = nil
+	local pad = Atlas.pad
+	local span = Atlas.cell + 2 * pad
+	local x, y = cell[1] * span + pad + Atlas.crop, cell[2] * span + pad + Atlas.crop
+	texture:SetTexture(FUI:Media(shadows.file))
+	texture:SetTexCoord((x + left) / shadows.width, (x + right) / shadows.width,
+		(y + top) / shadows.height, (y + bottom) / shadows.height)
+end
+
 -- The shadow of a strip kind.
 function Pieces.StripShadow(kind)
 	return STRIPS[kind].name
 end
 
--- Anchors a shadow set with SetShadow around the piece or strip it belongs to.
--- trim: units to leave out at its ends ({ top =, bottom =, left =, right = }),
--- for a strip whose last cell another piece covers.
-function Pieces.PlaceShadow(shadow, target, texel, trim)
+-- A bound at texel u of a piece, grown `reach` times around texel p (none:
+-- not grown on that axis).
+local function Grow(u, p, reach)
+	if not p then return u end
+	return p + reach * (u - p)
+end
+
+--[[
+Anchors a shadow set with SetShadow around the piece or strip it belongs to.
+trim: units to leave out at its ends ({ top =, bottom =, left =, right = }),
+for a strip whose last cell another piece covers. reach: a whole number the
+shadow is drawn that many times larger, around texel px across and py down
+(the glow's reach steps, see Pieces.PlaceGlow); each texel of art is then
+reach texels on screen, on whole texels when px and py are whole.
+]]
+local NO_TRIM = {}
+
+function Pieces.PlaceShadow(shadow, target, texel, trim, reach, px, py)
 	local Atlas = FUI.Atlas
 	local bounds = shadowBounds[shadow]
-	local near, far = Atlas.crop, Atlas.cell - Atlas.crop
-	trim = trim or {}
+	local near = Atlas.crop
+	trim = trim or NO_TRIM
+	reach = reach or 1
+	local left, right = Grow(bounds.left - near, px, reach), Grow(bounds.right - near, px, reach)
+	local top, bottom = Grow(bounds.top - near, py, reach), Grow(bounds.bottom - near, py, reach)
 	shadow:ClearAllPoints()
-	shadow:SetPoint("TOPLEFT", target, "TOPLEFT",
-		(bounds.left - near) * texel + (trim.left or 0), (near - bounds.top) * texel - (trim.top or 0))
+	shadow:SetPoint("TOPLEFT", target, "TOPLEFT", left * texel + (trim.left or 0), -top * texel - (trim.top or 0))
 	shadow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT",
-		(bounds.right - far) * texel - (trim.right or 0), (far - bounds.bottom) * texel + (trim.bottom or 0))
+		(right - TEXELS) * texel - (trim.right or 0), (TEXELS - bottom) * texel + (trim.bottom or 0))
 end
 
 -- A glyph of Art/Icons.tga ("check", "chevron", "close", "search", "grip",
@@ -407,15 +487,38 @@ function Pieces.IsHorizontal(kind)
 	return STRIPS[kind].horizontal == true
 end
 
--- Box and Rail share one additive texture per outline piece. Prepare it
--- before combat with SetGlow(true, token, side, 0) and instant = true.
+--[[
+Box and Rail share one additive texture per outline piece. Its opacity is
+the textures' alpha, set at layout; the vertex colour carries the colour
+alone. Prepare it before combat with SetGlow(true, token, side) and
+instant = true; in combat SetGlowColor takes a raw (secret) colour.
+]]
 local GLOW = { outer = "glow", inner = "glowInner", both = "glowBoth" }
 local tint = {}
 
 function Pieces.InitGlow(owner, channel)
 	owner.glowChannel = channel
+	owner.glowRaw = {}
 	owner.writeGlow = function(r, g, b, a)
 		for _, glow in pairs(owner.glows) do glow:SetVertexColor(r, g, b, a) end
+	end
+end
+
+--[[
+r, g, b, a straight onto the glow's vertex colours, as the client hands
+them out (a threat colour from a colour curve, secret in combat): no token,
+comparison, clamp or Motion. The glow keeps its shape and opacity, so place
+it first (SetGlow, out of combat). A later SetGlow with a token ends it.
+]]
+function Pieces.SetGlowColor(self, r, g, b, a)
+	local raw = self.glowRaw
+	raw[1], raw[2], raw[3], raw[4] = r, g, b, a
+	self.glowIsRaw = true
+	self.writeGlow(r, g, b, a)
+	local inner = self.innerGlow
+	if inner then
+		inner.glowRaw, inner.glowIsRaw = raw, true
+		inner.writeGlow(r, g, b, a)
 	end
 end
 
@@ -429,15 +532,20 @@ function Pieces.SetGlow(self, shown, token, side, opacity, mixed)
 	if opacity then opacity = math.max(0, math.min(1, opacity)) end
 	shown = shown == true
 	token = token or self.glowToken
-	if shown == (self.glowShown == true) and token == self.glowToken
+	if shown == (self.glowShown == true) and token == self.glowToken and not self.glowIsRaw
 		and tier == (self.glowTier or "glow") and opacity == self.glowOpacity then return end
 	-- All glow tiers use identical bounds. A side change only swaps UVs.
 	if self.glowPlaced and tier ~= self.glowTier then
-		for key, part in pairs(self.outline) do
-			Pieces.SetShadow(self.glows[key], tier, part.name)
+		-- Reach steps grow only the outer tier: a side change then moves it too.
+		if ((self.owner or self).glowReach or 1) > 1 then
+			self.glowPlaced = false
+		else
+			for key, part in pairs(self.outline) do
+				Pieces.SetShadow(self.glows[key], tier, part.name)
+			end
 		end
 	end
-	self.glowShown, self.glowToken = shown, token
+	self.glowShown, self.glowToken, self.glowIsRaw = shown, token, false
 	self.glowTier, self.glowOpacity = tier, opacity
 	self:ApplyGlow()
 end
@@ -450,7 +558,7 @@ function Pieces.SetGlowMix(self, shown, token, inner, outer)
 	if not self.innerGlow then
 		local layer = {
 			host = self.host, context = self.context, opts = self.opts,
-			outline = self.outline, glows = {}, ApplyGlow = Pieces.ApplyGlow,
+			outline = self.outline, glows = {}, ApplyGlow = Pieces.ApplyGlow, owner = self,
 		}
 		Pieces.InitGlow(layer, self.glowChannel .. "Inner")
 		self.innerGlow = layer
@@ -460,15 +568,47 @@ function Pieces.SetGlowMix(self, shown, token, inner, outer)
 	Pieces.SetGlow(layer, shown, token or self.glowToken, "inner", inner)
 end
 
+-- The trim of a grown glow piece, reused (PlaceShadow reads it at once).
+local glowTrim = {}
+
+-- The art of each reach step: the glow tier, then glow2 to glow5
+-- (scripts/generate-art.lua), for a box's corners and edges.
+local GLOW_STEPS = { "glow", "glow2", "glow3", "glow4", "glow5" }
+Pieces.MAX_GLOW_REACH = #GLOW_STEPS
+
+-- The largest reach step whose grown corners stay apart on a side `texels`
+-- long: they cover 6 + 22 x reach texels of it.
+function Pieces.GlowReachCap(texels)
+	return math.max(1, math.min(#GLOW_STEPS, math.floor((texels - 6) / 22)))
+end
+
+--[[
+Glow reach steps: owner.glowReach (a whole number, 1 by default) draws the
+outer glow that many times larger around the texel where it starts, inside
+the line, so its reach grows in whole texels; each step has its own art, so
+a chamfer's cut stays on the line. The owner's GlowPlacement(key, reach, texel,
+trim) gives each piece's centre texels and fills the trim its edge needs
+where the grown corners cover it (Box:GlowPlacement); GlowReachStep, if it
+has one, caps the step. Inner glows stay 1x.
+]]
 function Pieces.PlaceGlow(self)
+	local owner = self.owner or self
+	local tier = self.glowTier or "glow"
+	local reach = tier == "glow" and (owner.GlowReachStep and owner:GlowReachStep() or owner.glowReach) or 1
+	if reach > 1 then tier = GLOW_STEPS[reach] end
 	for key, part in pairs(self.outline) do
 		local glow = self.glows[key]
 		if not glow then
-			glow = Pieces.Texture(self.host, "glow", self.opts.overlay == false)
+			glow = Pieces.Texture(self.host, "glow", self.opts.overlay)
 			self.glows[key] = glow
 		end
-		Pieces.SetShadow(glow, self.glowTier or "glow", part.name)
-		Pieces.PlaceShadow(glow, part.target, part.texel)
+		Pieces.SetShadow(glow, tier, part.name)
+		if reach > 1 then
+			local px, py = owner:GlowPlacement(key, reach, part.texel, glowTrim)
+			Pieces.PlaceShadow(glow, part.target, part.texel, glowTrim, reach, px, py)
+		else
+			Pieces.PlaceShadow(glow, part.target, part.texel)
+		end
 		glow:SetBlendMode("ADD")
 		glow:SetShown(self.shown ~= false and not self.hidden)
 	end
@@ -482,10 +622,17 @@ function Pieces.ApplyGlow(self)
 	if not self.glowShown and not next(self.glows) then return end
 	local place = not self.glowPlaced
 	if place then Pieces.PlaceGlow(self) end
-	local color = self.context:Color(self.glowToken or "accent")
-	tint[1], tint[2], tint[3] = color[1], color[2], color[3]
-	tint[4] = self.glowShown and (color[4] or 1) * (self.glowOpacity or self.context.theme.glow.opacity) or 0
-	FUI.Motion.Color(self.context, self.host, self.glowChannel, tint, self.writeGlow, self.opts.instant)
+	local opacity = self.glowOpacity or self.context.theme.glow.opacity
+	for _, glow in pairs(self.glows) do glow:SetAlpha(opacity) end
+	if self.glowIsRaw then
+		local raw = self.glowRaw
+		self.writeGlow(raw[1], raw[2], raw[3], raw[4])
+	else
+		local color = self.context:Color(self.glowToken or "accent")
+		tint[1], tint[2], tint[3] = color[1], color[2], color[3]
+		tint[4] = self.glowShown and (color[4] or 1) or 0
+		FUI.Motion.Color(self.context, self.host, self.glowChannel, tint, self.writeGlow, self.opts.instant)
+	end
 	if self.innerGlow then
 		local layer = self.innerGlow
 		layer.shown, layer.hidden = self.shown, self.hidden

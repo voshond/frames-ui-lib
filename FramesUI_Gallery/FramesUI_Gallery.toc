@@ -3,6 +3,7 @@
 ## Notes: Every FramesUI border piece and component. /fui
 ## Author: voshond
 ## Version: 0.1.0
+## SavedVariables: FramesUIGalleryResults
 
 Libs\FramesUI\lib.xml
 
@@ -12,10 +13,12 @@ Pages\Compare.lua
 Pages\Components.lua
 Pages\Choices.lua
 Pages\Windows.lua
+Pages\ActionSlot.lua
 Pages\Layout.lua
 Pages\Sketch.lua
 Pages\Glow.lua
 Pages\Symbols.lua
 Pages\Settings.lua
 Pages\Quests.lua
+Pages\ProtectedLab.lua
 Pages\Tables.lua

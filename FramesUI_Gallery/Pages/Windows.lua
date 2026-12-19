@@ -2,7 +2,8 @@ local _, ns = ...
 
 --[[
 Text boxes, segment buttons, lists, window parts (a panel that moves and
-resizes, a card with a drag handle, a button that opens a modal) and
+resizes, a card with a drag handle, buttons that open a modal, with and
+without a scrim) and
 content that scrolls.
 ]]
 local COLUMN = 290
@@ -114,6 +115,17 @@ local function Windows(UI, page)
 	ns.Gallery.modal = modal
 	local open = UI:Button(page, { text = "Open modal", variant = "primary", onClick = function() modal:Open() end })
 	open:SetPoint("TOPLEFT", x, -282)
+
+	local dimmed = UI:Modal(UIParent, {
+		title = "Start the tour?",
+		text = "The screen behind dims until you choose. A click outside the dialog closes it.",
+		scrim = true, scrimCloses = true,
+		primary = { text = "Start" },
+		secondary = { text = "Later" },
+	})
+	ns.Gallery.scrimModal = dimmed
+	local openDimmed = UI:Button(page, { text = "Open with scrim", onClick = function() dimmed:Open() end })
+	openDimmed:SetPoint("LEFT", open:GetFrame(), "RIGHT", 8, 0)
 end
 
 local REAGENTS = {

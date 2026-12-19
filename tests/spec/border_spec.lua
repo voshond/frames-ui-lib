@@ -253,6 +253,192 @@ describe("Border boxes #border", function()
 		Near(0, edge[2][4], "edge right"); Near(-pad, edge[2][5], "edge bottom")
 	end)
 
+	it("makes no fill texture with fill = false, and one when a fill token comes later", function()
+		local _, UI, frame = Setup()
+		local function Textures()
+			local count = 0
+			for _, object in ipairs(Helpers.Mock.objects) do
+				if object.__type == "Texture" then count = count + 1 end
+			end
+			return count
+		end
+		local before = Textures()
+		local filled = UI:Box(frame, { shadow = false })
+		local made = Textures() - before
+		before = Textures()
+		local box = UI:Box(frame, { fill = false, shadow = false })
+		assert.equals(made - 1, Textures() - before)
+		assert.is_nil(box.fill)
+		box:Apply()
+		box:SetShown(false)
+		box:SetShown(true)
+		box:SetFillColorRGBA(1, 0, 0, 1)
+		assert.is_nil(box.fill)
+		box:SetColors("panel")
+		assert.is_true(State(box.fill).shown)
+		assert.same(State(filled.fill).points, State(box.fill).points)
+	end)
+
+	it("washes a box without a fill where its fill would be, and follows its shape", function()
+		local FUI, UI, frame = Setup()
+		local filled = UI:Box(frame, { shadow = false, open = { bottom = true }, corners = { bl = "join", br = "join" } })
+		local box = UI:Box(frame, { fill = false, shadow = false })
+		local wash = FUI.Highlight.Wash(box)
+		assert.is_nil(box.fill)
+		local inset = box:GetInset()
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", inset, -inset }, State(wash).points[1])
+		assert.same({ "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset }, State(wash).points[2])
+		box:SetShape({ open = { bottom = true }, corners = { bl = "join", br = "join" } })
+		assert.same(State(filled.fill).points, State(wash).points)
+		FUI.Highlight.SetWash(UI, wash, true, nil, true)
+		assert.same(UI.theme.colors.hover, State(wash).vertexColor)
+	end)
+
+	it("skips an unchanged Apply with known metrics: no client call, no byte", function()
+		local FUI, UI, frame = Setup()
+		local size, texel = FUI.Pieces.Metrics(frame, UI.theme.border.size)
+		local box = UI:Box(frame, {
+			instant = true, shadow = "outer", halo = "outer", hoverHalo = { style = "wide", intensity = 0.4 },
+			metrics = { size = size, texel = texel, width = 200, height = 100 },
+		})
+		box:SetGlow(true, "accent", "outer")
+		box:SetLight(true)
+		box:Apply()
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() box:Apply() end))
+		assert.equals(0, Helpers.Allocated(function() box:Apply() end))
+	end)
+
+	it("redraws an Apply when its shape, options, metrics or theme changed", function()
+		local FUI, UI, frame = Setup()
+		local box = UI:Box(frame, { shadow = false })
+		local function Redraws(change)
+			change()
+			return Helpers.CountClientCalls("FramesUI/", function() box:Apply() end) > 1
+		end
+		assert.is_false(Redraws(function() end))
+		assert.is_true(Redraws(function() box.opts.open = { bottom = true } end))
+		assert.is_true(Redraws(function() box.opts.open.bottom = false end))
+		assert.is_true(Redraws(function() box.opts.corners = { tl = "sharp" } end))
+		assert.is_true(Redraws(function() box.opts.edgeStart = { left = 20 } end))
+		assert.is_true(Redraws(function() box.opts.thin = true end))
+		assert.is_true(Redraws(function() UI.theme = FUI:New("Other").theme end))
+		local size, texel = box:GetMetrics()
+		box:SetMetrics(size, texel, 200, 100)
+		assert.is_false(Redraws(function() end))
+		assert.is_true(Redraws(function() box.metrics.texel = 2 * texel end))
+		-- SetShape redraws at once.
+		box:SetShape({ corners = "sharp" })
+		assert.equals("corner.tl", PieceName(FUI, box.corners.tl))
+	end)
+
+	it("keeps redrawing feet of light that measure the host", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, { shadow = false, corners = { bl = "join", br = "join" }, open = { bottom = true } })
+		box:SetLight(true)
+		assert.is_not_nil(box.lights["foot.left.s"])
+		assert.is_true(Helpers.CountClientCalls("FramesUI/", function() box:Apply() end) > 1)
+	end)
+
+	it("allocates nothing on toggles and setters, instant or with motion off", function()
+		local FUI, UI, frame = Setup()
+		FUI.motion = false
+		local size, texel = UI:BorderSize(frame)
+		local on = false
+		local function Toggled(run)
+			return Helpers.LibraryAllocated(function()
+				on = not on
+				run(on)
+			end)
+		end
+		local function Unit(instant)
+			-- Known metrics, as on unit frames: the mock's size getters allocate.
+			local box = UI:Box(frame, {
+				instant = instant, shadow = "outer", halo = "outer", hoverHalo = { style = "wide", intensity = 0.4 },
+				metrics = { size = size, texel = texel, width = 200, height = 100 },
+			})
+			box:SetGlow(true, "accent", "outer")
+			box:SetLight(true)
+			return box
+		end
+		local sharp, joined = { corners = "sharp" }, { corners = { bl = "join", br = "join" }, open = { bottom = true } }
+		for _, instant in ipairs({ true, false }) do
+			local box = Unit(instant)
+			local name = instant and "instant " or ""
+			assert.equals(0, Toggled(function(on) box:SetColors(on and "surface" or "panel", on and "accent" or "border") end), name .. "SetColors")
+			assert.equals(0, Toggled(function(on) box:SetGlow(on, "accent", "outer") end), name .. "SetGlow")
+			assert.equals(0, Toggled(function(on) box:SetGlowColor(on and 1 or 0, 0, 0, 1) end), name .. "SetGlowColor")
+			assert.equals(0, Toggled(function(on) box:SetBorderColorRGBA(on and 1 or 0, 0, 0, 1) end), name .. "SetBorderColorRGBA")
+			assert.equals(0, Toggled(function(on) box:SetFillColorRGBA(on and 1 or 0, 0, 0, 1) end), name .. "SetFillColorRGBA")
+			assert.equals(0, Toggled(function(on) box:SetHoverHalo(on) end), name .. "SetHoverHalo")
+			assert.equals(0, Toggled(function(on) box:SetLight(on) end), name .. "SetLight")
+			assert.equals(0, Toggled(function(on) box:SetShown(on) end), name .. "SetShown")
+			assert.equals(0, Toggled(function(on) box:SetShape(on and sharp or joined) end), name .. "SetShape")
+			assert.equals(0, Toggled(function(on) box:SetMetrics(on and size or 2 * size, on and texel or 2 * texel, 200, 100) end), name .. "SetMetrics")
+		end
+		local rail = UI:Rail(frame, {
+			axis = "h", instant = true, shadow = "inner", from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 },
+		})
+		assert.equals(0, Toggled(function(on) rail:SetColor(on and "accent" or "border") end), "Rail:SetColor")
+		assert.equals(0, Toggled(function(on) rail:SetLight(on, "accent") end), "Rail:SetLight")
+		assert.equals(0, Toggled(function(on) rail:SetGlow(on, "accent") end), "Rail:SetGlow")
+		assert.equals(0, Toggled(function(on) rail:SetShown(on) end), "Rail:SetShown")
+	end)
+
+	it("grows the outer glow in whole steps of its reach, on whole texels", function()
+		local FUI, UI, frame = Setup()
+		local box = UI:Box(frame, { shadow = false })
+		box:SetGlow(true, "accent")
+		local texel = select(2, box:GetMetrics())
+		local corner, top = box.glows["corner.tl"], box.glows["edge.top"]
+		local before = State(corner).points[1][4]
+		Near(-8 * texel, before, "1x reach")
+		local function Whole(region)
+			for _, point in ipairs(State(region).points) do
+				for index = 4, 5 do
+					local texels = point[index] / texel
+					assert.is_true(math.abs(texels - math.floor(texels + 0.5)) < 1e-6, tostring(texels))
+				end
+			end
+		end
+		for _, reach in ipairs({ 2, 3 }) do
+			box:SetGlowReach(reach)
+			-- Grown around texel 3 (11 at the far sides), where the glow starts:
+			-- its 11 texels of art reach 11 x reach, on every side.
+			Near((3 - 11 * reach) * texel, State(corner).points[1][4], reach .. "x corner")
+			Near((11 * reach - 3) * texel, State(box.glows["corner.br"]).points[2][4], reach .. "x far corner")
+			-- In the step's own art.
+			local shadows = FUI.Atlas.shadows
+			local cell = shadows.tiers["glow" .. reach]["chamfer.tl"]
+			Near((cell[1] * (FUI.Atlas.cell + 2 * FUI.Atlas.pad) + 1) / shadows.width, State(corner).texCoords[1], reach .. "x art")
+			-- The top edge's glow starts where the grown corners stop.
+			Near(11 * (reach - 1) * texel, State(top).points[1][4], reach .. "x edge start")
+			Near(-11 * (reach - 1) * texel, State(top).points[2][4], reach .. "x edge end")
+			Near((11 * reach - 3) * texel, State(top).points[1][5], reach .. "x edge reach")
+			for _, glow in pairs(box.glows) do Whole(glow) end
+		end
+		-- The inner glow stays 1x.
+		box:SetGlow(true, "accent", "inner")
+		Near(State(box.glows["corner.tl"]).points[1][4], before, "inner glow")
+		box:SetGlow(true, "accent")
+		box:SetGlowReach(1)
+		Near(before, State(corner).points[1][4], "back to 1x")
+		local tab = UI:Box(frame, { open = { bottom = true }, corners = { bl = "join", br = "join" } })
+		tab:SetGlow(true)
+		assert.has_error(function() tab:SetGlowReach(2) end)
+	end)
+
+	it("turns a glow size setting into a reach step", function()
+		local _, UI = Setup()
+		local texel = select(2, UI:BorderSize(UIParent))
+		assert.equals(1, UI:GlowReach(4, texel))
+		assert.equals(2, UI:GlowReach(12, texel))
+		assert.equals(4, UI:GlowReach(32, texel))
+		assert.equals(5, UI:GlowReach(64, texel))
+		-- A 48 unit tall unit frame keeps its grown corners apart.
+		assert.equals(2, UI:GlowReach(32, texel, 48))
+		assert.equals(1, UI:GlowReach(32, texel, 10))
+	end)
+
 	it("puts the fill under the border at the inset, and to the rail under an open edge", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { open = { bottom = true } })
@@ -311,14 +497,14 @@ describe("Border boxes #border", function()
 			local function Unexpected() error("tint changed layout") end
 			owner.Apply, owner.GetMetrics = Unexpected, Unexpected
 			for _, glow in pairs(owner.glows) do
-				assert.equals(0, State(glow).vertexColor[4])
+				assert.equals(0, Helpers.GlowAlpha(glow))
 				glow.SetPoint, glow.ClearAllPoints, glow.SetTexCoord = Unexpected, Unexpected, Unexpected
 			end
 			owner:SetGlow(true, "border", "inner", 0.8)
 			for _, glow in pairs(owner.glows) do
 				local color = UI:Color("border")
 				assert.equals(color[1], State(glow).vertexColor[1])
-				Near((color[4] or 1) * 0.8, State(glow).vertexColor[4])
+				Near((color[4] or 1) * 0.8, Helpers.GlowAlpha(glow))
 			end
 		end
 	end)
@@ -339,13 +525,13 @@ describe("Border boxes #border", function()
 				end
 			end
 			owner:SetGlowMix(true, "accent", 0.25, 1)
-			for _, glow in pairs(owner.glows) do Near(1, State(glow).vertexColor[4]) end
-			for _, glow in pairs(owner.innerGlow.glows) do Near(0.25, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.glows) do Near(1, Helpers.GlowAlpha(glow)) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0.25, Helpers.GlowAlpha(glow)) end
 			owner:SetGlowMix(true, "accent", 1, 0)
-			for _, glow in pairs(owner.glows) do Near(0, State(glow).vertexColor[4]) end
-			for _, glow in pairs(owner.innerGlow.glows) do Near(1, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.glows) do Near(0, Helpers.GlowAlpha(glow)) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(1, Helpers.GlowAlpha(glow)) end
 			owner:SetGlow(true, "accent", "outer", 1)
-			for _, glow in pairs(owner.innerGlow.glows) do Near(0, State(glow).vertexColor[4]) end
+			for _, glow in pairs(owner.innerGlow.glows) do Near(0, Helpers.GlowAlpha(glow)) end
 			owner:SetShown(false)
 			for _, glow in pairs(owner.innerGlow.glows) do assert.is_false(State(glow).shown) end
 		end
@@ -392,7 +578,7 @@ describe("Border boxes #border", function()
 		assert.is_true(State(strip).shown)
 		rail:SetGlow(true)
 		assert.equals(outer, State(strip).texCoords[3])
-		assert.equals(UI.theme.glow.opacity, State(strip).vertexColor[4])
+		Near(UI.theme.glow.opacity, Helpers.GlowAlpha(strip))
 		rail:Release()
 		assert.is_false(State(strip).shown)
 	end)
@@ -412,7 +598,7 @@ describe("Border boxes #border", function()
 		assert.equals(1, Calls(box.corners.tl, "SetVertexColor", function() box:SetColors(nil, "accent") end))
 	end)
 
-	it("turns its glow on and off by colour alone, and lays it out again on Apply", function()
+	it("turns its glow on and off by colour alone, and lays it out again on a new shape", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, {})
 		box:SetGlow(true)
@@ -422,7 +608,7 @@ describe("Border boxes #border", function()
 			box:SetGlow(true)
 		end))
 		assert.is_true(State(glow).vertexColor[4] > 0)
-		assert.is_true(Calls(glow, "SetPoint", function() box:Apply() end) > 0)
+		assert.is_true(Calls(glow, "SetPoint", function() box:SetShape({ corners = "sharp" }) end) > 0)
 	end)
 
 	it("keeps the art of a piece that shows it already", function()
@@ -463,9 +649,198 @@ describe("Border boxes #border", function()
 		box:SetGlow(true, "accent")
 		assert.is_true(State(select(2, next(box.glows))).vertexColor[4] > 0)
 	end)
+
+	-- Polymorph tweens (Motion:to) started while `run` runs.
+	local function Tweens(run)
+		local motion = getmetatable(LibStub("Polymorph-1.0")(UIParent))
+		local to, count = motion.to, 0
+		motion.to = function(...)
+			count = count + 1
+			return to(...)
+		end
+		local ok, err = pcall(run)
+		motion.to = to
+		assert(ok, err)
+		return count
+	end
+
+	-- Hover and colour changes twice each: the second change of a channel is the
+	-- one that would animate.
+	local function Changes(UI, frame, instant)
+		local box = UI:Box(frame, { instant = instant })
+		local wash = LibStub("FramesUI-1.0").Highlight.Wash(box)
+		local rail = UI:Rail(frame, {
+			axis = "h", instant = instant, from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 },
+		})
+		local icon = UI:Icon(frame, { texture = 134400, size = 32, highlight = true, instant = instant })
+		local iconFrame = icon:GetFrame()
+		return Tweens(function()
+			for _, shown in ipairs({ true, false }) do
+				LibStub("FramesUI-1.0").Highlight.SetWash(UI, wash, shown, nil, instant)
+				rail:SetColor(shown and "accent" or "danger")
+				iconFrame:RunScript(shown and "OnEnter" or "OnLeave")
+			end
+		end)
+	end
+
+	it("starts no animation with instant in the wash, rails and icons", function()
+		local FUI, UI, frame = Setup()
+		FUI.motion = true
+		assert.is_true(Changes(UI, frame, false) >= 3)
+		assert.equals(0, Changes(UI, frame, true))
+	end)
+end)
+
+--[[
+The unit-frame budgets of the plan "Unit-frames chrome on FramesUI", for the
+Box as unit frames draw it: instant, no shadow or fill, on the frame's own
+border child, with known metrics. The aura rows are in components_spec
+("Unit-frame budgets: aura borders"); /uf perf suite is unit-frames'.
+]]
+describe("Unit-frame budgets #border #budgets", function()
+	local LAYOUT = { "SetPoint", "ClearAllPoints", "SetAllPoints", "SetSize", "SetWidth", "SetHeight" }
+
+	local function UnitFrame(UI)
+		local button = CreateFrame("Button", nil, UIParent)
+		button:SetSize(200, 48)
+		local border = CreateFrame("Frame", nil, button)
+		border:SetAllPoints()
+		local size, texel = UI:BorderSize(button)
+		return button, border, {
+			instant = true, shadow = false, fill = false, overlay = border,
+			hoverHalo = { beamEdge = "top", intensity = 0.4 },
+			metrics = { size = size, texel = texel, width = 200, height = 48 },
+		}
+	end
+
+	local function Textures(...)
+		local count = 0
+		for _, frame in ipairs({ ... }) do count = count + #Helpers.Textures(frame) end
+		return count
+	end
+
+	-- Client calls of the named methods from the library while `run` runs.
+	local function Calls(names, run)
+		local wanted = {}
+		for _, name in ipairs(names) do wanted[name] = true end
+		local count = 0
+		local wrapper = debug.getinfo(UIParent.Show, "S")
+		if jit then jit.off() end
+		debug.sethook(function()
+			local callee = debug.getinfo(2, "nS")
+			if not (callee and callee.source == wrapper.source and callee.linedefined == wrapper.linedefined) then return end
+			local caller = debug.getinfo(3, "S")
+			if caller and caller.source:find("FramesUI/", 1, true) and wanted[callee.name] then count = count + 1 end
+		end, "c")
+		local ok, err = pcall(run)
+		debug.sethook()
+		if jit then jit.on() end
+		assert(ok, err)
+		return count
+	end
+
+	it("textures: at most 10 without glow, at most 18 with the threat glow", function()
+		local _, UI = Setup()
+		local button, border, opts = UnitFrame(UI)
+		opts.hoverHalo = nil
+		local box = UI:Box(button, opts)
+		assert.is_true(Textures(button, border) <= 10, Textures(button, border) .. " textures")
+		box:SetGlowColor(1, 0, 0, 1)
+		box:SetGlow(true, "accent")
+		assert.is_true(Textures(button, border) <= 18, Textures(button, border) .. " textures")
+	end)
+
+	it("frames FramesUI creates per unit frame: 0, and it re-levels none", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local made, levels = Helpers.CountFrameCalls(function()
+			local box = UI:Box(button, opts)
+			box:SetGlow(true, "accent")
+			box:Apply()
+		end)
+		assert.equals(0, made)
+		assert.equals(0, levels)
+	end)
+
+	it("unit-frame Box create: at most 70 client calls", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		opts.hoverHalo = nil
+		local calls = Helpers.CountClientCalls("FramesUI/", function() UI:Box(button, opts) end)
+		assert.is_true(calls <= 70, calls .. " calls")
+	end)
+
+	it("Box:Apply with nothing changed: 0 calls, 0 B with metrics", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local box = UI:Box(button, opts)
+		box:SetGlow(true, "accent")
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() box:Apply() end))
+		assert.equals(0, Helpers.LibraryAllocated(function() box:Apply() end))
+	end)
+
+	it("SetGlowColor and the border colour: 8 SetVertexColor, 0 B", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local box = UI:Box(button, opts)
+		box:SetGlow(true, "accent")
+		local r, g, b, a = Helpers.SecretColor(1, 0.1, 0, 1)
+		assert.equals(8, Calls({ "SetVertexColor" }, function() box:SetGlowColor(r, g, b, a) end))
+		assert.equals(8, Helpers.CountClientCalls("FramesUI/", function() box:SetBorderColorRGBA(1, 0.1, 0, 1) end))
+		assert.equals(8, Calls({ "SetVertexColor" }, function() box:SetBorderColorRGBA(1, 0.1, 0, 1) end))
+		assert.equals(0, Helpers.LibraryAllocated(function() box:SetGlowColor(1, 0.1, 0, 1) end))
+		assert.equals(0, Helpers.LibraryAllocated(function() box:SetBorderColorRGBA(1, 0.1, 0, 1) end))
+	end)
+
+	it("glow or hover toggle: 0 layout writes", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local box = UI:Box(button, opts)
+		box:SetGlow(true, "accent")
+		box:SetGlow(false)
+		box:SetHoverHalo(true)
+		box:SetHoverHalo(false)
+		assert.equals(0, Calls(LAYOUT, function()
+			for _, on in ipairs({ true, false, true, false }) do
+				box:SetGlow(on, "accent")
+				box:SetHoverHalo(on)
+			end
+		end))
+	end)
+
+	it("40-raid refresh with the same settings: 0 FramesUI calls", function()
+		local _, UI = Setup()
+		for _ = 1, 40 do
+			local button, _, opts = UnitFrame(UI)
+			UI:Box(button, opts):SetGlow(true, "accent")
+		end
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() UI:RefreshAll() end))
+		assert.equals(0, Helpers.LibraryAllocated(function() UI:RefreshAll() end, 10))
+	end)
 end)
 
 describe("Border rails #border", function()
+	it("skips an unchanged Apply and SetLight, and shows again after SetShown", function()
+		local _, UI, frame = Setup()
+		local rail = UI:Rail(frame, {
+			axis = "h", shadow = "inner", from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 },
+		})
+		rail:SetLight(true, "accent")
+		-- Only the measure: the host's effective scale.
+		assert.equals(1, Helpers.CountClientCalls("FramesUI/", function() rail:Apply() end))
+		assert.equals(1, Helpers.CountClientCalls("FramesUI/", function() rail:SetLight(true, "accent") end))
+		assert.equals(0, Helpers.Allocated(function() rail:Apply() end))
+		-- An anchor moved in place redraws.
+		rail.opts.to[4] = -30
+		assert.is_true(Helpers.CountClientCalls("FramesUI/", function() rail:Apply() end) > 1)
+		assert.equals(-30, State(rail.textures.toPiece).points[1][5])
+		rail:SetShown(false)
+		assert.is_false(rail.textures.strip:IsShown())
+		rail:SetShown(true)
+		assert.is_true(rail.textures.strip:IsShown())
+		assert.is_true(rail.textures.stripLight:IsShown())
+	end)
+
 	local function RailPieces(UI, frame, opts)
 		opts.from = opts.from or { frame, "TOPLEFT", 0, -20 }
 		opts.to = opts.to or (opts.axis == "h" and { frame, "TOPRIGHT", 0, -20 } or { frame, "BOTTOMLEFT", 40, 0 })

@@ -41,7 +41,7 @@ function Button.BoxOptions(opts)
 	return {
 		corners = opts.corners, open = opts.open, fill = "surface", shadow = opts.shadow or false,
 		shine = opts.shine ~= false, halo = opts.halo or "outer",
-		inset = opts.inset ~= false, bevel = opts.bevel,
+		inset = opts.inset ~= false, bevel = opts.bevel, instant = opts.instant,
 	}
 end
 
@@ -137,6 +137,27 @@ Colours the box, wash, glow and label (a FontString, or nil) of a button
 widget for its variant and state, and returns the style
 (theme.buttons[variant][state]). ButtonSkin shares it.
 ]]
+-- label or texture -> its colour writer, made once: a state change allocates nothing.
+local textWriters, glyphWriters = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+
+local function TextWriter(label)
+	local write = textWriters[label]
+	if not write then
+		write = function(r, g, b, a) label:SetTextColor(r, g, b, a) end
+		textWriters[label] = write
+	end
+	return write
+end
+
+local function GlyphWriter(icon)
+	local write = glyphWriters[icon]
+	if not write then
+		write = function(r, g, b, a) icon:SetVertexColor(r, g, b, a) end
+		glyphWriters[icon] = write
+	end
+	return write
+end
+
 function Button.ApplyStyle(widget, label)
 	local styles = widget.context.theme.buttons[widget:GetVariant()]
 	local style = styles[widget:GetStateName(styles)] or styles.normal
@@ -146,13 +167,11 @@ function Button.ApplyStyle(widget, label)
 	if widget.box.opts.hoverHalo then
 		widget.box:SetHoverHalo(hovered)
 	else
-		FUI.Highlight.SetWash(widget.context, widget.wash, hovered)
+		FUI.Highlight.SetWash(widget.context, widget.wash, hovered, nil, widget.opts.instant)
 	end
 	widget:SetGlow(style.glow ~= nil, style.glow)
 	if label then
-		Motion.Color(widget.context, label, "text", widget.context:Color(style.text), function(r, g, b, a)
-			label:SetTextColor(r, g, b, a)
-		end)
+		Motion.Color(widget.context, label, "text", widget.context:Color(style.text), TextWriter(label))
 	end
 	return style
 end
@@ -160,9 +179,7 @@ end
 function Button:ApplyState()
 	local style = Button.ApplyStyle(self, self.text)
 	if self.tinted then
-		Motion.Color(self.context, self.icon, "glyph", self.context:Color(style.text), function(r, g, b, a)
-			self.icon:SetVertexColor(r, g, b, a)
-		end)
+		Motion.Color(self.context, self.icon, "glyph", self.context:Color(style.text), GlyphWriter(self.icon))
 	elseif self.icon then
 		self.icon:SetDesaturated(self.state.disabled == true)
 		self.icon:SetAlpha(self.state.disabled and 0.5 or 1)
@@ -319,12 +336,8 @@ end
 function CornerClose:ApplyState()
 	local styles = self.context.theme.buttons.close
 	local style = styles[self:GetStateName(styles)] or styles.normal
-	Motion.Color(self.context, self.glyph, "glyph", self.context:Color(style.text), function(r, g, b, a)
-		self.glyph:SetVertexColor(r, g, b, a)
-	end)
-	Motion.Color(self.context, self.fill, "fill", self.context:Color(style.fill), function(r, g, b, a)
-		self.fill:SetVertexColor(r, g, b, a)
-	end)
+	Motion.Color(self.context, self.glyph, "glyph", self.context:Color(style.text), GlyphWriter(self.glyph))
+	Motion.Color(self.context, self.fill, "fill", self.context:Color(style.fill), GlyphWriter(self.fill))
 end
 
 function CornerClose:OnRelease()
