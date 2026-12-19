@@ -12,13 +12,16 @@ set while the winning copy loads).
 ]]
 -- Raise MINOR with every change an embedding addon can see: with equal
 -- minors the first copy loaded wins, however old it is.
-local MAJOR, MINOR = "FramesUI-1.0", 46
-local FUI = LibStub:NewLibrary(MAJOR, MINOR)
+local MAJOR, MINOR = "FramesUI-1.0", 47
+local FUI, upgradedFrom = LibStub:NewLibrary(MAJOR, MINOR)
 if not FUI then return end
 
 FUI.__building = true
+-- The older copy's MINOR, when this one takes over from it (Finish.lua).
+FUI.__upgradedFrom = upgradedFrom
 FUI.MAJOR, FUI.MINOR = MAJOR, MINOR
-FUI.Widgets = {}
+-- Kept: an older copy's classes are found here (Class.lua).
+FUI.Widgets = FUI.Widgets or {}
 -- Every addon can turn animation off for all of them (reduced motion).
 if FUI.motion == nil then FUI.motion = true end
 

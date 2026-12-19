@@ -61,6 +61,49 @@ describe("FramesUI-1.0 library #library", function()
 		assert.is_nil(FUI.__building)
 	end)
 
+	-- MINOR 37 (Goldrush's copy): its boxes have no PlaceInside, which the
+	-- newer Highlight calls on them.
+	it("keeps the widgets an older copy built working after it takes over", function()
+		local FUI, old = Helpers.LoadUpgrade("4548dd9", function(OldFUI)
+			local UI = OldFUI:New("Old")
+			local frame = CreateFrame("Frame", nil, UIParent)
+			frame:SetSize(100, 40)
+			return {
+				UI = UI,
+				box = UI:Box(frame, { shadow = "outer", hoverHalo = { style = "wide" } }),
+				button = UI:Button(UIParent, { text = "Go" }),
+				icon = UI:IconButton(UIParent, { icon = "Interface\\Buttons\\UI-StopButton", variant = "ghost" }),
+				close = UI:CloseButton(UIParent, { target = frame }),
+				rail = UI:Rail(frame, {
+					axis = "h", from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 },
+					ends = "tee", shadow = "inner",
+				}),
+			}
+		end)
+		assert.is_true(FUI.MINOR > 37)
+		local UI = old.UI
+		old.rail:SetGlow(true, "accent", "inner", 0.8)
+		for _, member in ipairs({ old.box, old.button, old.icon, old.close, old.rail }) do
+			assert.is_true(member:IsA(FUI.Class))
+			member:Apply()
+		end
+		assert.equals(FUI.Widgets.Box.PlaceInside, old.box.PlaceInside)
+		assert.equals(FUI.Widgets.IconButton, getmetatable(old.icon))
+		old.box:SetShape({ corners = "sharp" })
+		old.box:SetGlow(true, "accent")
+		old.box:SetLight(true)
+		old.box:SetHoverHalo(true)
+		old.box:SetBorderColorRGBA(1, 0, 0, 1)
+		old.button:SetText("Again")
+		old.button.frame:GetScript("OnEnter")(old.button.frame)
+		old.icon.frame:GetScript("OnEnter")(old.icon.frame)
+		UI:SetTheme({ preset = "gold" })
+		UI:RefreshAll()
+		-- The old context makes new widgets with the new classes.
+		assert.is_true(UI:Button(UIParent, { text = "New" }):IsA(FUI.Widgets.Button))
+		for _, member in ipairs({ old.box, old.button, old.icon, old.close, old.rail }) do member:Release() end
+	end)
+
 	it("finds its art next to its own files", function()
 		local ns = Helpers.LoadGallery()
 		local FUI = LibStub("FramesUI-1.0")
