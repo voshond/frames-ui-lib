@@ -337,21 +337,35 @@ function Pieces.StripShadow(kind)
 	return STRIPS[kind].name
 end
 
--- Anchors a shadow set with SetShadow around the piece or strip it belongs to.
--- trim: units to leave out at its ends ({ top =, bottom =, left =, right = }),
--- for a strip whose last cell another piece covers.
+-- A bound at texel u of a piece, grown `reach` times around texel p (none:
+-- not grown on that axis).
+local function Grow(u, p, reach)
+	if not p then return u end
+	return p + reach * (u - p)
+end
+
+--[[
+Anchors a shadow set with SetShadow around the piece or strip it belongs to.
+trim: units to leave out at its ends ({ top =, bottom =, left =, right = }),
+for a strip whose last cell another piece covers. reach: a whole number the
+shadow is drawn that many times larger, around texel px across and py down
+(the glow's reach steps, see Pieces.PlaceGlow); each texel of art is then
+reach texels on screen, on whole texels when px and py are whole.
+]]
 local NO_TRIM = {}
 
-function Pieces.PlaceShadow(shadow, target, texel, trim)
+function Pieces.PlaceShadow(shadow, target, texel, trim, reach, px, py)
 	local Atlas = FUI.Atlas
 	local bounds = shadowBounds[shadow]
-	local near, far = Atlas.crop, Atlas.cell - Atlas.crop
+	local near = Atlas.crop
 	trim = trim or NO_TRIM
+	reach = reach or 1
+	local left, right = Grow(bounds.left - near, px, reach), Grow(bounds.right - near, px, reach)
+	local top, bottom = Grow(bounds.top - near, py, reach), Grow(bounds.bottom - near, py, reach)
 	shadow:ClearAllPoints()
-	shadow:SetPoint("TOPLEFT", target, "TOPLEFT",
-		(bounds.left - near) * texel + (trim.left or 0), (near - bounds.top) * texel - (trim.top or 0))
+	shadow:SetPoint("TOPLEFT", target, "TOPLEFT", left * texel + (trim.left or 0), -top * texel - (trim.top or 0))
 	shadow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT",
-		(bounds.right - far) * texel - (trim.right or 0), (far - bounds.bottom) * texel + (trim.bottom or 0))
+		(right - TEXELS) * texel - (trim.right or 0), (TEXELS - bottom) * texel + (trim.bottom or 0))
 end
 
 -- A glyph of Art/Icons.tga ("check", "chevron", "close", "search", "grip",
@@ -522,8 +536,13 @@ function Pieces.SetGlow(self, shown, token, side, opacity, mixed)
 		and tier == (self.glowTier or "glow") and opacity == self.glowOpacity then return end
 	-- All glow tiers use identical bounds. A side change only swaps UVs.
 	if self.glowPlaced and tier ~= self.glowTier then
-		for key, part in pairs(self.outline) do
-			Pieces.SetShadow(self.glows[key], tier, part.name)
+		-- Reach steps grow only the outer tier: a side change then moves it too.
+		if ((self.owner or self).glowReach or 1) > 1 then
+			self.glowPlaced = false
+		else
+			for key, part in pairs(self.outline) do
+				Pieces.SetShadow(self.glows[key], tier, part.name)
+			end
 		end
 	end
 	self.glowShown, self.glowToken, self.glowIsRaw = shown, token, false
@@ -539,7 +558,7 @@ function Pieces.SetGlowMix(self, shown, token, inner, outer)
 	if not self.innerGlow then
 		local layer = {
 			host = self.host, context = self.context, opts = self.opts,
-			outline = self.outline, glows = {}, ApplyGlow = Pieces.ApplyGlow,
+			outline = self.outline, glows = {}, ApplyGlow = Pieces.ApplyGlow, owner = self,
 		}
 		Pieces.InitGlow(layer, self.glowChannel .. "Inner")
 		self.innerGlow = layer
@@ -549,15 +568,47 @@ function Pieces.SetGlowMix(self, shown, token, inner, outer)
 	Pieces.SetGlow(layer, shown, token or self.glowToken, "inner", inner)
 end
 
+-- The trim of a grown glow piece, reused (PlaceShadow reads it at once).
+local glowTrim = {}
+
+-- The art of each reach step: the glow tier, then glow2 to glow5
+-- (scripts/generate-art.lua), for a box's corners and edges.
+local GLOW_STEPS = { "glow", "glow2", "glow3", "glow4", "glow5" }
+Pieces.MAX_GLOW_REACH = #GLOW_STEPS
+
+-- The largest reach step whose grown corners stay apart on a side `texels`
+-- long: they cover 6 + 22 x reach texels of it.
+function Pieces.GlowReachCap(texels)
+	return math.max(1, math.min(#GLOW_STEPS, math.floor((texels - 6) / 22)))
+end
+
+--[[
+Glow reach steps: owner.glowReach (a whole number, 1 by default) draws the
+outer glow that many times larger around the texel where it starts, inside
+the line, so its reach grows in whole texels; each step has its own art, so
+a chamfer's cut stays on the line. The owner's GlowPlacement(key, reach, texel,
+trim) gives each piece's centre texels and fills the trim its edge needs
+where the grown corners cover it (Box:GlowPlacement); GlowReachStep, if it
+has one, caps the step. Inner glows stay 1x.
+]]
 function Pieces.PlaceGlow(self)
+	local owner = self.owner or self
+	local tier = self.glowTier or "glow"
+	local reach = tier == "glow" and (owner.GlowReachStep and owner:GlowReachStep() or owner.glowReach) or 1
+	if reach > 1 then tier = GLOW_STEPS[reach] end
 	for key, part in pairs(self.outline) do
 		local glow = self.glows[key]
 		if not glow then
 			glow = Pieces.Texture(self.host, "glow", self.opts.overlay)
 			self.glows[key] = glow
 		end
-		Pieces.SetShadow(glow, self.glowTier or "glow", part.name)
-		Pieces.PlaceShadow(glow, part.target, part.texel)
+		Pieces.SetShadow(glow, tier, part.name)
+		if reach > 1 then
+			local px, py = owner:GlowPlacement(key, reach, part.texel, glowTrim)
+			Pieces.PlaceShadow(glow, part.target, part.texel, glowTrim, reach, px, py)
+		else
+			Pieces.PlaceShadow(glow, part.target, part.texel)
+		end
 		glow:SetBlendMode("ADD")
 		glow:SetShown(self.shown ~= false and not self.hidden)
 	end

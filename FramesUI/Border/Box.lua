@@ -106,6 +106,7 @@ tab's fill nor the joined box's reaches: 2 x 2 texels from the turn's node
 towards the cut, at these texels of the corner's cell.
 ]]
 local NOTCHES = { tl = { 11, 1 }, tr = { 1, 1 }, bl = { 11, 11 }, br = { 1, 11 } }
+local TEXELS = 14
 local CORNER_ORDER = { "tl", "tr", "bl", "br" }
 local EDGE_ORDER = { "top", "bottom", "left", "right" }
 -- The corners at an edge's start (top or left end) and its end.
@@ -125,6 +126,7 @@ function Box:New(context, host, opts)
 	}, self)
 	local metrics = box.opts.metrics
 	if metrics then box.metrics = { size = metrics.size, texel = metrics.texel, width = metrics.width, height = metrics.height } end
+	box.glowReach = box.opts.glowReach
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
 	-- Motion channels on the host (boxes can share one) and their writers,
@@ -522,6 +524,72 @@ function Box:ApplyInset()
 	for key, inset in pairs(self.insets) do
 		if not self.opts.inset or not self.outline[key] then inset:Hide() end
 	end
+end
+
+--[[
+Glow reach steps: the outer glow drawn reach times larger (a whole number,
+1 to Pieces.MAX_GLOW_REACH, 1 by default), so it reaches 11 x reach - 3
+texels past the frame on whole texels; its corners round off more with it. UI:GlowReach turns a
+glow size setting (4 to 32 units) into a step. Needs a closed box of
+chamfered or sharp corners; the inner glow stays 1x. With metrics the box
+caps the step so the grown corners of a side never meet; without, pass
+UI:GlowReach the frame's shorter side.
+]]
+function Box:SetGlowReach(reach)
+	reach = reach or 1
+	assert(reach >= 1 and reach <= Pieces.MAX_GLOW_REACH and reach % 1 == 0,
+		"FramesUI: a glow reach is a whole number from 1 to " .. Pieces.MAX_GLOW_REACH)
+	if reach == (self.glowReach or 1) then return end
+	self.glowReach = reach
+	self.glowPlaced = false
+	if self.innerGlow then self.innerGlow.glowPlaced = false end
+	if not self.released then self:ApplyGlow() end
+end
+
+-- The step drawn: glowReach, capped so the grown corners of a side stay
+-- apart when the caller's metrics give the size (the host is never read).
+function Box:GlowReachStep()
+	local reach, metrics = self.glowReach or 1, self.metrics
+	if reach > 1 and metrics and metrics.width and metrics.height and self.texel then
+		reach = math.min(reach, Pieces.GlowReachCap(math.min(metrics.width, metrics.height) / self.texel))
+	end
+	return reach
+end
+
+-- The texels a grown glow grows around: where the glow starts, at the line's
+-- inner side, texel 3 at the top and left and 11 at the bottom and right.
+local GLOW_CENTRES = { tl = { 3, 3 }, tr = { 11, 3 }, bl = { 3, 11 }, br = { 11, 11 } }
+local EDGE_CENTRES = { top = 3, bottom = 11, left = 3, right = 11 }
+
+--[[
+Where a piece's glow grows (see Pieces.PlaceGlow): its centre texels across
+and down (nil: not grown along a strip), and on an edge the trim at each
+end, where the grown corner glows reach past their cells.
+]]
+function Box:GlowPlacement(key, reach, texel, trim)
+	local opts = self.opts
+	if opts.open or opts.edgeStart then error("FramesUI: glow reach steps need a closed box", 3) end
+	trim.top, trim.bottom, trim.left, trim.right = nil, nil, nil, nil
+	local corner = key:match("^corner%.(%a+)$")
+	if corner then
+		local style = CornerStyle(opts, corner)
+		if style ~= "chamfer" and style ~= "sharp" then
+			error("FramesUI: glow reach steps need chamfered or sharp corners", 3)
+		end
+		local centre = GLOW_CENTRES[corner]
+		return centre[1], centre[2]
+	end
+	local edge = key:match("^edge%.(%a+)$")
+	local vertical = edge == "left" or edge == "right"
+	local axis = vertical and 2 or 1
+	local first, last = GLOW_CENTRES[EDGE_CORNERS[edge][1]][axis], GLOW_CENTRES[EDGE_CORNERS[edge][2]][axis]
+	local start, finish = (TEXELS - first) * (reach - 1) * texel, last * (reach - 1) * texel
+	if vertical then
+		trim.top, trim.bottom = start, finish
+		return EDGE_CENTRES[edge], nil
+	end
+	trim.left, trim.right = start, finish
+	return nil, EDGE_CENTRES[edge]
 end
 
 Box.SetGlow = Pieces.SetGlow

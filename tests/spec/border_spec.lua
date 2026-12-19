@@ -384,6 +384,61 @@ describe("Border boxes #border", function()
 		assert.equals(0, Toggled(function(on) rail:SetShown(on) end), "Rail:SetShown")
 	end)
 
+	it("grows the outer glow in whole steps of its reach, on whole texels", function()
+		local FUI, UI, frame = Setup()
+		local box = UI:Box(frame, { shadow = false })
+		box:SetGlow(true, "accent")
+		local texel = select(2, box:GetMetrics())
+		local corner, top = box.glows["corner.tl"], box.glows["edge.top"]
+		local before = State(corner).points[1][4]
+		Near(-8 * texel, before, "1x reach")
+		local function Whole(region)
+			for _, point in ipairs(State(region).points) do
+				for index = 4, 5 do
+					local texels = point[index] / texel
+					assert.is_true(math.abs(texels - math.floor(texels + 0.5)) < 1e-6, tostring(texels))
+				end
+			end
+		end
+		for _, reach in ipairs({ 2, 3 }) do
+			box:SetGlowReach(reach)
+			-- Grown around texel 3 (11 at the far sides), where the glow starts:
+			-- its 11 texels of art reach 11 x reach, on every side.
+			Near((3 - 11 * reach) * texel, State(corner).points[1][4], reach .. "x corner")
+			Near((11 * reach - 3) * texel, State(box.glows["corner.br"]).points[2][4], reach .. "x far corner")
+			-- In the step's own art.
+			local shadows = FUI.Atlas.shadows
+			local cell = shadows.tiers["glow" .. reach]["chamfer.tl"]
+			Near((cell[1] * (FUI.Atlas.cell + 2 * FUI.Atlas.pad) + 1) / shadows.width, State(corner).texCoords[1], reach .. "x art")
+			-- The top edge's glow starts where the grown corners stop.
+			Near(11 * (reach - 1) * texel, State(top).points[1][4], reach .. "x edge start")
+			Near(-11 * (reach - 1) * texel, State(top).points[2][4], reach .. "x edge end")
+			Near((11 * reach - 3) * texel, State(top).points[1][5], reach .. "x edge reach")
+			for _, glow in pairs(box.glows) do Whole(glow) end
+		end
+		-- The inner glow stays 1x.
+		box:SetGlow(true, "accent", "inner")
+		Near(State(box.glows["corner.tl"]).points[1][4], before, "inner glow")
+		box:SetGlow(true, "accent")
+		box:SetGlowReach(1)
+		Near(before, State(corner).points[1][4], "back to 1x")
+		local tab = UI:Box(frame, { open = { bottom = true }, corners = { bl = "join", br = "join" } })
+		tab:SetGlow(true)
+		assert.has_error(function() tab:SetGlowReach(2) end)
+	end)
+
+	it("turns a glow size setting into a reach step", function()
+		local _, UI = Setup()
+		local texel = select(2, UI:BorderSize(UIParent))
+		assert.equals(1, UI:GlowReach(4, texel))
+		assert.equals(2, UI:GlowReach(12, texel))
+		assert.equals(4, UI:GlowReach(32, texel))
+		assert.equals(5, UI:GlowReach(64, texel))
+		-- A 48 unit tall unit frame keeps its grown corners apart.
+		assert.equals(2, UI:GlowReach(32, texel, 48))
+		assert.equals(1, UI:GlowReach(32, texel, 10))
+	end)
+
 	it("puts the fill under the border at the inset, and to the rail under an open edge", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { open = { bottom = true } })

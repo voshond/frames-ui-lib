@@ -396,6 +396,30 @@ local function CompactBorders()
 	return root
 end
 
+-- Glow reach steps 1x, 2x and 3x on unit-frame boxes, at one and two
+-- pixels per texel; each frame is tall enough for 3x.
+local function GlowReach()
+	local FUI = Helpers.LoadLibrary()
+	local UI = FUI:New("GlowReach")
+	local root = CreateFrame("Frame", nil, UIParent)
+	root:SetSize(620, 260)
+	root:SetPoint("CENTER")
+	local background = root:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(UI:ColorRGBA("background"))
+	for row, size in ipairs({ 14, 20 }) do
+		local themed = FUI:New("GlowReach" .. size, { border = { size = size } })
+		for column, reach in ipairs({ 1, 2, 3 }) do
+			local unit = CreateFrame("Button", nil, root)
+			unit:SetSize(150, row == 1 and 56 or 110)
+			unit:SetPoint("TOPLEFT", root, "TOPLEFT", 40 + (column - 1) * 200, row == 1 and -30 or -110)
+			local box = themed:Box(unit, { instant = true, glowReach = reach })
+			box:SetGlow(true, { 1, 0.08, 0.02, 1 })
+		end
+	end
+	return root
+end
+
 local function HeaderHalos()
 	local UI = Helpers.LoadGallery().UI
 	local list = UI:VirtualList(UIParent, {
@@ -422,6 +446,7 @@ return {
 	{ name = "hover-beams", build = function() return HoverComparison(true) end, options = { pad = 12, scale = SCALE } },
 	{ name = "header-halos", build = HeaderHalos, options = { pad = 12, scale = 2 * SCALE } },
 	{ name = "compact-borders", build = CompactBorders, options = { pad = 8, scale = 2 * SCALE } },
+	{ name = "glow-reach", build = GlowReach, options = { pad = 8, scale = SCALE } },
 
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },

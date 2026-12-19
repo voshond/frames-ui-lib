@@ -282,7 +282,11 @@ function Helpers.LibraryAllocated(run, times)
 	for _, object in ipairs(objects) do
 		for _, name in ipairs(SETTERS) do rawset(object, name, Noop) end
 	end
-	if jit then jit.off() end
+	-- Off and flushed: traces compiled before would still run, and their exits allocate.
+	if jit then
+		jit.off()
+		jit.flush()
+	end
 	collectgarbage("collect")
 	local warm, warmError = pcall(Repeat, run, 2)
 	collectgarbage("stop")

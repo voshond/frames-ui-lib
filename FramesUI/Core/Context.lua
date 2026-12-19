@@ -162,3 +162,16 @@ end
 function Context:BorderSize(region, nominal, scale)
 	return FUI.Pieces.Metrics(region or UIParent, nominal or self.theme.border.size, scale)
 end
+
+--[[
+The glow reach step (Box:SetGlowReach) nearest a glow size setting in UI
+units (unit-frames' 4 to 32), for a border of this texel (BorderSize's
+second value): a step reaches 11 x step - 3 texels, up to step
+Pieces.MAX_GLOW_REACH. shortSide, the frame's shorter side in units, caps
+it so the grown corners of one side never meet.
+]]
+function Context:GlowReach(size, texel, shortSide)
+	local reach = math.max(1, math.min(FUI.Pieces.MAX_GLOW_REACH, math.floor((size / texel + 3) / 11 + 0.5)))
+	if shortSide then reach = math.min(reach, FUI.Pieces.GlowReachCap(shortSide / texel)) end
+	return reach
+end
