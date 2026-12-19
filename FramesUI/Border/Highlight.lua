@@ -40,10 +40,10 @@ function Highlight.Wash(box)
 	return wash
 end
 
--- On the box's fill, so it follows the box's shape (Box:SetShape).
+-- Where the box's fill is, also on a box without one, and it follows the
+-- box's shape (Box:SetShape).
 function Highlight.PlaceWash(wash, box)
-	wash:ClearAllPoints()
-	wash:SetAllPoints(box.fill)
+	box:PlaceInside(wash)
 end
 
 -- token: a colour token or table, the theme's "hover" by default.

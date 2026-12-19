@@ -226,10 +226,27 @@ describe("Highlights #components", function()
 	it("keeps the wash on the fill, inside the border's inset", function()
 		local _, UI = Setup()
 		local button = UI:Button(UIParent, { text = "Go" })
-		assert.same({ "ALL", button.box.fill }, State(button.wash).points[1])
 		local inset = button.box:GetInset()
 		assert.equals(inset, State(button.box.fill).points[1][4])
 		assert.equals(-inset, State(button.box.fill).points[2][4])
+		assert.same(State(button.box.fill).points, State(button.wash).points)
+	end)
+
+	it("allocates nothing on a hover, a selection or a compact icon's colour with motion off", function()
+		local FUI, UI = Setup()
+		FUI.motion = false
+		local button = UI:Button(UIParent, { text = "Go" })
+		local icon = UI:Icon(UIParent, { compact = true, size = 24, texture = 134400 })
+		local on = false
+		local function Toggled(run)
+			return Helpers.LibraryAllocated(function()
+				on = not on
+				run(on)
+			end)
+		end
+		assert.equals(0, Toggled(function(on) button:SetState("hover", on) end), "hover")
+		assert.equals(0, Toggled(function(on) button:SetSelected(on) end), "selected")
+		assert.equals(0, Toggled(function(on) icon:SetBorderColor(on and "accent" or "border") end), "compact icon")
 	end)
 
 	it("glows around a selected button in the border's shape", function()
@@ -435,11 +452,200 @@ describe("Compact icons #components", function()
 		assert.equals(1, Calls(function() icon:SetCount(4) end))
 		-- Over two cells it adds the edges.
 		assert.equals(54, Calls(function() UI:Icon(row, { compact = true, size = 40, borderSize = borderSize }) end))
-		-- A full Icon, with its Box and Motion: about 100 (125 with its overlay frame).
-		assert.is_true(3 * 30 < Calls(function() UI:Icon(row, { size = 16, texture = 134400, overlay = false }) end))
+		-- A full Icon, with its Box and Motion: about 70.
+		assert.is_true(2 * 30 < Calls(function() UI:Icon(row, { size = 16, texture = 134400, overlay = false }) end))
 		local compact = Allocated(Make({ texture = 134400 }))
 		local full = Allocated(function() UI:Icon(row, { size = 16, texture = 134400, overlay = false }) end)
 		assert.is_true(compact < full / 2, ("%.2f KB against %.2f KB"):format(compact, full))
+	end)
+end)
+
+describe("Compact borders on a caller's frame #components", function()
+	-- An aura button as unit-frames makes it: the icon frame, and a cover
+	-- above its cooldown swipe that holds the border.
+	local function AuraButton(width, height)
+		local button = CreateFrame("Button", nil, UIParent)
+		button:SetSize(width, height or width)
+		local cover = CreateFrame("Frame", nil, button)
+		cover:SetAllPoints()
+		return button, cover
+	end
+
+	-- Calls of `name` on `frame` while `run` runs.
+	local function Watch(frames, names, run)
+		local count = 0
+		for _, frame in ipairs(frames) do
+			for _, name in ipairs(names) do
+				local method = frame[name]
+				rawset(frame, name, function(...)
+					count = count + 1
+					return method(...)
+				end)
+			end
+		end
+		local ok, err = pcall(run)
+		for _, frame in ipairs(frames) do
+			for _, name in ipairs(names) do rawset(frame, name, nil) end
+		end
+		assert(ok, err)
+		return count
+	end
+
+	it("dresses a caller's frame: no frame made, no size set or read, nothing measured", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local button, cover = AuraButton(24, 18)
+		Helpers.SetSecretScale(button, 1)
+		Helpers.SetSecretSize(button, 24, 18)
+		local border
+		local reads = Watch({ button, cover }, {
+			"SetSize", "SetWidth", "SetHeight", "GetEffectiveScale", "GetScale", "GetWidth", "GetHeight", "GetSize", "GetRect",
+		}, function()
+			local made = Helpers.CountFrameCalls(function()
+				border = UI:CompactBorder(cover, { anchor = button, width = 24, height = 18, borderSize = cell })
+			end)
+			assert.equals(0, made)
+		end)
+		assert.equals(0, reads)
+		local lines = border:GetTextures()
+		-- Non-square: each corner takes half of each side, up to one cell.
+		local corner = State(lines[1])
+		assert.equals(cover, lines[1]:GetParent())
+		assert.same({ "TOPLEFT", button, "TOPLEFT", 0, 0 }, corner.points[1])
+		assert.equals(math.min(12, cell), corner.width)
+		assert.equals(9, corner.height)
+		assert.equals("OVERLAY", corner.layer)
+		assert.has_error(function() UI:CompactBorder(cover, { size = 24 }) end)
+	end)
+
+	it("draws 4 line pieces up to two cells and 8 above, for 24 calls (48 above)", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		for _, size in ipairs({ 12, 16, 20, 24, 40 }) do
+			local _, cover = AuraButton(size)
+			local border
+			local calls = Helpers.CountClientCalls("FramesUI/", function()
+				border = UI:CompactBorder(cover, { size = size, borderSize = cell })
+			end)
+			local over = size > 2 * cell
+			assert.equals(over and 8 or 4, #border:GetTextures(), "size " .. size)
+			assert.equals(over and 48 or 24, calls, "size " .. size)
+		end
+		-- Wide and short: only the long sides get their edges.
+		local _, cover = AuraButton(40, 16)
+		assert.equals(6, #UI:CompactBorder(cover, { width = 40, height = 16, borderSize = cell }):GetTextures())
+	end)
+
+	it("never touches its pieces after setup with tint = false", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local _, cover = AuraButton(40)
+		local border = UI:CompactBorder(cover, { size = 40, borderSize = cell, tint = false, color = "accent", glow = "danger", fill = "panel" })
+		local lines, glows, fill = border:GetTextures()
+		assert.equals(8, #lines)
+		assert.equals(8, #glows)
+		assert.is_not_nil(fill)
+		assert.same(UI.theme.colors.accent, State(lines[5]).vertexColor)
+		local pieces = { fill }
+		for _, list in ipairs({ lines, glows }) do
+			for _, texture in ipairs(list) do pieces[#pieces + 1] = texture end
+		end
+		local touched = Watch(pieces, { "SetVertexColor", "Show", "Hide", "SetShown" }, function()
+			UI:SetTheme({ preset = "gold" })
+		end)
+		assert.equals(0, touched)
+		assert.has_error(function() border:SetColor("danger") end)
+		assert.has_error(function() border:SetShown(false) end)
+		assert.has_error(function() border:SetGlowColor(1, 0, 0, 1) end)
+	end)
+
+	it("adds glow pieces that stay ADD, and a fill inside the inset", function()
+		local FUI, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		for _, size in ipairs({ 16, 40 }) do
+			local _, cover = AuraButton(size)
+			local border = UI:CompactBorder(cover, { size = size, borderSize = cell, glow = true, fill = "panel" })
+			local lines, glows, fill = border:GetTextures()
+			assert.equals(#lines, #glows)
+			local reach = FUI.Atlas.pad * cell / 14
+			local first = State(glows[1])
+			assert.equals("ADD", first.blendMode)
+			assert.equals("ARTWORK", first.layer)
+			assert.same({ "TOPLEFT", cover, "TOPLEFT", -reach, reach }, first.points[1])
+			assert.same(UI.theme.colors.accent, first.vertexColor)
+			assert.equals(UI.theme.glow.opacity, glows[1]:GetAlpha())
+			border:SetGlowColor(1, 0, 0, 1)
+			for _, piece in ipairs(glows) do
+				assert.equals("ADD", State(piece).blendMode)
+				assert.same({ 1, 0, 0, 1 }, State(piece).vertexColor)
+			end
+			local inset = UI.theme.border.inset * cell / 14
+			assert.same({ "TOPLEFT", cover, "TOPLEFT", inset, -inset }, State(fill).points[1])
+			assert.equals("BACKGROUND", State(fill).layer)
+			assert.same(UI.theme.colors.panel, State(fill).vertexColor)
+		end
+	end)
+
+	it("restyles with tint: colours, raw colours and shown", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local _, cover = AuraButton(24)
+		local border = UI:CompactBorder(cover, { size = 24, borderSize = cell, glow = true })
+		local lines, glows = border:GetTextures()
+		assert.same(UI.theme.colors.border, State(lines[1]).vertexColor)
+		border:SetColor("accent")
+		assert.same(UI.theme.colors.accent, State(lines[4]).vertexColor)
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() border:SetColor("accent") end))
+		border:SetColorRGBA(0.2, 0.4, 0.6, 1)
+		assert.same({ 0.2, 0.4, 0.6, 1 }, State(lines[2]).vertexColor)
+		border:SetShown(false)
+		assert.is_false(lines[1]:IsShown())
+		assert.is_false(glows[1]:IsShown())
+		border:SetShown(true)
+		assert.is_true(lines[1]:IsShown())
+	end)
+end)
+
+-- The aura rows of the unit-frame budgets (see border_spec, "Unit-frame budgets").
+describe("Unit-frame budgets: aura borders #components #budgets", function()
+	local function Aura(size)
+		local button = CreateFrame("Button", nil, UIParent)
+		button:SetSize(size, size)
+		local cover = CreateFrame("Frame", nil, button)
+		cover:SetAllPoints()
+		return button, cover
+	end
+
+	it("border textures per aura icon: 4, 8 above two cells; no frame made", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		for _, size in ipairs({ 12, 16, 20, 24, 40 }) do
+			local button, cover = Aura(size)
+			local made = Helpers.CountFrameCalls(function()
+				UI:CompactBorder(cover, { anchor = button, size = size, borderSize = cell, tint = false })
+			end)
+			assert.equals(0, made)
+			assert.equals(size > 2 * cell and 8 or 4, #Helpers.Textures(cover), "size " .. size)
+		end
+	end)
+
+	it("dispel registrations: the texture set never changes after setup", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local button, cover = Aura(24)
+		local border = UI:CompactBorder(cover, { anchor = button, size = 24, borderSize = cell, glow = true })
+		local lines, glows = border:GetTextures()
+		local before = {}
+		for index, texture in ipairs(lines) do before[index] = texture end
+		border:SetColor("accent")
+		border:SetColorRGBA(1, 0, 0, 1)
+		border:SetShown(false)
+		border:SetShown(true)
+		UI:SetTheme({ preset = "gold" })
+		local after, afterGlows = border:GetTextures()
+		assert.equals(lines, after)
+		assert.equals(glows, afterGlows)
+		assert.same(before, after)
 	end)
 end)
 
@@ -2536,11 +2742,7 @@ describe("Light #components", function()
 		assert.same(accent, State(light).vertexColor)
 		-- Over the line, so a chamfer's inner step never cuts into it.
 		assert.equals("BORDER", State(light).layer)
-		local layer
-		for _, call in ipairs(light.__calls) do
-			if call[1] == "SetDrawLayer" then layer = { call[2], call[3] } end
-		end
-		assert.same({ "BORDER", 1 }, layer)
+		assert.equals(1, State(light).sublevel)
 		assert.is_not_nil(box.lights["edge.top"])
 		box:SetLight(false)
 		assert.equals(0, State(light).vertexColor[4])

@@ -106,6 +106,7 @@ tab's fill nor the joined box's reaches: 2 x 2 texels from the turn's node
 towards the cut, at these texels of the corner's cell.
 ]]
 local NOTCHES = { tl = { 11, 1 }, tr = { 1, 1 }, bl = { 11, 11 }, br = { 1, 11 } }
+local TEXELS = 14
 local CORNER_ORDER = { "tl", "tr", "bl", "br" }
 local EDGE_ORDER = { "top", "bottom", "left", "right" }
 -- The corners at an edge's start (top or left end) and its end.
@@ -119,11 +120,13 @@ function Box:New(context, host, opts)
 	nextId = nextId + 1
 	local box = setmetatable({
 		context = context, host = host, opts = opts or {}, id = nextId,
-		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, glows = {}, insets = {}, lights = {},
-		notches = {}, notched = {}, raw = {}, rawColors = { border = {}, fill = {} },
+		corners = {}, edges = {}, shadows = {}, shadowShown = {}, outline = {}, parts = {}, glows = {}, insets = {}, lights = {},
+		lightPlaced = {}, trims = {},
+		notches = {}, notched = {}, raw = {}, rawColors = { border = {}, fill = {} }, signature = {},
 	}, self)
 	local metrics = box.opts.metrics
 	if metrics then box.metrics = { size = metrics.size, texel = metrics.texel, width = metrics.width, height = metrics.height } end
+	box.glowReach = box.opts.glowReach
 	box.fillToken = box.opts.fill == nil and "panel" or box.opts.fill
 	box.borderToken = box.opts.border or "border"
 	-- Motion channels on the host (boxes can share one) and their writers,
@@ -182,10 +185,12 @@ local function Drawn(style)
 	return style ~= false and style ~= "through"
 end
 
+local NONE_OPEN = {}
+
 -- The piece a join corner turns with, and whether it turns along a side.
 local function JoinPiece(opts, corner)
 	local spec = CORNERS[corner]
-	local open = opts.open or {}
+	local open = opts.open or NONE_OPEN
 	if spec.join and (open.bottom or not (open.left or open.right)) then return spec.join, false end
 	for edge, piece in pairs(spec.side) do
 		if open[edge] then return piece, true end
@@ -322,7 +327,14 @@ end
 function Box:ApplyShadow(key, target, name, texel)
 	local tier = self.opts.shadow
 	local shadow = self.shadows[key]
-	self.outline[key] = name and { target = target, name = name, texel = texel } or nil
+	-- The outline's parts are made once per key and reused.
+	local part = name and self.parts[key]
+	if name and not part then
+		part = {}
+		self.parts[key] = part
+	end
+	if part then part.target, part.name, part.texel = target, name, texel end
+	self.outline[key] = part or nil
 	self.shadowShown[key] = tier and name and true or false
 	if not self.shadowShown[key] then
 		if shadow then shadow:Hide() end
@@ -335,30 +347,60 @@ function Box:ApplyShadow(key, target, name, texel)
 	shadow:SetShown(self.shown ~= false)
 end
 
+--[[
+Where the fill sits: its inset from the host's left, top, right and bottom
+edges. Under an open edge the fill runs to the line of the rail it joins
+(or, for a side tab, to the fill of the box it joins), and to the frame's
+edge where the corners run through and nothing is joined.
+]]
+local function FillInset(opts, edge, size, inset)
+	if not IsOpen(opts, edge) then return inset end
+	local first = CornerStyle(opts, EDGE_CORNERS[edge][1])
+	local last = CornerStyle(opts, EDGE_CORNERS[edge][2])
+	if not IsJoin(first) and not IsJoin(last) and (first == "through" or last == "through") then return 0 end
+	return size - inset
+end
+
+function Box:FillInsets(size, texel)
+	local opts, inset = self.opts, self:GetInset(texel)
+	return FillInset(opts, "left", size, inset), FillInset(opts, "top", size, inset),
+		FillInset(opts, "right", size, inset), FillInset(opts, "bottom", size, inset)
+end
+
+local function PlaceAt(texture, host, left, top, right, bottom)
+	texture:ClearAllPoints()
+	texture:SetPoint("TOPLEFT", host, "TOPLEFT", left, -top)
+	texture:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -right, bottom)
+end
+
+--[[
+Puts a texture of the caller's (a wash) exactly where the fill is, also on
+a box without a fill, and keeps it there when the box restyles: placing it
+again does nothing.
+]]
+function Box:PlaceInside(texture)
+	self.inside = self.inside or {}
+	if self.inside[texture] then return end
+	self.inside[texture] = true
+	PlaceAt(texture, self.host, self:FillInsets(self.size, self.texel))
+end
+
+-- fill = false makes no fill texture; a fill token set later makes it.
 function Box:ApplyFill(size, texel)
-	local fill = Texture(self, "fill", "fill")
-	local inset = self:GetInset(texel)
-	--[[
-	Under an open edge the fill runs to the line of the rail it joins (or,
-	for a side tab, to the fill of the box it joins), and to the frame's
-	edge where the corners run through and nothing is joined.
-	]]
-	local function Inset(edge)
-		if not IsOpen(self.opts, edge) then return inset end
-		local first = CornerStyle(self.opts, EDGE_CORNERS[edge][1])
-		local last = CornerStyle(self.opts, EDGE_CORNERS[edge][2])
-		if not IsJoin(first) and not IsJoin(last) and (first == "through" or last == "through") then return 0 end
-		return size - inset
+	if self.fillToken ~= false or self.fill then
+		local fill = Texture(self, "fill", "fill")
+		PlaceAt(fill, self.host, self:FillInsets(size, texel))
+		if self.opts.bevel then
+			Pieces.SetFill(fill)
+		else
+			fill:SetColorTexture(1, 1, 1, 1)
+		end
+		fill:SetShown(self.fillToken ~= false and self.shown ~= false)
 	end
-	fill:ClearAllPoints()
-	fill:SetPoint("TOPLEFT", self.host, "TOPLEFT", Inset("left"), -Inset("top"))
-	fill:SetPoint("BOTTOMRIGHT", self.host, "BOTTOMRIGHT", -Inset("right"), Inset("bottom"))
-	if self.opts.bevel then
-		Pieces.SetFill(fill)
-	else
-		fill:SetColorTexture(1, 1, 1, 1)
+	if self.inside then
+		local left, top, right, bottom = self:FillInsets(size, texel)
+		for texture in pairs(self.inside) do PlaceAt(texture, self.host, left, top, right, bottom) end
 	end
-	fill:SetShown(self.fillToken ~= false and self.shown ~= false)
 	self:ApplyNotches(texel)
 end
 
@@ -387,11 +429,28 @@ function Box:SetShape(shape)
 	self:Apply()
 end
 
+-- Whether anything Apply draws from changed since the last one (see
+-- Pieces.Changed). Feet of light that measure the host always redraw.
+function Box:Changed(size, texel)
+	local opts, metrics = self.opts, self.metrics
+	local open, edgeStart = opts.open, opts.edgeStart
+	return Pieces.Changed(self.signature, size, texel, self.context.theme, self.fillToken,
+		metrics and metrics.width, metrics and metrics.height,
+		opts.shadow, opts.shine, opts.halo, opts.inset, opts.bevel, opts.thin, opts.fillInset, opts.joinShine,
+		opts.hoverHalo, opts.size,
+		CornerStyle(opts, "tl"), CornerStyle(opts, "tr"), CornerStyle(opts, "bl"), CornerStyle(opts, "br"),
+		IsOpen(opts, "top"), IsOpen(opts, "bottom"), IsOpen(opts, "left"), IsOpen(opts, "right"),
+		edgeStart and edgeStart.top, edgeStart and edgeStart.bottom, edgeStart and edgeStart.left,
+		edgeStart and edgeStart.right) or self.measuresHost == true
+end
+
 -- Measures once: everything below uses self.size, or the texel it is given.
+-- An Apply with nothing changed returns at once.
 function Box:Apply()
 	if self.released then return end
 	local size, texel = self:GetMetrics()
-	self.size = size
+	if not self:Changed(size, texel) then return end
+	self.size, self.texel = size, texel
 	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
 	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
 	if Pieces.OwnsOverlay(self.opts.overlay) then Pieces.Overlay(self.host) end
@@ -467,6 +526,72 @@ function Box:ApplyInset()
 	end
 end
 
+--[[
+Glow reach steps: the outer glow drawn reach times larger (a whole number,
+1 to Pieces.MAX_GLOW_REACH, 1 by default), so it reaches 11 x reach - 3
+texels past the frame on whole texels; its corners round off more with it. UI:GlowReach turns a
+glow size setting (4 to 32 units) into a step. Needs a closed box of
+chamfered or sharp corners; the inner glow stays 1x. With metrics the box
+caps the step so the grown corners of a side never meet; without, pass
+UI:GlowReach the frame's shorter side.
+]]
+function Box:SetGlowReach(reach)
+	reach = reach or 1
+	assert(reach >= 1 and reach <= Pieces.MAX_GLOW_REACH and reach % 1 == 0,
+		"FramesUI: a glow reach is a whole number from 1 to " .. Pieces.MAX_GLOW_REACH)
+	if reach == (self.glowReach or 1) then return end
+	self.glowReach = reach
+	self.glowPlaced = false
+	if self.innerGlow then self.innerGlow.glowPlaced = false end
+	if not self.released then self:ApplyGlow() end
+end
+
+-- The step drawn: glowReach, capped so the grown corners of a side stay
+-- apart when the caller's metrics give the size (the host is never read).
+function Box:GlowReachStep()
+	local reach, metrics = self.glowReach or 1, self.metrics
+	if reach > 1 and metrics and metrics.width and metrics.height and self.texel then
+		reach = math.min(reach, Pieces.GlowReachCap(math.min(metrics.width, metrics.height) / self.texel))
+	end
+	return reach
+end
+
+-- The texels a grown glow grows around: where the glow starts, at the line's
+-- inner side, texel 3 at the top and left and 11 at the bottom and right.
+local GLOW_CENTRES = { tl = { 3, 3 }, tr = { 11, 3 }, bl = { 3, 11 }, br = { 11, 11 } }
+local EDGE_CENTRES = { top = 3, bottom = 11, left = 3, right = 11 }
+
+--[[
+Where a piece's glow grows (see Pieces.PlaceGlow): its centre texels across
+and down (nil: not grown along a strip), and on an edge the trim at each
+end, where the grown corner glows reach past their cells.
+]]
+function Box:GlowPlacement(key, reach, texel, trim)
+	local opts = self.opts
+	if opts.open or opts.edgeStart then error("FramesUI: glow reach steps need a closed box", 3) end
+	trim.top, trim.bottom, trim.left, trim.right = nil, nil, nil, nil
+	local corner = key:match("^corner%.(%a+)$")
+	if corner then
+		local style = CornerStyle(opts, corner)
+		if style ~= "chamfer" and style ~= "sharp" then
+			error("FramesUI: glow reach steps need chamfered or sharp corners", 3)
+		end
+		local centre = GLOW_CENTRES[corner]
+		return centre[1], centre[2]
+	end
+	local edge = key:match("^edge%.(%a+)$")
+	local vertical = edge == "left" or edge == "right"
+	local axis = vertical and 2 or 1
+	local first, last = GLOW_CENTRES[EDGE_CORNERS[edge][1]][axis], GLOW_CENTRES[EDGE_CORNERS[edge][2]][axis]
+	local start, finish = (TEXELS - first) * (reach - 1) * texel, last * (reach - 1) * texel
+	if vertical then
+		trim.top, trim.bottom = start, finish
+		return EDGE_CENTRES[edge], nil
+	end
+	trim.left, trim.right = start, finish
+	return nil, EDGE_CENTRES[edge]
+end
+
 Box.SetGlow = Pieces.SetGlow
 Box.SetGlowColor = Pieces.SetGlowColor
 Box.SetGlowMix = Pieces.SetGlowMix
@@ -490,7 +615,8 @@ function Box:SetLight(shown, token)
 	self.lightShown = shown
 	if token then self.lightToken = token end
 	if self.released then return end
-	self:ApplyLight()
+	-- Lights placed once stay placed (Apply moves them); a toggle only tints.
+	if next(self.lights) then self:TintLight() else self:ApplyLight() end
 end
 
 -- Whether the piece under an outline key carries light: not a join corner,
@@ -540,6 +666,7 @@ local function PlaceFeet(box, edge, part, size, placed)
 	local start, finish = box:EdgeSpan(edge, size)
 	-- The host's length along the edge: the caller's metrics, if they have it.
 	local metrics, extent = box.metrics, nil
+	box.measuresHost = box.measuresHost or not (metrics and (vertical and metrics.height or metrics.width))
 	if vertical then
 		extent = metrics and metrics.height or box.host:GetHeight()
 	else
@@ -548,7 +675,12 @@ local function PlaceFeet(box, edge, part, size, placed)
 	local span = extent - start - finish - skipped
 	if span <= 0 then return nil, false end
 	local length = math.min(20 * part.texel, span / count)
-	local trim = {}
+	local trim = box.trims[edge]
+	if not trim then
+		trim = {}
+		box.trims[edge] = trim
+	end
+	trim.top, trim.bottom, trim.left, trim.right = nil, nil, nil, nil
 	for _, ending in ipairs(ends) do
 		local corner, side = ending[1], ending[2]
 		if not box:Lit("corner." .. corner) then
@@ -576,7 +708,9 @@ end
 function Box:ApplyLight()
 	if not self.lightShown and not next(self.lights) then return end
 	local size = self.size
-	local placed = {}
+	local placed = self.lightPlaced
+	for key in pairs(placed) do placed[key] = nil end
+	self.measuresHost = false
 	for key, part in pairs(self.outline) do
 		if self:Lit(key) then
 			local edge = key:match("^edge%.(%a+)$")
@@ -594,7 +728,10 @@ function Box:ApplyLight()
 		if placed[key] then light:SetBlendMode("ADD") end
 		light:SetShown(self.shown ~= false and placed[key] == true)
 	end
-	self.lightPlaced = placed
+	self:TintLight()
+end
+
+function Box:TintLight()
 	local color = self.context:Color(self.lightToken or "accent")
 	tint[1], tint[2], tint[3] = color[1], color[2], color[3]
 	tint[4] = self.lightShown and (color[4] or 1) or 0
@@ -626,6 +763,7 @@ function Box:SetColors(fill, border)
 	if fill then self.fillToken, raw.fill = fill, nil end
 	if border then self.borderToken, raw.border = border, nil end
 	if self.released then return end
+	if fill and not self.fill then self:ApplyFill(self.size, self.texel) end
 	self:ApplyColors()
 end
 
@@ -660,14 +798,8 @@ end
 function Box:ShowPieces(shown)
 	self.shown = shown
 	if not shown then self:SetHoverHalo(false) end
-	for _, list in ipairs({ self.corners, self.edges }) do
-		for key, texture in pairs(list) do
-			local visible = shown
-			if list == self.edges then visible = shown and EdgeShown(self.opts, key) end
-			if list == self.corners then visible = shown and Drawn(CornerStyle(self.opts, key)) end
-			texture:SetShown(visible)
-		end
-	end
+	for key, texture in pairs(self.corners) do texture:SetShown(shown and Drawn(CornerStyle(self.opts, key))) end
+	for key, texture in pairs(self.edges) do texture:SetShown(shown and EdgeShown(self.opts, key)) end
 	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
 	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
 	if self.innerGlow then

@@ -18,6 +18,15 @@ local NONE = {}
 
 -- channel -> { name -> channel .. name }: the names on the Polymorph handle,
 -- joined once, so no call or step joins strings.
+-- channel -> the targets table handed to Polymorph, reused: set, to and
+-- define read it and keep none of it.
+local targets = setmetatable({}, { __index = function(all, channel)
+	local target = {}
+	all[channel] = target
+	return target
+end })
+-- Tween and spring options, reused for the same reason.
+local TWEEN, SPRING = { ease = EASE }, {}
 local keys = setmetatable({}, { __index = function(all, channel)
 	local named = setmetatable({}, { __index = function(list, name)
 		local key = channel .. name
@@ -59,7 +68,7 @@ function Motion.Values(context, owner, channel, values, write, opts)
 	end
 	local handle = Poly(owner)
 	local names = keys[channel]
-	local target = {}
+	local target = targets[channel]
 	for name, value in pairs(values) do target[names[name]] = value end
 	if not known then
 		channels = channels or {}
@@ -76,13 +85,17 @@ function Motion.Values(context, owner, channel, values, write, opts)
 	if opts.instant or not Animates(owner) then
 		handle:set(target)
 	elseif opts.spring then
-		handle:to(target, { spring = opts.spring })
+		SPRING.spring = opts.spring
+		handle:to(target, SPRING)
 	else
-		handle:to(target, { duration = context.theme.motion.duration, ease = EASE })
+		TWEEN.duration = context.theme.motion.duration
+		handle:to(target, TWEEN)
 	end
 end
 
 local COLOR, COLOR_INSTANT = { lazy = true }, { lazy = true, instant = true }
+-- The colour handed to Motion.Values, reused: it copies the numbers out.
+local rgba = {}
 
 --[[
 Moves a colour of `owner` to `color`. channel names the colour, so one
@@ -100,7 +113,10 @@ function Motion.Color(context, owner, channel, color, write, instant)
 	end
 	-- Polymorph keeps the first writer, so later calls need none.
 	local adapter = not known and function(v) write(v.R, v.G, v.B, v.A) end or nil
-	Motion.Values(context, owner, channel, { R = r, G = g, B = b, A = a }, adapter, instant and COLOR_INSTANT or COLOR)
+	-- A first call defines: its writer keeps the names, so it gets a table of its own.
+	local values = known and rgba or {}
+	values.R, values.G, values.B, values.A = r, g, b, a
+	Motion.Values(context, owner, channel, values, adapter, instant and COLOR_INSTANT or COLOR)
 end
 
 -- Shows a frame, sliding or fading it in where motion is on.

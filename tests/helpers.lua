@@ -256,6 +256,53 @@ function Helpers.Allocated(run)
 	return (after - before) * 1024
 end
 
+--[[
+Bytes of Lua memory the library allocates per run of `run`, over `times`
+runs (100). The mock's setters are stubbed out on every object while it
+runs: their call logs and state tables are the mock's garbage, not the
+client's. run runs twice first (a toggle's both states), so first uses
+pay nothing, then twice more under the stubs after a full collect: the
+mock's layout cache is then built, and a piece name made by concatenation
+exists again (a string costs once per collector cycle, not per call).
+]]
+local SETTERS = {
+	"ClearAllPoints", "Hide", "SetAllPoints", "SetAlpha", "SetBlendMode", "SetColorTexture", "SetDrawLayer",
+	"SetFrameLevel", "SetHeight", "SetPoint", "SetShown", "SetSize", "SetTexCoord", "SetTexture", "SetTextColor",
+	"SetVertexColor", "SetWidth", "Show", "SetFont", "SetText", "SetDesaturated", "SetGradient",
+}
+local function Noop() end
+local function Repeat(run, times)
+	for _ = 1, times do run() end
+end
+
+function Helpers.LibraryAllocated(run, times)
+	times = times or 100
+	Repeat(run, 2)
+	local objects = Mock.objects
+	for _, object in ipairs(objects) do
+		for _, name in ipairs(SETTERS) do rawset(object, name, Noop) end
+	end
+	-- Off and flushed: traces compiled before would still run, and their exits allocate.
+	if jit then
+		jit.off()
+		jit.flush()
+	end
+	collectgarbage("collect")
+	local warm, warmError = pcall(Repeat, run, 2)
+	collectgarbage("stop")
+	local before = collectgarbage("count")
+	local ok, err = pcall(Repeat, run, times)
+	local after = collectgarbage("count")
+	collectgarbage("restart")
+	if jit then jit.on() end
+	for _, object in ipairs(objects) do
+		for _, name in ipairs(SETTERS) do rawset(object, name, nil) end
+	end
+	assert(warm, warmError)
+	assert(ok, err)
+	return (after - before) * 1024 / times
+end
+
 -- A glow texture's drawn strength: its vertex alpha (the colour) times its
 -- own alpha (the glow's opacity).
 function Helpers.GlowAlpha(glow)

@@ -55,6 +55,23 @@ local TIERS = {
 	{ name = "glowInner", peak = 0.7, reach = 7, glow = true, glowInner = true },
 	{ name = "glowBoth", peak = 0.7, reach = 7, glow = true },
 }
+--[[
+Glow reach steps (Box:SetGlowReach): glow2 to glowN are the glow drawn
+`step` times larger around the line's outer edge, for a box's corners and
+edge strips. The runtime grows each cell `step` times around the texel
+where the glow starts (4 at the top and left, 12 at the bottom and right),
+so here the lines move `step` times closer to it: the glow's falloff then
+grows with the step, and a chamfer's cut stays where the line is.
+]]
+local GLOW_STEPS = 5
+local STEP_SHAPES = {
+	["chamfer.tl"] = true, ["chamfer.tr"] = true, ["chamfer.bl"] = true, ["chamfer.br"] = true,
+	["corner.tl"] = true, ["corner.tr"] = true, ["corner.bl"] = true, ["corner.br"] = true,
+	["strip.h3"] = true, ["strip.h12"] = true, ["strip.v3"] = true, ["strip.v12"] = true,
+}
+for step = 2, GLOW_STEPS do
+	TIERS[#TIERS + 1] = { name = "glow" .. step, peak = 0.7, reach = 7, glow = true, outside = true, step = step, only = STEP_SHAPES }
+end
 
 local DIRECTIONS = {
 	N = { 0, -1 }, E = { 1, 0 }, S = { 0, 1 }, W = { -1, 0 },
@@ -408,6 +425,37 @@ local function ChamferDistance(segments, x, y, radius)
 	return d + (arc - d) * Clamp((d - 1) / 3)
 end
 
+-- The texels a glow step grows around: where the glow starts, inside the
+-- line (see Outside), on each axis the piece has a box side on.
+local function StepCentre(outside)
+	return outside.W and 4 or outside.E and 12 or nil, outside.N and 4 or outside.S and 12 or nil
+end
+
+-- Segments moved `step` times closer to the step's centre. Ends out past
+-- the cell (FAR, mirrored or doubled) stay, so the line still runs on.
+local function Shrunk(segments, outside, step)
+	local cx, cy = StepCentre(outside)
+	local function Far(v) return v >= FAR or v <= CELL - FAR end
+	local function X(x) return (cx and not Far(x)) and cx + (x - cx) / step or x end
+	local function Y(y) return (cy and not Far(y)) and cy + (y - cy) / step or y end
+	local shrunk = {}
+	for index, s in ipairs(segments) do
+		shrunk[index] = { X(s[1]), Y(s[2]), X(s[3]), Y(s[4]), s[5] }
+	end
+	return shrunk
+end
+
+-- The outside of a grown piece: its sides sit at the centre and stay; a
+-- chamfer's cut (cx + cy < 9.5 from the corner) moves closer to it.
+local function Cut(outside, step)
+	if not outside.cut then return outside end
+	local grown = {}
+	for key, value in pairs(outside) do grown[key] = value end
+	local cut = outside.cut
+	grown.cut = { cut[1], cut[2], 8 + ((cut[3] or 9.5) - 8) / step }
+	return grown
+end
+
 -- Shadow of a piece in one tier, SHADOW_CELL x SHADOW_CELL alphas.
 local function DrawShadow(shape, tier)
 	local segments = {}
@@ -430,6 +478,9 @@ local function DrawShadow(shape, tier)
 	-- of the line, or it draws a dark (glow) or bright (glowInner) diagonal
 	-- over the corner.
 	local step = tier.glow and shape.inner and Polyline(shape.inner)
+	if tier.step then
+		segments, step, boundary = Shrunk(segments, boundary, tier.step), step and Shrunk(step, boundary, tier.step), Cut(boundary, tier.step)
+	end
 	if step then
 		for _, s in ipairs(step) do segments[#segments + 1] = s end
 	end
@@ -597,11 +648,13 @@ local index = 0
 for _, tier in ipairs(TIERS) do
 	shadows[tier.name] = {}
 	for _, shape in ipairs(shapes) do
+		if tier.only and not tier.only[shape.name] then goto continue end
 		local column, row = index % COLUMNS, math.floor(index / COLUMNS)
 		local cell = { column = column, row = row, texels = DrawShadow(shape, tier) }
 		shadowAt[row * COLUMNS + column] = cell
 		shadows[tier.name][shape.name] = cell
 		index = index + 1
+		::continue::
 	end
 end
 local shadowWidth = PowerOfTwo(COLUMNS * SHADOW_CELL)
@@ -754,7 +807,9 @@ for _, tier in ipairs(TIERS) do
 	lines[#lines + 1] = string.format("\t\t%s = {", tier.name)
 	for _, shape in ipairs(shapes) do
 		local cell = shadows[tier.name][shape.name]
-		lines[#lines + 1] = string.format("\t\t\t[%q] = { %d, %d, %q },", shape.name, cell.column, cell.row, Clip(shape))
+		if cell then
+			lines[#lines + 1] = string.format("\t\t\t[%q] = { %d, %d, %q },", shape.name, cell.column, cell.row, Clip(shape))
+		end
 	end
 	lines[#lines + 1] = "\t\t},"
 end
