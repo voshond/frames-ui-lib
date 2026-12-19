@@ -27,11 +27,17 @@
 - Never commit Blizzard art. All border art, shadows and the glow come from
   `scripts/generate-art.lua`. After changing it, run it and commit the new
   `FramesUI/Art/` files; the art spec compares them byte for byte.
-- Symbols come from `scripts/bake-symbols.lua` and `symbols/manifest.lua`.
-  After changing either, run the bake and commit `FramesUI/Art/Symbols.*` and
-  any new `symbols/svg/` sources. The spec checks the art against the
-  manifest, not byte for byte: rsvg-convert and ImageMagick versions move
-  texels.
+- Never use text characters as icons or graphical controls. This includes
+  "x", "X" and "×" for close buttons, arrows for navigation and dots for menus.
+  Reuse the existing control or baked icon. Use `closable = true` on a Panel,
+  `UI:CornerClose` on a frame with a Box, or `UI:CloseButton` in a header.
+- For a missing icon, add its name to `symbols/manifest.lua`. Run
+  `luajit scripts/bake-symbols.lua` to fetch Material Symbols Rounded and
+  bake the atlas. For other sources, first save the licensed SVG in
+  `symbols/svg/` and record its license in `THIRD_PARTY_NOTICES.md`.
+  Repeat the bake after changes to the script, manifest or SVGs. Commit the
+  source SVGs and `FramesUI/Art/Symbols.*` with the change. The spec checks
+  the manifest because renderer versions can shift texels.
 - Border sizes are nominal: draw with `Pieces.Metrics` / `Box:GetMetrics()`,
   which round each texel to whole physical pixels. Never use
   `theme.border.size` as a drawn size.

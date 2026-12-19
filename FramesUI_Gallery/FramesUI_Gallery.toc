@@ -21,3 +21,4 @@ Pages\Symbols.lua
 Pages\Settings.lua
 Pages\Quests.lua
 Pages\ProtectedLab.lua
+Pages\Tables.lua

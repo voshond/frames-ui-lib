@@ -23,6 +23,7 @@
 	<Script file="Components\Icon.lua"/>
 	<Script file="Components\ScrollArea.lua"/>
 	<Script file="Components\Input.lua"/>
+	<Script file="Components\ItemSearch.lua"/>
 	<Script file="Components\Select.lua"/>
 	<Script file="Components\SegmentButton.lua"/>
 	<Script file="Components\Handle.lua"/>
@@ -44,5 +45,6 @@
 	<Script file="Components\ContextMenu.lua"/>
 	<Script file="Components\Diagram.lua"/>
 	<Script file="Components\ActionSlot.lua"/>
+	<Script file="Components\Table.lua"/>
 	<Script file="Core\Finish.lua"/>
 </Ui>

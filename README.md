@@ -187,6 +187,7 @@ option.
 | Toggle | `UI:Toggle(parent, { label, value, tooltip, onChange })`, then `:SetValue(v)`, `:GetValue()`, `:SetEnabled(b)`; a switch smaller than a SegmentButton, green on and red off, its knob sliding on the theme's spring |
 | Tabs | `UI:Tabs(panel, { tabs = { { value, label } }, value, right, size, onChange })` on a Panel's header rail, as tall as a button of `size` |
 | SplitPanel | `UI:SplitPanel(parent, { orientation, panes = { { key, size, min, max, fixed, padding } }, padding, railEnds, onResize })`, then `:GetPane(key)`, `:Split(key, opts)`, `:SetSizes(saved)`, `:SetPaneShown(key, shown)` (a hidden pane and its rail go away; the others take the room), `:IsPaneShown(key)`; a `fixed` pane's rails don't drag and only `SetSizes` sizes it |
+| Table | [UI:Table](#virtual-tables) uses VirtualList rows with a fixed header, column menus and preferences. |
 | VirtualList | `UI:VirtualList(parent, { width, height, rowTypes = { [type] = { height (a number or function(item, list)), header, highlight, create(row, list), bind(row, item, list) } }, items (`item.height` overrides), selected, onClick, onRightClick, onDoubleClick, onEnter, onLeave, onToggle })`, then `:SetItems(items)`, `:ScrollToItem(item)`, `:SetSelected(item)`, `:SetCollapsed(item, collapsed)`, `:RefreshItem(item)`, `:Rebind()`, `:GetRow(item)`; rows of the caller's own types, pooled per type, made only for what is in view; a row type's `toggle(row, item, list, collapsed)` hears its header fold |
 | NavHeaderRow, NavItemRow | `UI:NavHeaderRow({ height, collapsible })` and `UI:NavItemRow({ height, check, onCheck(list, item, checked) })`: row types for a VirtualList in a NavList's look; items `{ text, badge, badgeColor, badgeTextColor, color, depth, checked }`. A header has its title, a Badge pill and a chevron that turns as it folds; an item is indented, with a badge and, with `check`, a compact Checkbox |
 | ContextMenu | `UI:OpenMenu(items, { anchor, point, relativePoint, x, y })` (at the cursor without an anchor), `UI:CloseMenu()`, `UI:IsMenuOpen()`, `UI:AttachMenu(target, items)` (a right click on a widget or frame; items may be a `function(target)`); items `{ text, icon, checked, disabled, isTitle, separator, submenu, onClick(item, menu), keepOpen, tooltip }` |
@@ -463,3 +464,79 @@ scripts/install.sh --host arch     # installs FramesUI_Gallery into the Forever 
 The specs need LuaJIT. The proofs also need ImageMagick, and download Blizzard art into `.proof-art/`. They render at 1080p pixels, so
 one border texel is one proof pixel. In game, `/fui` opens the
 gallery, and `/fui compare` opens a page directly.
+
+## Virtual tables
+
+Use `/fui tables` for the auction and roster examples. Restart the client after
+you install this version so the client loads the new Lua file.
+
+```lua
+local grid = UI:Table(parent, {
+	width = 520, height = 300, search = true, selection = "single",
+	rows = auctions, key = function(row) return row.auctionID end,
+	columns = {
+		{ id = "icon", type = "icon", label = "", width = 40, fixed = true },
+		{ id = "name", label = "Item", min = 100 },
+		{ id = "price", label = "Price", type = "money", format = FormatCopper },
+	},
+	state = db.auctionTable,
+	onState = function(_, state) db.auctionTable = state end,
+	footer = function(count, rows) return count .. " of " .. #rows end,
+})
+grid:SetPoint("TOPLEFT")
+```
+
+The addon owns the row array. Give each row a unique, stable string or
+number in `row.id` or supply `key(row)`. Use `SetRows(rows)` for a new array
+and `Refresh()` after edits that affect order or filter membership.
+Otherwise, `RefreshRow(key)` updates one row and the footer. Use
+`SetLoading(true)` until the data arrives, then `SetLoading(false)`.
+The footer accepts text or `function(visibleCount, rows, grid)`. The count
+includes all matches, even outside the viewport.
+
+The table defaults to no border or padding. Use `bordered = true` for a Box
+with `corners = "chamfer"` or `"sharp"`. The bordered table uses rails
+between its search, header, rows and footer. The search field uses `SearchBox` with `bare = true`
+to keep the input fill inside the shared border. Set `header`, `columnLines` or
+`hover` to false to disable them. Set `rowLines`, `stripes` or `search` to
+true to enable them. Density options are `compact`, `normal` and
+`comfortable` for 22, 28 and 36 units per row.
+
+Each column needs a unique string `id`. Set `label` and an optional header
+`icon`. The table reads `row[id]` or `value(row)` and sorts the raw values.
+Use `format(value, row)` for display text. Set `align` to `LEFT`, `CENTER`
+or `RIGHT`. Numbers and money align right. The icon type centers a UI:Icon.
+For custom cells, `create(cell, UI)` returns a widget once per pooled cell.
+The table stores it in `cell.widget` and calls its Release method on teardown.
+Use `bind(cell, value, row, grid)` to replace all row data on each reuse.
+
+Specify `width`, `min` and `max` in UI units. Leave room for all minima and
+the scrollbar. Use `fixed = true` with a width for a constant size.
+Use `resize = false` to disable the drag handle. Drag a rail to change
+the width on release or double-click to fit the text of all matches.
+The methods are `Resize(id, width)`, `AutoFit(id)` and `SetVisible(id, bool)`.
+The table keeps at least one column visible.
+
+Click a header to cycle sort order. Hold Shift to add a sort key.
+Use `Sort(id, direction, append)` with `asc`, `desc` or `clear`.
+Right-click a header or click its menu to filter, choose columns or reset.
+Use `SetSearch(text)` to search display text across columns, except those
+with `searchable = false`. Use `SetFilter(id, filter)` for each condition.
+All conditions must match. A nil filter clears one condition.
+`ClearFilters()` clears all conditions and the search.
+
+| Column type | Filter |
+|---|---|
+| text, the default | `{ text = "ore", mode = "contains" }`, also `equals` or `starts` |
+| number, money, date | `{ min = 1, max = 10 }` with either bound optional and inclusive. Use copper or numeric timestamps. |
+| boolean | `true` or `false` |
+| category | A set such as `{ Tank = true, Healer = true }` |
+| custom | Supply `predicate(value, filter, row)`. The editor supplies text. |
+
+Use `GetState()` and `RestoreState(state)` for snapshots of widths, hidden
+columns, sort keys, search and filters. Store only serializable filter
+values. The table calls `onState(grid, snapshot)` after changes.
+Selection defaults to off. Use `selection = "single"` or `"multiple"`.
+`Select(key)` toggles a key. `onSelect(grid, keys)` receives a copy of
+the key set. Row callbacks `onClick`, `onRightClick` and `onDoubleClick`
+receive the grid, source row and pooled row button.
