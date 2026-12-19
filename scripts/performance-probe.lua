@@ -199,6 +199,55 @@ Measure(string.format("raid %d: hover sweep", RAID), function()
 	end
 end, 10)
 
+--[[
+The budget configuration (tests/spec budgets): the unit frame's Box as the
+plan draws it, instant, with no shadow or fill, on the frame's own border
+child and with known metrics; aura borders with UI:CompactBorder on the
+aura button's cover.
+]]
+Print("== unit-frame budgets")
+local function BudgetFrame()
+	local button = UnitButton(200, 48)
+	local border = CreateFrame("Frame", nil, button)
+	border:SetAllPoints()
+	return button, border
+end
+local function BudgetBox(button, border)
+	return UI:Box(button, {
+		instant = true, shadow = false, fill = false, overlay = border,
+		metrics = { size = knownSize, texel = knownTexel, width = 200, height = 48 },
+	})
+end
+local budgetFrames = {}
+for index = 1, 25 do budgetFrames[index] = { BudgetFrame() } end
+local made = 0
+Measure("budget box: create", function()
+	made = made + 1
+	local frame = budgetFrames[made]
+	BudgetBox(frame[1], frame[2])
+end, 20)
+local budget = BudgetBox(BudgetFrame())
+budget:SetGlow(true, "accent")
+Measure("budget box: SetGlowColor", function() budget:SetGlowColor(1, 0.1, 0, 1) end)
+Measure("budget box: SetBorderColorRGBA", function() budget:SetBorderColorRGBA(1, 0.1, 0, 1) end)
+Measure("budget box: Apply, same", function() budget:Apply() end)
+local auraButton = CreateFrame("Button", nil, parent)
+local auraCover = CreateFrame("Frame", nil, auraButton)
+for _, size in ipairs({ 16, 40 }) do
+	Measure("compact border " .. size .. ": create", function()
+		UI:CompactBorder(auraCover, { anchor = auraButton, size = size, borderSize = cell, tint = false })
+	end, 20)
+end
+local budgetUI = FUI:New("Budget")
+for index = 1, RAID do
+	local button, border = BudgetFrame()
+	budgetUI:Box(button, {
+		instant = true, shadow = false, fill = false, overlay = border,
+		metrics = { size = knownSize, texel = knownTexel, width = 200, height = 48 },
+	})
+end
+Measure(string.format("raid %d: refresh, same settings", RAID), function() budgetUI:RefreshAll() end, 10)
+
 for _, count in ipairs({ 500, 2000, 8000 }) do
 	local texts = {}
 	for index = 1, count do texts[index] = UI:Text(parent, { text = "x" }) end

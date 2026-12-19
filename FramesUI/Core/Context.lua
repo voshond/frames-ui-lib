@@ -123,7 +123,8 @@ function Context:RefreshAll(reason)
 		return
 	end
 	self.pendingRefresh = nil
-	self:Compact()
+	-- Only with released members: a refresh with none allocates nothing.
+	if (self.stale or 0) > 0 then self:Compact() end
 	for _, member in ipairs(self.order) do member:Apply() end
 end
 

@@ -452,8 +452,8 @@ describe("Compact icons #components", function()
 		assert.equals(1, Calls(function() icon:SetCount(4) end))
 		-- Over two cells it adds the edges.
 		assert.equals(54, Calls(function() UI:Icon(row, { compact = true, size = 40, borderSize = borderSize }) end))
-		-- A full Icon, with its Box and Motion: about 100 (125 with its overlay frame).
-		assert.is_true(3 * 30 < Calls(function() UI:Icon(row, { size = 16, texture = 134400, overlay = false }) end))
+		-- A full Icon, with its Box and Motion: about 70.
+		assert.is_true(2 * 30 < Calls(function() UI:Icon(row, { size = 16, texture = 134400, overlay = false }) end))
 		local compact = Allocated(Make({ texture = 134400 }))
 		local full = Allocated(function() UI:Icon(row, { size = 16, texture = 134400, overlay = false }) end)
 		assert.is_true(compact < full / 2, ("%.2f KB against %.2f KB"):format(compact, full))
@@ -603,6 +603,49 @@ describe("Compact borders on a caller's frame #components", function()
 		assert.is_false(glows[1]:IsShown())
 		border:SetShown(true)
 		assert.is_true(lines[1]:IsShown())
+	end)
+end)
+
+-- The aura rows of the unit-frame budgets (see border_spec, "Unit-frame budgets").
+describe("Unit-frame budgets: aura borders #components #budgets", function()
+	local function Aura(size)
+		local button = CreateFrame("Button", nil, UIParent)
+		button:SetSize(size, size)
+		local cover = CreateFrame("Frame", nil, button)
+		cover:SetAllPoints()
+		return button, cover
+	end
+
+	it("border textures per aura icon: 4, 8 above two cells; no frame made", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		for _, size in ipairs({ 12, 16, 20, 24, 40 }) do
+			local button, cover = Aura(size)
+			local made = Helpers.CountFrameCalls(function()
+				UI:CompactBorder(cover, { anchor = button, size = size, borderSize = cell, tint = false })
+			end)
+			assert.equals(0, made)
+			assert.equals(size > 2 * cell and 8 or 4, #Helpers.Textures(cover), "size " .. size)
+		end
+	end)
+
+	it("dispel registrations: the texture set never changes after setup", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local button, cover = Aura(24)
+		local border = UI:CompactBorder(cover, { anchor = button, size = 24, borderSize = cell, glow = true })
+		local lines, glows = border:GetTextures()
+		local before = {}
+		for index, texture in ipairs(lines) do before[index] = texture end
+		border:SetColor("accent")
+		border:SetColorRGBA(1, 0, 0, 1)
+		border:SetShown(false)
+		border:SetShown(true)
+		UI:SetTheme({ preset = "gold" })
+		local after, afterGlows = border:GetTextures()
+		assert.equals(lines, after)
+		assert.equals(glows, afterGlows)
+		assert.same(before, after)
 	end)
 end)
 
@@ -2699,11 +2742,7 @@ describe("Light #components", function()
 		assert.same(accent, State(light).vertexColor)
 		-- Over the line, so a chamfer's inner step never cuts into it.
 		assert.equals("BORDER", State(light).layer)
-		local layer
-		for _, call in ipairs(light.__calls) do
-			if call[1] == "SetDrawLayer" then layer = { call[2], call[3] } end
-		end
-		assert.same({ "BORDER", 1 }, layer)
+		assert.equals(1, State(light).sublevel)
 		assert.is_not_nil(box.lights["edge.top"])
 		box:SetLight(false)
 		assert.equals(0, State(light).vertexColor[4])

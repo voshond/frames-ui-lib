@@ -691,6 +691,134 @@ describe("Border boxes #border", function()
 	end)
 end)
 
+--[[
+The unit-frame budgets of the plan "Unit-frames chrome on FramesUI", for the
+Box as unit frames draw it: instant, no shadow or fill, on the frame's own
+border child, with known metrics. The aura rows are in components_spec
+("Unit-frame budgets: aura borders"); /uf perf suite is unit-frames'.
+]]
+describe("Unit-frame budgets #border #budgets", function()
+	local LAYOUT = { "SetPoint", "ClearAllPoints", "SetAllPoints", "SetSize", "SetWidth", "SetHeight" }
+
+	local function UnitFrame(UI)
+		local button = CreateFrame("Button", nil, UIParent)
+		button:SetSize(200, 48)
+		local border = CreateFrame("Frame", nil, button)
+		border:SetAllPoints()
+		local size, texel = UI:BorderSize(button)
+		return button, border, {
+			instant = true, shadow = false, fill = false, overlay = border,
+			hoverHalo = { beamEdge = "top", intensity = 0.4 },
+			metrics = { size = size, texel = texel, width = 200, height = 48 },
+		}
+	end
+
+	local function Textures(...)
+		local count = 0
+		for _, frame in ipairs({ ... }) do count = count + #Helpers.Textures(frame) end
+		return count
+	end
+
+	-- Client calls of the named methods from the library while `run` runs.
+	local function Calls(names, run)
+		local wanted = {}
+		for _, name in ipairs(names) do wanted[name] = true end
+		local count = 0
+		local wrapper = debug.getinfo(UIParent.Show, "S")
+		if jit then jit.off() end
+		debug.sethook(function()
+			local callee = debug.getinfo(2, "nS")
+			if not (callee and callee.source == wrapper.source and callee.linedefined == wrapper.linedefined) then return end
+			local caller = debug.getinfo(3, "S")
+			if caller and caller.source:find("FramesUI/", 1, true) and wanted[callee.name] then count = count + 1 end
+		end, "c")
+		local ok, err = pcall(run)
+		debug.sethook()
+		if jit then jit.on() end
+		assert(ok, err)
+		return count
+	end
+
+	it("textures: at most 10 without glow, at most 18 with the threat glow", function()
+		local _, UI = Setup()
+		local button, border, opts = UnitFrame(UI)
+		opts.hoverHalo = nil
+		local box = UI:Box(button, opts)
+		assert.is_true(Textures(button, border) <= 10, Textures(button, border) .. " textures")
+		box:SetGlowColor(1, 0, 0, 1)
+		box:SetGlow(true, "accent")
+		assert.is_true(Textures(button, border) <= 18, Textures(button, border) .. " textures")
+	end)
+
+	it("frames FramesUI creates per unit frame: 0, and it re-levels none", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local made, levels = Helpers.CountFrameCalls(function()
+			local box = UI:Box(button, opts)
+			box:SetGlow(true, "accent")
+			box:Apply()
+		end)
+		assert.equals(0, made)
+		assert.equals(0, levels)
+	end)
+
+	it("unit-frame Box create: at most 70 client calls", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		opts.hoverHalo = nil
+		local calls = Helpers.CountClientCalls("FramesUI/", function() UI:Box(button, opts) end)
+		assert.is_true(calls <= 70, calls .. " calls")
+	end)
+
+	it("Box:Apply with nothing changed: 0 calls, 0 B with metrics", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local box = UI:Box(button, opts)
+		box:SetGlow(true, "accent")
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() box:Apply() end))
+		assert.equals(0, Helpers.LibraryAllocated(function() box:Apply() end))
+	end)
+
+	it("SetGlowColor and the border colour: 8 SetVertexColor, 0 B", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local box = UI:Box(button, opts)
+		box:SetGlow(true, "accent")
+		local r, g, b, a = Helpers.SecretColor(1, 0.1, 0, 1)
+		assert.equals(8, Calls({ "SetVertexColor" }, function() box:SetGlowColor(r, g, b, a) end))
+		assert.equals(8, Helpers.CountClientCalls("FramesUI/", function() box:SetBorderColorRGBA(1, 0.1, 0, 1) end))
+		assert.equals(8, Calls({ "SetVertexColor" }, function() box:SetBorderColorRGBA(1, 0.1, 0, 1) end))
+		assert.equals(0, Helpers.LibraryAllocated(function() box:SetGlowColor(1, 0.1, 0, 1) end))
+		assert.equals(0, Helpers.LibraryAllocated(function() box:SetBorderColorRGBA(1, 0.1, 0, 1) end))
+	end)
+
+	it("glow or hover toggle: 0 layout writes", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local box = UI:Box(button, opts)
+		box:SetGlow(true, "accent")
+		box:SetGlow(false)
+		box:SetHoverHalo(true)
+		box:SetHoverHalo(false)
+		assert.equals(0, Calls(LAYOUT, function()
+			for _, on in ipairs({ true, false, true, false }) do
+				box:SetGlow(on, "accent")
+				box:SetHoverHalo(on)
+			end
+		end))
+	end)
+
+	it("40-raid refresh with the same settings: 0 FramesUI calls", function()
+		local _, UI = Setup()
+		for _ = 1, 40 do
+			local button, _, opts = UnitFrame(UI)
+			UI:Box(button, opts):SetGlow(true, "accent")
+		end
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() UI:RefreshAll() end))
+		assert.equals(0, Helpers.LibraryAllocated(function() UI:RefreshAll() end, 10))
+	end)
+end)
+
 describe("Border rails #border", function()
 	it("skips an unchanged Apply and SetLight, and shows again after SetShown", function()
 		local _, UI, frame = Setup()

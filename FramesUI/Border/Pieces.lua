@@ -132,8 +132,8 @@ function Pieces.Texture(host, layer, overlay)
 			parent = overlay
 		end
 	end
-	local texture = parent:CreateTexture(nil, drawLayer)
-	texture:SetDrawLayer(drawLayer, spec[2])
+	-- The sublevel with it: one client call less than SetDrawLayer after.
+	local texture = parent:CreateTexture(nil, drawLayer, nil, spec[2])
 	return texture
 end
 
