@@ -348,6 +348,54 @@ local function HoverComparison(beams)
 	return root
 end
 
+-- Compact borders on aura-button-like frames: the icon, and a cover above it
+-- that holds the border. Columns are sizes; rows are plain, glowing and
+-- dispel-tinted (tint = false, coloured once), and a non-square one.
+local COMPACT_SIZES = { 12, 16, 20, 24, 40 }
+local function CompactBorders()
+	local UI = Helpers.LoadLibrary():New("CompactBorders")
+	local cell = UI:BorderSize(UIParent)
+	local root = CreateFrame("Frame", nil, UIParent)
+	root:SetSize(300, 240)
+	root:SetPoint("CENTER")
+	local background = root:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(UI:ColorRGBA("background"))
+	local rows = {
+		{},
+		{ glow = "accent" },
+		{ tint = false, color = { 0.64, 0.21, 0.93, 1 }, glow = { 0.64, 0.21, 0.93, 1 } },
+	}
+	local function Aura(x, y, width, height, opts)
+		local button = CreateFrame("Button", nil, root)
+		button:SetSize(width, height)
+		button:SetPoint("TOPLEFT", root, "TOPLEFT", x, -y)
+		local inset = UI.theme.border.inset * cell / 14
+		local icon = button:CreateTexture(nil, "BACKGROUND")
+		icon:SetPoint("TOPLEFT", inset, -inset)
+		icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+		icon:SetTexture(134400)
+		icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		local cover = CreateFrame("Frame", nil, button)
+		cover:SetAllPoints()
+		cover:SetFrameLevel(button:GetFrameLevel() + 2)
+		opts.anchor, opts.width, opts.height, opts.borderSize = button, width, height, cell
+		UI:CompactBorder(cover, opts)
+	end
+	for row, base in ipairs(rows) do
+		local x = 16
+		for _, size in ipairs(COMPACT_SIZES) do
+			local opts = {}
+			for key, value in pairs(base) do opts[key] = value end
+			Aura(x, 16 + (row - 1) * 60, size, size, opts)
+			x = x + size + 20
+		end
+	end
+	Aura(16, 196, 40, 24, { glow = "accent" })
+	Aura(76, 196, 24, 16, {})
+	return root
+end
+
 local function HeaderHalos()
 	local UI = Helpers.LoadGallery().UI
 	local list = UI:VirtualList(UIParent, {
@@ -373,6 +421,7 @@ return {
 	{ name = "hover-comparison", build = function() return HoverComparison(false) end, options = { pad = 12, scale = SCALE } },
 	{ name = "hover-beams", build = function() return HoverComparison(true) end, options = { pad = 12, scale = SCALE } },
 	{ name = "header-halos", build = HeaderHalos, options = { pad = 12, scale = 2 * SCALE } },
+	{ name = "compact-borders", build = CompactBorders, options = { pad = 8, scale = 2 * SCALE } },
 
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },

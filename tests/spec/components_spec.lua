@@ -460,6 +460,152 @@ describe("Compact icons #components", function()
 	end)
 end)
 
+describe("Compact borders on a caller's frame #components", function()
+	-- An aura button as unit-frames makes it: the icon frame, and a cover
+	-- above its cooldown swipe that holds the border.
+	local function AuraButton(width, height)
+		local button = CreateFrame("Button", nil, UIParent)
+		button:SetSize(width, height or width)
+		local cover = CreateFrame("Frame", nil, button)
+		cover:SetAllPoints()
+		return button, cover
+	end
+
+	-- Calls of `name` on `frame` while `run` runs.
+	local function Watch(frames, names, run)
+		local count = 0
+		for _, frame in ipairs(frames) do
+			for _, name in ipairs(names) do
+				local method = frame[name]
+				rawset(frame, name, function(...)
+					count = count + 1
+					return method(...)
+				end)
+			end
+		end
+		local ok, err = pcall(run)
+		for _, frame in ipairs(frames) do
+			for _, name in ipairs(names) do rawset(frame, name, nil) end
+		end
+		assert(ok, err)
+		return count
+	end
+
+	it("dresses a caller's frame: no frame made, no size set or read, nothing measured", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local button, cover = AuraButton(24, 18)
+		Helpers.SetSecretScale(button, 1)
+		Helpers.SetSecretSize(button, 24, 18)
+		local border
+		local reads = Watch({ button, cover }, {
+			"SetSize", "SetWidth", "SetHeight", "GetEffectiveScale", "GetScale", "GetWidth", "GetHeight", "GetSize", "GetRect",
+		}, function()
+			local made = Helpers.CountFrameCalls(function()
+				border = UI:CompactBorder(cover, { anchor = button, width = 24, height = 18, borderSize = cell })
+			end)
+			assert.equals(0, made)
+		end)
+		assert.equals(0, reads)
+		local lines = border:GetTextures()
+		-- Non-square: each corner takes half of each side, up to one cell.
+		local corner = State(lines[1])
+		assert.equals(cover, lines[1]:GetParent())
+		assert.same({ "TOPLEFT", button, "TOPLEFT", 0, 0 }, corner.points[1])
+		assert.equals(math.min(12, cell), corner.width)
+		assert.equals(9, corner.height)
+		assert.equals("OVERLAY", corner.layer)
+		assert.has_error(function() UI:CompactBorder(cover, { size = 24 }) end)
+	end)
+
+	it("draws 4 line pieces up to two cells and 8 above, for 24 calls (48 above)", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		for _, size in ipairs({ 12, 16, 20, 24, 40 }) do
+			local _, cover = AuraButton(size)
+			local border
+			local calls = Helpers.CountClientCalls("FramesUI/", function()
+				border = UI:CompactBorder(cover, { size = size, borderSize = cell })
+			end)
+			local over = size > 2 * cell
+			assert.equals(over and 8 or 4, #border:GetTextures(), "size " .. size)
+			assert.equals(over and 48 or 24, calls, "size " .. size)
+		end
+		-- Wide and short: only the long sides get their edges.
+		local _, cover = AuraButton(40, 16)
+		assert.equals(6, #UI:CompactBorder(cover, { width = 40, height = 16, borderSize = cell }):GetTextures())
+	end)
+
+	it("never touches its pieces after setup with tint = false", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local _, cover = AuraButton(40)
+		local border = UI:CompactBorder(cover, { size = 40, borderSize = cell, tint = false, color = "accent", glow = "danger", fill = "panel" })
+		local lines, glows, fill = border:GetTextures()
+		assert.equals(8, #lines)
+		assert.equals(8, #glows)
+		assert.is_not_nil(fill)
+		assert.same(UI.theme.colors.accent, State(lines[5]).vertexColor)
+		local pieces = { fill }
+		for _, list in ipairs({ lines, glows }) do
+			for _, texture in ipairs(list) do pieces[#pieces + 1] = texture end
+		end
+		local touched = Watch(pieces, { "SetVertexColor", "Show", "Hide", "SetShown" }, function()
+			UI:SetTheme({ preset = "gold" })
+		end)
+		assert.equals(0, touched)
+		assert.has_error(function() border:SetColor("danger") end)
+		assert.has_error(function() border:SetShown(false) end)
+		assert.has_error(function() border:SetGlowColor(1, 0, 0, 1) end)
+	end)
+
+	it("adds glow pieces that stay ADD, and a fill inside the inset", function()
+		local FUI, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		for _, size in ipairs({ 16, 40 }) do
+			local _, cover = AuraButton(size)
+			local border = UI:CompactBorder(cover, { size = size, borderSize = cell, glow = true, fill = "panel" })
+			local lines, glows, fill = border:GetTextures()
+			assert.equals(#lines, #glows)
+			local reach = FUI.Atlas.pad * cell / 14
+			local first = State(glows[1])
+			assert.equals("ADD", first.blendMode)
+			assert.equals("ARTWORK", first.layer)
+			assert.same({ "TOPLEFT", cover, "TOPLEFT", -reach, reach }, first.points[1])
+			assert.same(UI.theme.colors.accent, first.vertexColor)
+			assert.equals(UI.theme.glow.opacity, glows[1]:GetAlpha())
+			border:SetGlowColor(1, 0, 0, 1)
+			for _, piece in ipairs(glows) do
+				assert.equals("ADD", State(piece).blendMode)
+				assert.same({ 1, 0, 0, 1 }, State(piece).vertexColor)
+			end
+			local inset = UI.theme.border.inset * cell / 14
+			assert.same({ "TOPLEFT", cover, "TOPLEFT", inset, -inset }, State(fill).points[1])
+			assert.equals("BACKGROUND", State(fill).layer)
+			assert.same(UI.theme.colors.panel, State(fill).vertexColor)
+		end
+	end)
+
+	it("restyles with tint: colours, raw colours and shown", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local _, cover = AuraButton(24)
+		local border = UI:CompactBorder(cover, { size = 24, borderSize = cell, glow = true })
+		local lines, glows = border:GetTextures()
+		assert.same(UI.theme.colors.border, State(lines[1]).vertexColor)
+		border:SetColor("accent")
+		assert.same(UI.theme.colors.accent, State(lines[4]).vertexColor)
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() border:SetColor("accent") end))
+		border:SetColorRGBA(0.2, 0.4, 0.6, 1)
+		assert.same({ 0.2, 0.4, 0.6, 1 }, State(lines[2]).vertexColor)
+		border:SetShown(false)
+		assert.is_false(lines[1]:IsShown())
+		assert.is_false(glows[1]:IsShown())
+		border:SetShown(true)
+		assert.is_true(lines[1]:IsShown())
+	end)
+end)
+
 describe("Text, panels, dividers and icons #components", function()
 	it("sets fonts and colours from the text style", function()
 		local _, UI = Setup()

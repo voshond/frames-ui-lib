@@ -310,6 +310,28 @@ function Pieces.SetShadow(texture, tier, name)
 		(y + bounds.top) / shadows.height, (y + bounds.bottom) / shadows.height)
 end
 
+--[[
+Texels `left` to `right` and `top` to `bottom` of a piece's shadow (or
+glow), counted from the piece's cell as SetRailPart counts them: below 0 or
+above 14 reaches into the shadow's padding. A compact border's corner glow
+shows only its quarter, with its outer padding.
+]]
+function Pieces.SetShadowPart(texture, tier, name, left, right, top, bottom)
+	local Atlas = FUI.Atlas
+	local shadows = Atlas.shadows
+	local cells = shadows.tiers[tier]
+	if not cells then error("FramesUI: no shadow tier " .. tostring(tier), 2) end
+	local cell = cells[name]
+	if not cell then error("FramesUI: no shadow for " .. tostring(name), 2) end
+	drawn[texture] = nil
+	local pad = Atlas.pad
+	local span = Atlas.cell + 2 * pad
+	local x, y = cell[1] * span + pad + Atlas.crop, cell[2] * span + pad + Atlas.crop
+	texture:SetTexture(FUI:Media(shadows.file))
+	texture:SetTexCoord((x + left) / shadows.width, (x + right) / shadows.width,
+		(y + top) / shadows.height, (y + bottom) / shadows.height)
+end
+
 -- The shadow of a strip kind.
 function Pieces.StripShadow(kind)
 	return STRIPS[kind].name
