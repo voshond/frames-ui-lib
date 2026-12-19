@@ -30,6 +30,7 @@ Theme.defaults = {
 		surfaceDisabled = { 0.09, 0.09, 0.1, 0.6 },
 		selected = { 0.31, 0.64, 1, 0.22 },
 		border = { 0.5, 0.5, 0.5, 1 },
+		tableSeparator = { 0.5, 0.5, 0.5, 1 },
 		borderHover = { 0.75, 0.75, 0.75, 1 },
 		borderStrong = { 1, 1, 1, 1 },
 		borderDisabled = { 0.32, 0.32, 0.32, 1 },
@@ -96,7 +97,7 @@ Theme.defaults = {
 	},
 	spacing = { xs = 2, sm = 4, md = 8, lg = 12, xl = 16, xxl = 24 },
 	-- Control heights; a control is at least two border sizes tall.
-	controls = { xs = 18, sm = 24, md = 28, lg = 32, check = 20 },
+	controls = { xs = 18, sm = 24, md = 28, lg = 32, xl = 36, check = 20 },
 	-- Button colours: variant, then state, then fill/border/text tokens, and
 	-- glow: the colour of the glow around it in that state.
 	buttons = {

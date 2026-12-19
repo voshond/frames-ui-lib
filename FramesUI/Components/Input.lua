@@ -12,6 +12,7 @@ A single-line text field.
 		onChange = function(input, text, userInput) end,   -- every edit
 		onSubmit = function(input, text) end,              -- Enter
 		maxLetters = 40, numeric = false,
+		unit = "kg", -- optional text or a coin: gold, silver, copper
 		-- Keys for the host (a list of results under the field):
 		onArrow = function(input, key) end,                -- "UP", "DOWN", "LEFT", "RIGHT"
 		onEnter = function(input, text) end,               -- return false: the field keeps focus
@@ -32,13 +33,64 @@ local Input = FUI.Widget:Extend("Input")
 
 local PADDING = 6
 
-function Input:OnCreate(parent, opts)
+local COINS = { gold = "Gold", silver = "Silver", copper = "Copper" }
+
+-- The stem occupies the fourth texel of both tees.
+function Input:Segment(side)
+	return self.context:Rail(self.control, {
+		axis = "v", ends = "tee", bases = { 3, 12 },
+		from = { self.control, "TOP" .. side }, to = { self.control, "BOTTOM" .. side },
+	})
+end
+
+function Input:PlaceSegment(rail, x)
+	local _, texel = self.box:GetMetrics()
+	local offset = x - 3 * texel
+	rail.opts.from[3], rail.opts.to[3] = offset, offset
+	rail:Apply()
+end
+
+function Input:CreateUnit(unit)
+	local frame = self.control
+	self.unitFill = frame:CreateTexture(nil, "ARTWORK")
+	self.unitRail = self:Segment("RIGHT")
+	if COINS[unit] then
+		self.coin = frame:CreateTexture(nil, "OVERLAY")
+		self.coin:SetTexture("Interface\\MoneyFrame\\UI-" .. COINS[unit] .. "Icon")
+		self.coin:SetPoint("CENTER", self.unitFill)
+	else
+		self.unitText = frame:CreateFontString(nil, "OVERLAY")
+		self.unitText:SetPoint("CENTER", self.unitFill)
+	end
+end
+
+function Input:LayoutUnit(height)
+	local inset = self.box:GetInset()
+	local width
+	if self.coin then
+		local size = math.min(16, height - 2 * inset)
+		self.coin:SetSize(size, size)
+		width = math.max(height, size + 2 * PADDING)
+	else
+		self.unitText:SetFont(self.context:Font("body"))
+		self.unitText:SetText(self.opts.unit)
+		width = math.ceil(FUI.Widget.TextWidth(self.unitText)) + 2 * PADDING + inset
+	end
+	self.unitFill:ClearAllPoints()
+	self.unitFill:SetPoint("TOPLEFT", self.control, "TOPRIGHT", -width, -inset)
+	self.unitFill:SetPoint("BOTTOMRIGHT", self.control, "BOTTOMRIGHT", -inset, inset)
+	self:PlaceSegment(self.unitRail, -width)
+	return width
+end
+
+function Input:OnCreate(parent, opts, skipUnit)
 	local frame = CreateFrame("Frame", nil, parent)
 	self.frame = self:WrapField(frame)
 	frame:EnableMouse(true)
 	self.box = self.context:Box(frame, {
 		corners = opts.corners, fill = "background", shadow = false, halo = "outer", inset = true,
 	})
+	if not skipUnit and opts.unit and opts.unit ~= "" then self:CreateUnit(opts.unit) end
 	local edit = self:CreateEditBox(frame)
 	self.edit = edit
 	edit:SetAutoFocus(false)
@@ -67,12 +119,14 @@ function Input:OnCreate(parent, opts)
 		self:OnEscape()
 	end)
 	edit:SetScript("OnEnterPressed", function()
+		if self:OnEnterPressed() == false then return end
 		local text = edit:GetText()
 		if self.opts.onSubmit then self.opts.onSubmit(self, text) end
 		if self.opts.onEnter and self.opts.onEnter(self, text) == false then return end
 		edit:ClearFocus()
 	end)
 	edit:SetScript("OnArrowPressed", function(_, key)
+		self:OnArrowPressed(key)
 		if self.opts.onArrow then self.opts.onArrow(self, key) end
 	end)
 	edit:SetScript("OnTextChanged", function(_, userInput)
@@ -85,6 +139,9 @@ end
 function Input:CreateEditBox(frame)
 	return CreateFrame("EditBox", nil, frame)
 end
+
+function Input:OnEnterPressed() end
+function Input:OnArrowPressed(key) end
 
 function Input:OnEscape()
 	self.edit:ClearFocus()
@@ -107,6 +164,7 @@ function Input:OnApply(theme)
 	frame:SetSize(self:LayoutWidth(180), height)
 	local pad = self.box:GetInset() + PADDING
 	local left, right = self:Insets()
+	if self.unitRail then right = right + self:LayoutUnit(height) end
 	self.edit:SetFont(self.context:Font("body"))
 	self.edit:ClearAllPoints()
 	self.edit:SetPoint("TOPLEFT", frame, "TOPLEFT", pad + left, 0)
@@ -122,7 +180,16 @@ end
 function Input:ApplyState()
 	local styles = self.context.theme.input
 	local style = styles[self:GetStateName(styles)] or styles.normal
-	self.box:SetColors(style.fill, self:ErrorBorder(style.border))
+	local border = self:ErrorBorder(style.border)
+	self.box:SetColors(style.fill, border)
+	if self.backing then self.backing:SetColorTexture(self.context:ColorRGBA(style.fill)) end
+	if self.itemRail then self.itemRail:SetColor(border) end
+	if self.unitRail then
+		self.unitRail:SetColor(border)
+		self.unitFill:SetColorTexture(self.context:ColorRGBA(self.state.disabled and "surfaceDisabled" or "surface"))
+		if self.coin then self.coin:SetDesaturated(self.state.disabled) end
+		if self.unitText then self.unitText:SetTextColor(self.context:ColorRGBA(style.text)) end
+	end
 	self.box:SetGlow(style.glow ~= nil, style.glow and self:ErrorBorder(style.glow))
 	self.placeholder:SetTextColor(self.context:ColorRGBA(self.state.disabled and "textDisabled" or "textMuted"))
 	Motion.Color(self.context, self.edit, "text", self.context:Color(style.text), function(r, g, b, a)
@@ -170,6 +237,7 @@ function Input:HasFocus()
 end
 
 function Input:OnRelease()
+	if self.unitRail then self.unitRail:Release() end
 	self.edit:ClearFocus()
 	self.box:Release()
 	self:ReleaseFormText()
@@ -191,6 +259,7 @@ scopes, a picker for what to search in its right end.
 	})
 	search:GetText(); search:SetText("ore"); search:SetScope("names"); search:GetScope()
 
+bare = true keeps the input fill and leaves the border to the parent.
 placeholder defaults to "Search". Escape clears the text first, then
 leaves the field (onEscape returning false skips both). The scope picker is
 part of the field: a compact Select trigger behind a divider, with no
@@ -202,7 +271,12 @@ local SearchBox = Input:Extend("SearchBox")
 
 function SearchBox:OnCreate(parent, opts)
 	if opts.placeholder == nil then opts.placeholder = "Search" end
-	Input.OnCreate(self, parent, opts)
+	Input.OnCreate(self, parent, opts, true)
+	if opts.bare then
+		self.box:SetShown(false)
+		self.backing = self.control:CreateTexture(nil, "BACKGROUND")
+		self.backing:SetAllPoints()
+	end
 	self.glass = self.control:CreateTexture(nil, "ARTWORK")
 	FUI.Pieces.SetIcon(self.glass, "search")
 	self.clear = CreateFrame("Button", nil, self.control)
@@ -265,7 +339,9 @@ function SearchBox:OnApply(theme)
 	local size, pad = self:IconSize(), self.box:GetInset() + 4
 	self.glass:SetSize(size, size)
 	self.glass:ClearAllPoints()
-	self.glass:SetPoint("LEFT", self.control, "LEFT", pad, 0)
+	-- The visible magnifier sits a pixel below centre between the host rails.
+	local offset = self.backing and FUI.Pixel.Unit(self.control) or 0
+	self.glass:SetPoint("LEFT", self.control, "LEFT", pad, offset)
 	self.clear:SetSize(size, size)
 	self.clear:ClearAllPoints()
 	if not self.scope then
@@ -347,7 +423,7 @@ colours are the Input's (theme.input).
 local TextBox = Input:Extend("TextBox")
 
 function TextBox:OnCreate(parent, opts)
-	Input.OnCreate(self, parent, opts)
+	Input.OnCreate(self, parent, opts, true)
 	-- A multi-line EditBox inserts the new line itself.
 	self.edit:SetScript("OnEnterPressed", nil)
 	self.placeholder:SetWordWrap(true)

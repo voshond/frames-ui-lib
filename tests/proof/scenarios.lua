@@ -9,10 +9,20 @@ local SCALE = 1080 / 768
 local function Page(key, preset)
 	return function()
 		local ns = Helpers.LoadGallery()
-		if preset then ns.UI:SetTheme({ preset = preset }) end
+		if preset then ns.Gallery:SetPreset(preset) end
 		ns.Gallery:Show(key)
 		return ns.Gallery.window:GetFrame()
 	end
+end
+
+local function ItemMatches()
+	local ns = Helpers.LoadGallery()
+	ns.Gallery:Show("fields")
+	local search = ns.Gallery.itemSearch
+	search.edit:RunScript("OnEditFocusGained")
+	search:SetText("Copper")
+	search.edit:RunScript("OnTextChanged", true)
+	return ns.Gallery.window:GetFrame()
 end
 
 -- The Components page with the multiple-choice Select open.
@@ -79,7 +89,7 @@ end
 local function SettingsScrolled()
 	local ns = Helpers.LoadGallery()
 	ns.Gallery:Show("settings")
-	ns.Gallery.nav:Select("Profiles/Export")
+	ns.Gallery.settingsNav:Select("Profiles/Export")
 	return ns.Gallery.window:GetFrame()
 end
 
@@ -88,7 +98,7 @@ end
 local function SettingsPinned()
 	local ns = Helpers.LoadGallery()
 	ns.Gallery:Show("settings")
-	ns.Gallery.nav.area:ScrollTo(305, true)
+	ns.Gallery.settingsNav.area:ScrollTo(305, true)
 	return ns.Gallery.window:GetFrame()
 end
 
@@ -97,8 +107,8 @@ end
 local function NavInBox()
 	local ns = Helpers.LoadGallery()
 	ns.Gallery:Show("settings")
-	ns.Gallery.nav.area:ScrollTo(150, true)
-	return ns.Gallery.nav:GetFrame():GetParent()
+	ns.Gallery.settingsNav.area:ScrollTo(150, true)
+	return ns.Gallery.settingsNav:GetFrame():GetParent()
 end
 
 -- The Settings page with the scoped SearchBox's list open.
@@ -145,10 +155,21 @@ end
 local function SideTab(state, preset)
 	return function()
 		local ns = Helpers.LoadGallery()
-		if preset then ns.UI:SetTheme({ preset = preset }) end
+		if preset then ns.Gallery:SetPreset(preset) end
 		ns.Gallery:Show("sketch")
 		return ns.Gallery.sideTabs[state]
 	end
+end
+
+local function MenuProof(menu, window)
+	local base = window:GetFrameLevel() + 200
+	menu.frame:SetFrameLevel(base)
+	for depth, level in ipairs(menu.levels) do
+		level:SetFrameLevel(base + depth * 20)
+		level.box:Apply()
+		for _, menuRow in ipairs(level.rows) do menuRow:SetFrameLevel(base + depth * 20 + 1) end
+	end
+	return window
 end
 
 -- The Quests page with a quest's menu open at the cursor, its submenu out.
@@ -168,14 +189,37 @@ local function QuestMenuOpen()
 	menu.levels[1]:ClearAllPoints()
 	menu.levels[1]:SetPoint("TOPLEFT", window, "TOPLEFT", 560, -440)
 	menu.levels[1].rows[4]:RunScript("OnEnter")
-	local base = window:GetFrameLevel() + 200
-	menu.frame:SetFrameLevel(base)
-	for depth, level in ipairs(menu.levels) do
-		level:SetFrameLevel(base + depth * 20)
-		level.box:Apply()
-		for _, menuRow in ipairs(level.rows) do menuRow:SetFrameLevel(base + depth * 20 + 1) end
+	return MenuProof(menu, window)
+end
+
+local function TableMenu(id, action, choice)
+	return function()
+		local ns = Helpers.LoadGallery()
+		ns.Gallery:Show("tables")
+		local window = ns.Gallery.window:GetFrame()
+		local grid = id == "role" and ns.Gallery.roster or ns.Gallery.market
+		if id == "role" then grid:SetFilter(id, { Tank = true, Healer = true }) end
+		if action == "Columns" then grid:SetVisible("quantity", false) end
+		grid.headers[id]:RunScript("OnClick", "RightButton")
+		local menu = ns.UI.menu
+		menu.frame:SetParent(window)
+		for _, row in ipairs(menu.levels[1].rows) do
+			if row.item.text == action then row:RunScript("OnEnter") end
+		end
+		if choice then
+			menu.levels[2].rows[choice]:RunScript("OnClick", "LeftButton")
+			-- The renderer ignores FULLSCREEN_DIALOG. Preserve relative levels
+			-- while drawing the editor above the table border.
+			local function Raise(frame)
+				local children = { frame:GetChildren() }
+				frame:SetFrameLevel(frame:GetFrameLevel() + 200)
+				for _, child in ipairs(children) do Raise(child) end
+			end
+			Raise(grid.editor)
+			return window
+		end
+		return MenuProof(menu, window)
 	end
-	return window
 end
 
 -- The Quests page with its log scrolled and a zone folded, the chain zoomed out.
@@ -451,11 +495,13 @@ return {
 	{ name = "gallery-select-open", build = SelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-pieces", build = Page("pieces"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-compare", build = Page("compare"), options = { pad = 24, scale = SCALE } },
-	{ name = "gallery-components", build = Page("components"), options = { pad = 24, scale = SCALE } },
-	{ name = "gallery-choices", build = Page("choices"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-components", build = Page("components", "grey"), options = { pad = 24, scale = SCALE } },
+	{ name = "item-matches", build = ItemMatches, options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-fields", build = Page("fields"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-choices", build = Page("choices", "grey"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-choices-gold", build = Page("choices", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-choices-bagsmith", build = Page("choices", "bagsmith"), options = { pad = 24, scale = SCALE } },
-	{ name = "gallery-windows", build = Page("windows"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-windows", build = Page("windows", "grey"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-windows-gold", build = Page("windows", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-long-select-open", build = LongSelectOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-modal", build = ModalOpen, options = { pad = 24, scale = SCALE } },
@@ -472,7 +518,7 @@ return {
 	{ name = "gallery-components-gold", build = Page("components", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-components-bagsmith", build = Page("components", "bagsmith"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-windows-bagsmith", build = Page("windows", "bagsmith"), options = { pad = 24, scale = SCALE } },
-	{ name = "gallery-settings", build = Page("settings"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-settings", build = Page("settings", "grey"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-gold", build = Page("settings", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-bagsmith", build = Page("settings", "bagsmith"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-scrolled", build = SettingsScrolled, options = { pad = 24, scale = SCALE } },
@@ -481,6 +527,12 @@ return {
 	{ name = "navlist-in-box", build = NavInBox, options = { pad = 12, scale = 4 * SCALE } },
 	{ name = "gallery-settings-scope-open", build = ScopeOpen, options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-settings-fonts-open", build = MediaOpen(1), options = { pad = 24, scale = SCALE } },
+	{ name = "table-filters", build = TableMenu("item", "Filter"), options = { pad = 24, scale = SCALE } },
+	{ name = "table-columns", build = TableMenu("item", "Columns"), options = { pad = 24, scale = SCALE } },
+	{ name = "table-text", build = TableMenu("item", "Filter", 2), options = { pad = 24, scale = SCALE } },
+	{ name = "table-price", build = TableMenu("price", "Filter", 2), options = { pad = 24, scale = SCALE } },
+	{ name = "table-roles", build = TableMenu("role", "Filter"), options = { pad = 24, scale = SCALE } },
+	{ name = "gallery-tables", build = Page("tables"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-quests", build = Page("quests"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-quests-gold", build = Page("quests", "gold"), options = { pad = 24, scale = SCALE } },
 	{ name = "gallery-quests-menu-open", build = QuestMenuOpen, options = { pad = 24, scale = SCALE } },
