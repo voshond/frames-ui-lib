@@ -12,7 +12,8 @@ theme.
 ]]
 local Theme = FUI.Theme
 
-local Context = {}
+-- Kept across upgrades, like the classes: older contexts use the new methods.
+local Context = FUI.Refill(FUI.Context)
 FUI.Context = Context
 
 -- class -> its UI:Name(parent, opts) constructor, made once.

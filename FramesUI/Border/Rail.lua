@@ -66,23 +66,33 @@ local nextId = 0
 
 function Rail:New(context, host, opts)
 	nextId = nextId + 1
-	local rail = setmetatable({ context = context, host = host, opts = opts, id = nextId, textures = {}, signature = {} }, self)
+	local rail = setmetatable({ context = context, host = host, opts = opts, id = nextId }, self)
 	assert(opts.axis == "h" or opts.axis == "v", "FramesUI: a rail needs axis \"h\" or \"v\"")
 	assert(opts.from and opts.to, "FramesUI: a rail needs from and to anchors")
-	rail.glows, rail.outline, rail.parts, rail.names = {}, {}, {}, {}
-	rail.channel = "rail" .. nextId
-	rail.writeLines = function(r, g, b, a)
-		local textures = rail.textures
+	rail.borderToken = opts.border or "border"
+	rail:Upgrade()
+	context:Register(rail)
+	rail:Apply()
+	return rail
+end
+
+local TABLES = { "textures", "signature", "glows", "outline", "parts", "names" }
+
+-- Makes what the rail lacks: everything for a new rail, the newer fields
+-- for one an older copy built (see Box:Upgrade).
+function Rail:Upgrade()
+	for _, key in ipairs(TABLES) do
+		if not self[key] then self[key] = {} end
+	end
+	if not self.channel then self.channel = "rail" .. self.id end
+	self.writeLines = function(r, g, b, a)
+		local textures = self.textures
 		for _, key in ipairs(LINES) do
 			local texture = textures[key]
 			if texture then texture:SetVertexColor(r, g, b, a) end
 		end
 	end
-	Pieces.InitGlow(rail, "railGlow" .. nextId)
-	rail.borderToken = opts.border or "border"
-	context:Register(rail)
-	rail:Apply()
-	return rail
+	if not self.writeGlow then Pieces.InitGlow(self, "railGlow" .. self.id) end
 end
 
 -- The drawn size and one texel (see Pieces.Metrics).
