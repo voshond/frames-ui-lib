@@ -447,6 +447,22 @@ style) in the manifest and run the bake. It downloads the SVG into
 data in the manifest too. The bake needs `rsvg-convert`, ImageMagick and
 `curl`.
 
+The outline symbols come from Lucide 0.469.0 (`lucide-static`), saved by
+hand into `symbols/svg/` and baked at Lucide's stroke of 2 without `grow`,
+so they all have the same stroke. A symbol's name is its Lucide name with
+`_` for `-`: `list_filter`, `maximize_2`, `expand`, `minimize_2`, `shrink`,
+`x`, `navigation`, `navigation_2`, `locate`, `locate_fixed`, `crosshair`,
+`rotate_ccw`, `house`, `pin`, `pin_off`, `map_pin_plus`, `map_pin`, `flag`,
+`puzzle`, `blocks`, `layout_grid`, `ellipsis`, `settings_2`,
+`sliders_horizontal`, `plus`, `minus`, `zoom_in`, `zoom_out`,
+`panel_right_close`, `panel_right_open`. Three names that Material already
+has get a `lucide_` prefix: `lucide_settings`, `lucide_chevron_left` and
+`lucide_chevron_right`.
+
+```lua
+UI:IconButton(parent, { symbol = "zoom_in", variant = "ghost", tooltip = "Zoom in" })
+```
+
 Planned next: sidebars and icon grids.
 
 ## Development

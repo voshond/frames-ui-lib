@@ -18,9 +18,12 @@ filled) by Google, under the Apache License 2.0
 (https://github.com/marella/material-symbols). `scripts/bake-symbols.lua`
 adds a gradient, edges and a shadow to them.
 
-The atlas also includes Lucide's [list-filter](https://lucide.dev/icons/list-filter)
-in `symbols/svg/list_filter.svg`. See `FramesUI/Art/Lucide-LICENSE.txt` for the
-license. The bake thickens the strokes and adds both finishes.
+The atlas also includes Lucide icons (https://lucide.dev): list-filter in
+`symbols/svg/list_filter.svg`, and the map button set from `lucide-static`
+0.469.0 in the other files of `symbols/svg/` whose manifest entries follow
+it. See `FramesUI/Art/Lucide-LICENSE.txt` for the license. The bake thickens
+list-filter's strokes, keeps the others at Lucide's stroke of 2 and adds
+both finishes.
 
 No Blizzard art is in this repository or used by the library. The border
 copies the line profile of `Interface\Tooltips\UI-Tooltip-Border` with
