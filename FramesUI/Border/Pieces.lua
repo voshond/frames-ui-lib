@@ -422,7 +422,7 @@ function Pieces.SetBeam(texture, from, style)
 end
 
 -- A baked symbol of Art/Symbols.tga (scripts/bake-symbols.lua) by its
--- Material name, in a finish: "gold" (default) or "plain" (white, for
+-- manifest name, in a finish: "gold" (default) or "plain" (white, for
 -- SetVertexColor). The cell is baked at four times its native 20 pixels,
 -- so it is filtered like Blizzard's map tiles, which also show smaller.
 function Pieces.SetSymbol(texture, name, finish)
