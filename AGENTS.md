@@ -96,20 +96,32 @@ targeted, UI scale 0.85.
   colour curve). `GetVertexColor` then reads its alpha back secret.
 - `SetAlpha` on a texture with a secret vertex alpha: accepted, and
   `GetAlpha` then reads back secret.
-
-Alpha (Forever 1.60.1.71542, December 2026, lab out of combat): a texture
-has one alpha. `SetVertexColor`'s alpha and `SetAlpha` write the same value
-and the last call wins; they do not multiply. `SetAlpha(0.5)` reads back
-0.502, and so does a texture that only got `SetVertexColor(r, g, b, 0.5)`.
-So never set a texture's alpha and then its vertex colour with an alpha:
-the second call drops the first. Up to MINOR 47, `Pieces.ApplyGlow` did that
-and every Box and Rail glow drew at full strength, whatever its opacity
-(the lab's 0.5 glow read 1.000). Now a token glow puts colour alpha x
-opacity into its vertex alpha, and a raw (secret) glow colour gets
-`SetAlpha(opacity)` after it (no arithmetic on a secret). The specs' mock
-follows the client through `tests/helpers.lua`.
 - `GetEffectiveScale` and `GetWidth` stay readable on the button and its
   child (0.850, 240) while nothing secret sets a scale or size.
+
+Alpha (Forever 1.60.1.71542, 2026-12-20): a texture has one alpha.
+`SetVertexColor`'s alpha and `SetAlpha` write the same value and the last
+call wins; they do not multiply. Up to MINOR 47, `Pieces.ApplyGlow` set the
+opacity and then the vertex colour, so every Box, Rail and compact glow drew
+at full strength (out of combat, the lab's 0.5 glow read 1.000). Since
+v1.48.0 a token glow puts colour alpha x opacity into its vertex alpha, and
+a raw (secret) glow colour gets `SetAlpha(opacity)` after it (no arithmetic
+on a secret). The specs' mock follows the client through `tests/helpers.lua`.
+
+In combat with v1.48.0 (12:38, a Young Wolf targeted, lab on opaque black):
+
+- `SetAlpha(0.5)` on a plain texture reads back 0.502, and so does a texture
+  that only got `SetVertexColor(r, g, b, 0.5)`. Colour alpha 0.5 then
+  `SetAlpha(1)` reads 1.000.
+- `SetAlpha(1)` after a secret vertex alpha takes effect: swatches A
+  (secret) and B (plain) both measure #3b9cf6; C and D (colour alpha 0.5
+  alone) both measure #1d4e7b, half as strong.
+- Box glows: G1 (opacity 1) reads 1.000 and G2 (0.5) reads 0.502 with the
+  accent token. After `SetGlowColor` with the secret colour both read
+  secret, and G2's glow measures about half of G1's (#0d1b29 against
+  #15314a, through stream compression).
+- BugGrabberDB: no FramesUI error; only the lab's expected
+  ADDON_ACTION_BLOCKED on the protected button's `SetFrameLevel`.
 
 So: never read a colour or alpha back and do arithmetic on it; keep colours
 the library sets in its own state. The caller's overlay (`overlay = frame`
