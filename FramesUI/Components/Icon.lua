@@ -259,13 +259,10 @@ function CompactBorder:New(context, holder, opts)
 		end
 	end
 	if border.glows then
+		border.glowOpacity = context.theme.glow.opacity
 		local r, g, b, a = context:ColorRGBA(opts.glow == true and "accent" or opts.glow)
-		local opacity = context.theme.glow.opacity
-		for _, piece in ipairs(border.glows) do
-			piece:SetBlendMode("ADD")
-			piece:SetVertexColor(r, g, b, a)
-			piece:SetAlpha(opacity)
-		end
+		for _, piece in ipairs(border.glows) do piece:SetBlendMode("ADD") end
+		border:WriteGlow(r, g, b, a)
 	end
 	if opts.fill then
 		local inset = context.theme.border.inset * texel
@@ -314,10 +311,19 @@ function CompactBorder:SetColorRGBA(r, g, b, a)
 	self:WriteColor(r, g, b, a)
 end
 
+-- One alpha per texture (see Pieces' glow notes): the opacity replaces a,
+-- which may be secret.
+function CompactBorder:WriteGlow(r, g, b, a)
+	for _, piece in ipairs(self.glows) do
+		piece:SetVertexColor(r, g, b, a)
+		piece:SetAlpha(self.glowOpacity)
+	end
+end
+
 function CompactBorder:SetGlowColor(r, g, b, a)
 	CheckTint(self, "SetGlowColor")
 	if not self.glows then return end
-	for _, piece in ipairs(self.glows) do piece:SetVertexColor(r, g, b, a) end
+	self:WriteGlow(r, g, b, a)
 end
 
 function CompactBorder:SetShown(shown)

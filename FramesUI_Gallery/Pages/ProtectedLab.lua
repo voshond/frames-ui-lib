@@ -14,10 +14,16 @@ returns a secret colour only while the target's health is restricted.
 local Lab = { results = {} }
 ns.Gallery.lab = Lab
 
--- The curve's one colour: the secret result has a known value, so swatch A
--- (secret, SetAlpha 0.5) can be compared with swatch B (plain, SetAlpha 0.5).
+-- The curve's one colour: the secret result has a known value, so each
+-- secret swatch has a plain twin. The swatches and glows sit on opaque
+-- black, so a pixel is colour x alpha. A and B get SetAlpha(1) after the
+-- colour (alpha 0.5), C and D the colour alone. The client keeps one alpha
+-- per texture, the last call wins: A and B draw at 1, twice as strong as C
+-- and D. If the two multiplied, all four would match. The glows G1 and G2
+-- draw at opacity 1 and 0.5.
 local R, G, B, A = 0.2, 0.6, 1, 0.5
-local SWATCH_ALPHA = 0.5
+local SWATCH_ALPHA = 1
+local GLOW_OPACITIES = { 1, 0.5 }
 
 local blockedCall -- the last ADDON_ACTION_BLOCKED / FORBIDDEN call
 
@@ -59,6 +65,22 @@ local function ProbeFrames()
 	SetLevel("SetFrameLevel, the protected button (control)", button)
 end
 
+-- Plain textures, set at build time and read back now.
+local function ProbePlainAlpha()
+	Add("GetAlpha on a plain texture after SetAlpha(0.5)", Describe(Lab.alphaProbe:GetAlpha()))
+	Add("GetAlpha on plain swatch B, colour alpha 0.5 then SetAlpha(1)", Describe(Lab.plainSwatch:GetAlpha()))
+	Add("GetAlpha on plain swatch D, colour alpha 0.5 alone", Describe(Lab.referenceSwatch:GetAlpha()))
+end
+
+-- The Box glow textures after Pieces.ApplyGlow set their opacity.
+local function ProbeGlowAlpha(when)
+	for index, box in ipairs(Lab.glows) do
+		local _, glow = next(box.glows)
+		Add(string.format("G%d glow GetAlpha (opacity %.1f), %s", index, GLOW_OPACITIES[index], when),
+			glow and Describe(glow:GetAlpha()) or "no glow texture")
+	end
+end
+
 local function ProbeColour()
 	local unit = UnitExists("target") and "target" or "player"
 	local color
@@ -79,9 +101,15 @@ local function ProbeColour()
 	Add("GetVertexColor alpha after it", Describe(readAlpha))
 
 	failure = Failure(function() swatch:SetAlpha(SWATCH_ALPHA) end)
-	Add("SetAlpha on a secret vertex alpha",
-		(failure or "accepted: A should match B, C is twice as strong") .. input)
+	Add("SetAlpha(1) on a secret vertex alpha",
+		(failure or "accepted: A should match B, C should match D") .. input)
 	Add("GetAlpha after it", Describe(swatch:GetAlpha()))
+
+	for index, box in ipairs(Lab.glows) do
+		failure = Failure(function() box:SetGlowColor(r, g, b, a) end)
+		Add("G" .. index .. " SetGlowColor takes it", (failure or "accepted") .. input)
+	end
+	ProbeGlowAlpha("after SetGlowColor")
 end
 
 local function ProbeScale()
@@ -101,6 +129,8 @@ function Lab.Run()
 		Add("Lab button", "not made: open the page out of combat")
 	else
 		ProbeFrames()
+		ProbePlainAlpha()
+		ProbeGlowAlpha("accent token")
 		ProbeColour()
 		ProbeScale()
 	end
@@ -111,19 +141,28 @@ function Lab.Run()
 	print("FramesUI lab: results saved, /fui lab shows them")
 end
 
--- The secure button and its non-protected child with the swatches: built
--- out of combat only (CreateFrame with a Secure template is refused in it).
-local function BuildButton()
+-- The secure button and its non-protected child with the swatches and glows:
+-- built out of combat only (CreateFrame with a Secure template is refused in it).
+local function BuildButton(UI)
 	if Lab.button or InCombatLockdown() then return end
 	local button = CreateFrame("Button", "FramesUIGalleryLabButton", UIParent, "SecureUnitButtonTemplate")
 	button:SetAttribute("unit", "player")
-	button:SetSize(240, 40)
+	button:SetSize(470, 60)
 	button:SetPoint("TOP", UIParent, "CENTER", 0, -320)
 	Lab.button = button
 
 	local child = CreateFrame("Frame", nil, button)
 	child:SetAllPoints()
 	Lab.child = child
+	local backdrop = child:CreateTexture(nil, "BACKGROUND")
+	backdrop:SetColorTexture(0, 0, 0, 1)
+	backdrop:SetAllPoints()
+	-- Read back only, never shown.
+	local probe = child:CreateTexture(nil, "ARTWORK")
+	probe:SetColorTexture(1, 1, 1, 1)
+	probe:SetAlpha(0.5)
+	probe:Hide()
+	Lab.alphaProbe = probe
 	local function Swatch(x, label)
 		local texture = child:CreateTexture(nil, "ARTWORK")
 		texture:SetColorTexture(1, 1, 1, 1)
@@ -135,10 +174,28 @@ local function BuildButton()
 		return texture
 	end
 	Lab.secretSwatch = Swatch(15, "A")
-	local plain = Swatch(90, "B")
+	local plain = Swatch(85, "B")
 	plain:SetVertexColor(R, G, B, A)
 	plain:SetAlpha(SWATCH_ALPHA)
-	Lab.fullSwatch = Swatch(165, "C")
+	Lab.plainSwatch = plain
+	Lab.fullSwatch = Swatch(155, "C")
+	local reference = Swatch(225, "D")
+	reference:SetVertexColor(R, G, B, A)
+	Lab.referenceSwatch = reference
+
+	-- No fill and no shadow: only the line and the additive glow on black.
+	Lab.glows = {}
+	for index, opacity in ipairs(GLOW_OPACITIES) do
+		local host = CreateFrame("Frame", nil, child)
+		host:SetSize(50, 30)
+		host:SetPoint("LEFT", 315 + (index - 1) * 80, 0)
+		local box = UI:Box(host, { fill = false, shadow = false, instant = true })
+		box:SetGlow(true, "accent", "outer", opacity)
+		local text = child:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		text:SetText("G" .. index)
+		text:SetPoint("CENTER", host)
+		Lab.glows[index] = box
+	end
 
 	local curve = C_CurveUtil.CreateColorCurve()
 	curve:AddPoint(0, CreateColor(R, G, B, A))
@@ -167,7 +224,9 @@ local function Build(UI, page)
 	})
 	intro:SetPoint("TOPLEFT", title:GetFrame(), "BOTTOMLEFT", 0, -6)
 	local swatches = UI:Text(page, {
-		text = "Swatches: A secret colour with SetAlpha 0.5, B plain colour with SetAlpha 0.5, C secret colour alone.",
+		text = "On black, colour alpha 0.5: A secret colour then SetAlpha 1, B plain colour then SetAlpha 1, "
+			.. "C secret colour alone, D plain colour alone. The last alpha call wins: A and B twice as strong as C and D. "
+			.. "G1 and G2: Box glows at opacity 1 and 0.5.",
 		style = "muted",
 	})
 	swatches:SetPoint("TOPLEFT", intro:GetFrame(), "BOTTOMLEFT", 0, -6)
@@ -179,9 +238,9 @@ local function Build(UI, page)
 	box:ShowResults(FramesUIGalleryResults and FramesUIGalleryResults.lab)
 	Lab.box = box
 
-	BuildButton()
+	BuildButton(UI)
 	page:HookScript("OnShow", function()
-		BuildButton()
+		BuildButton(UI)
 		if Lab.button and not InCombatLockdown() then Lab.button:Show() end
 	end)
 	page:HookScript("OnHide", function()
