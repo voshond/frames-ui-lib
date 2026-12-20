@@ -14,14 +14,18 @@ right shows where it is while the content is taller than the area.
 opts: width, height, step (how far one wheel notch goes; three lines of
 body text), bar (false: no bar), content (a frame of your own to scroll,
 such as an EditBox; it gets the area's width and keeps its own height),
-onScroll (function(area, offset), at every step of a scroll: for content
+padding (spacing token or number: room around the content, inside what
+scrolls; the bar stays flush on the area's top, right and bottom edges, so
+an area that fills a pane takes the pane's padding here), onScroll (function(area, offset), at every step of a scroll: for content
 that draws only what is in view).
 
 The bar is built like Blizzard's minimal scroll bar: a darker, padded
 gutter with an arrow at each end that scrolls a wheel step, a rail between
 them, and a thumb on the rail, three-sliced from the baked "scroll_thumb"
 symbol so its round ends keep their shape at any length. The content is as
-wide as the area, less the bar while it shows. Wheel steps, arrows and
+wide as the area, less the bar while it shows, and less the padding:
+GetContent is the frame inside it, GetContentHeight the whole height that
+scrolls, padding included. Wheel steps, arrows and
 clicks on the gutter ease where motion is on; dragging the thumb follows
 the cursor. The area draws no border: a scroll frame clips
 what it holds, a border's overlay with it, so put a Box on a frame around
@@ -29,6 +33,7 @@ the area instead. Colours: theme.scroll.
 ]]
 local Motion = FUI.Motion
 local Pieces = FUI.Pieces
+local Pixel = FUI.Pixel
 
 local ScrollArea = FUI.Widget:Extend("ScrollArea")
 
@@ -54,6 +59,9 @@ function ScrollArea:OnCreate(parent, opts)
 	scroll:SetScript("OnMouseWheel", function(_, delta) self:Wheel(delta) end)
 	self.content = opts.content or CreateFrame("Frame", nil, scroll)
 	scroll:SetScrollChild(self.content)
+	-- What GetContent hands out: the content itself, or a frame inside its
+	-- padding.
+	self.body = (opts.padding and not opts.content) and CreateFrame("Frame", nil, self.content) or self.content
 	self.content:HookScript("OnSizeChanged", function() self:Layout() end)
 	frame:HookScript("OnSizeChanged", function() self:Layout() end)
 	self.offset = 0
@@ -76,8 +84,9 @@ function ScrollArea:CreateBar()
 	self.up = self:Stepper("keyboard_arrow_up", 1)
 	self.down = self:Stepper("keyboard_arrow_down", -1)
 	self.track = CreateFrame("Frame", nil, bar)
-	-- The rail's line is its cell's fourth texel: from is moved to centre it.
-	self.railFrom, self.railTo = { self.track, "TOP", 0, 0 }, { self.track, "BOTTOM", 0, 0 }
+	-- The rail's line is its cell's fourth texel: Layout moves it under the
+	-- thumb's middle.
+	self.railFrom, self.railTo = { self.track, "TOPLEFT", 0, 0 }, { self.track, "BOTTOMLEFT", 0, 0 }
 	self.rail = self.context:Rail(bar, { axis = "v", from = self.railFrom, to = self.railTo, ends = "cap" })
 	local thumb = CreateFrame("Frame", nil, bar)
 	self.thumb = thumb
@@ -113,9 +122,6 @@ end
 
 function ScrollArea:OnApply(theme)
 	if self.opts.width and self.opts.height then self.frame:SetSize(self.opts.width, self.opts.height) end
-	local _, texel = self.rail:GetMetrics()
-	self.railFrom[3], self.railTo[3] = -3.5 * texel, -3.5 * texel
-	self.rail:Apply()
 	self:Layout()
 end
 
@@ -155,8 +161,18 @@ function ScrollArea:Layout()
 	self.laying = true
 	local frame = self.frame
 	local width, height = frame:GetWidth() or 0, frame:GetHeight() or 0
+	local padded = self.body ~= self.content
+	local pad = self:Padding()
+	if padded then
+		self.body:ClearAllPoints()
+		self.body:SetPoint("TOPLEFT", self.content, "TOPLEFT", pad, -pad)
+		self.body:SetPoint("TOPRIGHT", self.content, "TOPRIGHT", -pad, -pad)
+		self.content:SetHeight((self.body:GetHeight() or 0) + 2 * pad)
+	end
 	local scrolls = self.opts.bar ~= false and self:GetContentHeight() > height
-	local view = math.max(0, width - (scrolls and GUTTER + GAP or 0))
+	-- Padding already keeps the content off the bar.
+	local gutter = GUTTER
+	local view = math.max(0, width - (scrolls and gutter + (padded and 0 or GAP) or 0))
 	self.scroll:ClearAllPoints()
 	self.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
 	self.scroll:SetSize(view, height)
@@ -166,35 +182,71 @@ function ScrollArea:Layout()
 	local bar = self.bar
 	bar:ClearAllPoints()
 	bar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-	bar:SetSize(GUTTER, height)
+	bar:SetSize(gutter, height)
 	bar:SetFrameLevel(frame:GetFrameLevel() + BAR_LEVELS)
 	bar:SetShown(scrolls)
 	self.up:ClearAllPoints()
 	self.up:SetPoint("TOP", bar, "TOP", 0, -PAD)
-	self.up:SetSize(GUTTER, GUTTER)
+	self.up:SetSize(gutter, gutter)
 	self.down:ClearAllPoints()
 	self.down:SetPoint("BOTTOM", bar, "BOTTOM", 0, PAD)
-	self.down:SetSize(GUTTER, GUTTER)
+	self.down:SetSize(gutter, gutter)
 	local track = self.track
 	track:ClearAllPoints()
-	track:SetPoint("TOP", bar, "TOP", 0, -(PAD + GUTTER + GAP))
-	self.trackHeight = math.max(0, height - 2 * (PAD + GUTTER + GAP))
-	track:SetSize(GUTTER, self.trackHeight)
+	track:SetPoint("TOP", bar, "TOP", 0, -(PAD + gutter + GAP))
+	self.trackHeight = math.max(0, height - 2 * (PAD + gutter + GAP))
+	track:SetSize(gutter, self.trackHeight)
+	self:CentreThumb(gutter)
 	self.thumb:SetFrameLevel(bar:GetFrameLevel() + THUMB_LEVELS)
 	self.laying = false
 	-- The content may have shrunk under the offset.
 	self:ScrollTo(self.offset, true)
 end
 
-function ScrollArea:GetContent()
-	return self.content
+--[[
+The thumb and the rail's line on whole pixels, the line in the thumb's
+middle: the thumb is a whole number of pixels wide, with as many on either
+side of the line, so the two can't sit half a pixel apart.
+]]
+function ScrollArea:CentreThumb(gutter)
+	local bar = self.bar
+	local _, texel = self.rail:GetMetrics()
+	local unit = Pixel.Unit(bar)
+	local width = Pixel.Snap(bar, THUMB_WIDTH)
+	if math.floor((width - texel) / unit + 0.5) % 2 == 1 then width = width + unit end
+	local left = Pixel.Snap(bar, (gutter - width) / 2)
+	if width ~= self.thumbWidth or left ~= self.thumbLeft then
+		self.thumbWidth, self.thumbLeft = width, left
+		-- PlaceThumb slices it again.
+		self.thumb.height = nil
+		self.thumb:ClearAllPoints()
+	end
+	local line = left + (width - texel) / 2 - 3 * texel
+	self.railFrom[3], self.railTo[3] = line, line
+	self.rail:Apply()
 end
 
+-- The padding around the content, in UI units (0 without the option).
+function ScrollArea:Padding()
+	if self.body == self.content then return 0 end
+	return self.context:Spacing(self.opts.padding)
+end
+
+function ScrollArea:GetContent()
+	return self.body
+end
+
+-- The whole height that scrolls, padding included.
 function ScrollArea:GetContentHeight()
 	return self.content:GetHeight() or 0
 end
 
+-- Sets the content's height (inside its padding).
 function ScrollArea:SetContentHeight(height)
+	if self.body ~= self.content then
+		self.body:SetHeight(height)
+		height = height + 2 * self:Padding()
+	end
 	self.content:SetHeight(height)
 	self:Layout()
 end
@@ -204,7 +256,7 @@ end
 function ScrollArea:Fit(widget)
 	local frame = widget:GetFrame()
 	frame:ClearAllPoints()
-	frame:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, 0)
+	frame:SetPoint("TOPLEFT", self.body, "TOPLEFT", 0, 0)
 	frame:HookScript("OnSizeChanged", function(_, _, height)
 		if not self.released then self:SetContentHeight(height) end
 	end)
@@ -237,6 +289,7 @@ area clamps once it has.
 ]]
 function ScrollArea:ScrollIntoView(top, height, instant)
 	local view = self.scroll:GetHeight() or 0
+	top = top + self:Padding()
 	if top < self.offset then
 		self:Go(top, instant)
 	elseif top + height > self.offset + view then
@@ -285,17 +338,18 @@ function ScrollArea:PlaceThumb(offset, content, range)
 	local thumb = self.thumb
 	-- Its one point moves on every scroll step; its slices only when its
 	-- height changes.
-	thumb:SetPoint("TOP", self.track, "TOP", 0, -self.thumbTravel * ratio)
+	local width = self.thumbWidth or THUMB_WIDTH
+	thumb:SetPoint("TOPLEFT", self.track, "TOPLEFT", self.thumbLeft or 0, -self.thumbTravel * ratio)
 	if thumb.height == thumbHeight then return end
 	thumb.height = thumbHeight
-	thumb:SetSize(THUMB_WIDTH, thumbHeight)
-	local cap = math.min(thumbHeight / 2, THUMB_WIDTH * Pieces.THUMB_END)
+	thumb:SetSize(width, thumbHeight)
+	local cap = math.min(thumbHeight / 2, width * Pieces.THUMB_END)
 	thumb.top:ClearAllPoints()
 	thumb.top:SetPoint("TOPLEFT", thumb, "TOPLEFT")
-	thumb.top:SetSize(THUMB_WIDTH, cap)
+	thumb.top:SetSize(width, cap)
 	thumb.bottom:ClearAllPoints()
 	thumb.bottom:SetPoint("BOTTOMLEFT", thumb, "BOTTOMLEFT")
-	thumb.bottom:SetSize(THUMB_WIDTH, cap)
+	thumb.bottom:SetSize(width, cap)
 	thumb.middle:ClearAllPoints()
 	thumb.middle:SetPoint("TOPLEFT", thumb.top, "BOTTOMLEFT")
 	thumb.middle:SetPoint("BOTTOMRIGHT", thumb.bottom, "TOPRIGHT")

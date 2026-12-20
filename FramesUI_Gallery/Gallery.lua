@@ -109,10 +109,9 @@ end
 -- Fits a page's scroll area to its content: now, and once more after text
 -- measured late has settled.
 function Gallery:FitPage(page)
-	local pane = self.layout:GetPane("page")
 	local function Fit()
 		if page.area.released then return end
-		page.area:SetContentHeight(Gallery.ContentHeight(page.frame, pane:GetHeight()))
+		page.area:SetContentHeight(Gallery.ContentHeight(page.frame, page.frame:GetHeight()))
 	end
 	Fit()
 	C_Timer.After(0, Fit)
@@ -151,7 +150,8 @@ function Gallery:Build()
 
 	self.layout = UI:SplitPanel(frame, {
 		width = WIDTH, height = HEIGHT - panel.headerHeight, border = false, padding = "lg",
-		panes = { { key = "nav", size = NAV, fixed = true, padding = 0 }, { key = "page" } },
+		-- The page pane's padding is its scroll area's: the bar stays flush.
+		panes = { { key = "nav", size = NAV, fixed = true, padding = 0 }, { key = "page", padding = 0 } },
 	})
 	self.layout:SetPoint("TOPLEFT", 0, -panel.headerHeight)
 	-- SplitPanel already stops at the inner edge of the header and bottom rails.
@@ -181,14 +181,13 @@ function Gallery:Show(key)
 	local page = self.pages[key]
 	if not page.frame then
 		local pane = self.layout:GetPane("page")
-		page.area = UI:ScrollArea(pane, { width = pane:GetWidth(), height = pane:GetHeight() })
+		page.area = UI:ScrollArea(pane, { width = pane:GetWidth(), height = pane:GetHeight(), padding = "lg" })
 		page.area:SetPoint("TOPLEFT")
-		local content = page.area:GetContent()
-		page.frame = CreateFrame("Frame", nil, content)
+		page.frame = CreateFrame("Frame", nil, page.area:GetContent())
 		-- As wide as the content, which leaves room for the bar while it shows.
 		page.frame:SetPoint("TOPLEFT")
 		page.frame:SetPoint("TOPRIGHT")
-		page.frame:SetHeight(pane:GetHeight())
+		page.frame:SetHeight(pane:GetHeight() - 2 * UI:Spacing("lg"))
 		page.build(UI, page.frame)
 	end
 	for otherKey, other in pairs(self.pages) do
