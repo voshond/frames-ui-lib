@@ -68,7 +68,13 @@ describe("Gallery addon #gallery", function()
 		assert.is_false(ns.Gallery.window:GetFrame():IsProtected())
 
 		lab.Run()
-		assert.equals("allowed", Answers()["SetFrameLevel, the protected button (control)"])
+		local before = Answers()
+		assert.equals("allowed", before["SetFrameLevel, the protected button (control)"])
+		assert.equals("0.500", before["GetAlpha on a plain texture after SetAlpha(0.5)"])
+		assert.equals("1.000", before["GetAlpha on plain swatch B, colour alpha 0.5 then SetAlpha(1)"])
+		assert.equals("0.500", before["GetAlpha on plain swatch D, colour alpha 0.5 alone"])
+		assert.equals("1.000", before["G1 glow GetAlpha (opacity 1.0), accent token"])
+		assert.equals("0.500", before["G2 glow GetAlpha (opacity 0.5), accent token"])
 
 		Helpers.Mock.inCombat = true
 		local Secret = Helpers.Mock.Secret
@@ -79,10 +85,19 @@ describe("Gallery addon #gallery", function()
 		assert.is_not_nil(answers["SetFrameLevel, the protected button (control)"]:find("^blocked"))
 		assert.equals("accepted", answers["SetVertexColor takes a secret curve result"])
 		assert.equals("secret", answers["GetVertexColor alpha after it"])
-		assert.is_not_nil(answers["SetAlpha on a secret vertex alpha"]:find("^accepted"))
+		assert.is_not_nil(answers["SetAlpha(1) on a secret vertex alpha"]:find("^accepted"))
+		-- A secret glow colour leaves the glow textures' opacity as it was.
+		assert.equals("accepted", answers["G1 SetGlowColor takes it"])
+		assert.equals("accepted", answers["G2 SetGlowColor takes it"])
+		assert.equals("1.000", answers["G1 glow GetAlpha (opacity 1.0), after SetGlowColor"])
+		assert.equals("0.500", answers["G2 glow GetAlpha (opacity 0.5), after SetGlowColor"])
 		local saved = FramesUIGalleryResults.lab
 		assert.equals(#lab.results, #saved.lines)
-		assert.equals("SetVertexColor takes a secret curve result: accepted", saved.lines[6])
+		local index
+		for i, result in ipairs(lab.results) do
+			if result.question == "SetVertexColor takes a secret curve result" then index = i end
+		end
+		assert.equals("SetVertexColor takes a secret curve result: accepted", saved.lines[index])
 		assert.is_not_nil(saved.build:find("^%d+%.%d+%.%d+%.%d+$"))
 		assert.equals(ns.Gallery.ResultsText(saved), lab.box:GetText())
 

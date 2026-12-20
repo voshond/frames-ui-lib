@@ -95,8 +95,19 @@ targeted, UI scale 0.85.
 - `SetVertexColor` takes a secret curve result (`UnitHealthPercent` with a
   colour curve). `GetVertexColor` then reads its alpha back secret.
 - `SetAlpha` on a texture with a secret vertex alpha: accepted, and
-  `GetAlpha` then reads back secret. Nobody confirmed by eye that it
-  multiplies (lab swatch A matches B); only the call was checked.
+  `GetAlpha` then reads back secret.
+
+Alpha (Forever 1.60.1.71542, December 2026, lab out of combat): a texture
+has one alpha. `SetVertexColor`'s alpha and `SetAlpha` write the same value
+and the last call wins; they do not multiply. `SetAlpha(0.5)` reads back
+0.502, and so does a texture that only got `SetVertexColor(r, g, b, 0.5)`.
+So never set a texture's alpha and then its vertex colour with an alpha:
+the second call drops the first. Up to MINOR 47, `Pieces.ApplyGlow` did that
+and every Box and Rail glow drew at full strength, whatever its opacity
+(the lab's 0.5 glow read 1.000). Now a token glow puts colour alpha x
+opacity into its vertex alpha, and a raw (secret) glow colour gets
+`SetAlpha(opacity)` after it (no arithmetic on a secret). The specs' mock
+follows the client through `tests/helpers.lua`.
 - `GetEffectiveScale` and `GetWidth` stay readable on the button and its
   child (0.850, 240) while nothing secret sets a scale or size.
 

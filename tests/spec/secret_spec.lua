@@ -185,12 +185,20 @@ describe("Raw colours #secret", function()
 	end
 
 	-- Counts SetVertexColor on `textures` without the mock's own call log.
+	-- SetAlpha is stubbed too: its call log is the mock's garbage, not the library's.
 	local function CountTints(textures, run)
 		local count = 0
 		local function Tint() count = count + 1 end
-		for _, texture in pairs(textures) do rawset(texture, "SetVertexColor", Tint) end
+		local function Noop() end
+		for _, texture in pairs(textures) do
+			rawset(texture, "SetVertexColor", Tint)
+			rawset(texture, "SetAlpha", Noop)
+		end
 		run()
-		for _, texture in pairs(textures) do rawset(texture, "SetVertexColor", nil) end
+		for _, texture in pairs(textures) do
+			rawset(texture, "SetVertexColor", nil)
+			rawset(texture, "SetAlpha", nil)
+		end
 		return count
 	end
 
@@ -211,9 +219,10 @@ describe("Raw colours #secret", function()
 		assert.equals(0, #blocked)
 		assert.equals(8, tints)
 		assert.equals(0, garbage)
+		-- One alpha per texture: the opacity, set after the secret colour, replaces its alpha.
 		for _, glow in pairs(box.glows) do
-			assert.is_true(Helpers.IsSecret(glow.__state.vertexColor[4]))
-			assert.equals(UI.theme.glow.opacity, glow.__state.alpha)
+			assert.is_true(Helpers.IsSecret(glow.__state.vertexColor[1]))
+			assert.equals(UI.theme.glow.opacity, Helpers.GlowAlpha(glow))
 		end
 	end)
 

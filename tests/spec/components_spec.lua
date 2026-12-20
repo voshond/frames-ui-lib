@@ -263,8 +263,9 @@ describe("Highlights #components", function()
 		assert.equals(button.box.corners.tl, State(corner).points[1][2])
 		assert.equals("BORDER", State(corner).layer)
 		local accent, opacity = UI.theme.colors.accent, UI.theme.glow.opacity
-		assert.same({ accent[1], accent[2], accent[3], 1 }, State(corner).vertexColor)
-		assert.equals(opacity, State(corner).alpha)
+		-- One alpha per texture: the vertex alpha carries the opacity.
+		assert.same({ accent[1], accent[2], accent[3], opacity }, State(corner).vertexColor)
+		assert.equals(opacity, Helpers.GlowAlpha(corner))
 		button:SetSelected(false)
 		assert.equals(0, Helpers.GlowAlpha(corner))
 	end)
@@ -572,12 +573,14 @@ describe("Compact borders on a caller's frame #components", function()
 			assert.equals("ADD", first.blendMode)
 			assert.equals("ARTWORK", first.layer)
 			assert.same({ "TOPLEFT", cover, "TOPLEFT", -reach, reach }, first.points[1])
-			assert.same(UI.theme.colors.accent, first.vertexColor)
-			assert.equals(UI.theme.glow.opacity, glows[1]:GetAlpha())
+			-- One alpha per texture: the opacity replaces the colour's alpha.
+			local accent, opacity = UI.theme.colors.accent, UI.theme.glow.opacity
+			assert.same({ accent[1], accent[2], accent[3], opacity }, first.vertexColor)
+			assert.equals(opacity, glows[1]:GetAlpha())
 			border:SetGlowColor(1, 0, 0, 1)
 			for _, piece in ipairs(glows) do
 				assert.equals("ADD", State(piece).blendMode)
-				assert.same({ 1, 0, 0, 1 }, State(piece).vertexColor)
+				assert.same({ 1, 0, 0, opacity }, State(piece).vertexColor)
 			end
 			local inset = UI.theme.border.inset * cell / 14
 			assert.same({ "TOPLEFT", cover, "TOPLEFT", inset, -inset }, State(fill).points[1])

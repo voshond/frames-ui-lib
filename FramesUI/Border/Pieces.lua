@@ -488,13 +488,30 @@ function Pieces.IsHorizontal(kind)
 end
 
 --[[
-Box and Rail share one additive texture per outline piece. Its opacity is
-the textures' alpha, set at layout; the vertex colour carries the colour
-alone. Prepare it before combat with SetGlow(true, token, side) and
-instant = true; in combat SetGlowColor takes a raw (secret) colour.
+Box and Rail share one additive texture per outline piece. Prepare it
+before combat with SetGlow(true, token, side) and instant = true; in combat
+SetGlowColor takes a raw (secret) colour.
+
+The client keeps one alpha per texture: SetVertexColor's alpha and SetAlpha
+write the same value and the last call wins, they do not multiply (lab,
+1.60.1.71542). A token colour carries the opacity in its vertex alpha
+(colour alpha x opacity, which Motion fades). A raw alpha may be secret,
+which refuses arithmetic: SetAlpha(opacity) after it replaces it.
 ]]
 local GLOW = { outer = "glow", inner = "glowInner", both = "glowBoth" }
 local tint = {}
+
+local function GlowOpacity(self)
+	return self.glowOpacity or self.context.theme.glow.opacity
+end
+
+local function WriteRawGlow(self, r, g, b, a)
+	local opacity = GlowOpacity(self)
+	for _, glow in pairs(self.glows) do
+		glow:SetVertexColor(r, g, b, a)
+		glow:SetAlpha(opacity)
+	end
+end
 
 function Pieces.InitGlow(owner, channel)
 	owner.glowChannel = channel
@@ -505,20 +522,21 @@ function Pieces.InitGlow(owner, channel)
 end
 
 --[[
-r, g, b, a straight onto the glow's vertex colours, as the client hands
-them out (a threat colour from a colour curve, secret in combat): no token,
+r, g, b straight onto the glow's vertex colours, as the client hands them
+out (a threat colour from a colour curve, secret in combat): no token,
 comparison, clamp or Motion. The glow keeps its shape and opacity, so place
-it first (SetGlow, out of combat). A later SetGlow with a token ends it.
+it first (SetGlow, out of combat): the opacity replaces a (see above). A
+later SetGlow with a token ends it.
 ]]
 function Pieces.SetGlowColor(self, r, g, b, a)
 	local raw = self.glowRaw
 	raw[1], raw[2], raw[3], raw[4] = r, g, b, a
 	self.glowIsRaw = true
-	self.writeGlow(r, g, b, a)
+	WriteRawGlow(self, r, g, b, a)
 	local inner = self.innerGlow
 	if inner then
 		inner.glowRaw, inner.glowIsRaw = raw, true
-		inner.writeGlow(r, g, b, a)
+		WriteRawGlow(inner, r, g, b, a)
 	end
 end
 
@@ -622,15 +640,13 @@ function Pieces.ApplyGlow(self)
 	if not self.glowShown and not next(self.glows) then return end
 	local place = not self.glowPlaced
 	if place then Pieces.PlaceGlow(self) end
-	local opacity = self.glowOpacity or self.context.theme.glow.opacity
-	for _, glow in pairs(self.glows) do glow:SetAlpha(opacity) end
 	if self.glowIsRaw then
 		local raw = self.glowRaw
-		self.writeGlow(raw[1], raw[2], raw[3], raw[4])
+		WriteRawGlow(self, raw[1], raw[2], raw[3], raw[4])
 	else
 		local color = self.context:Color(self.glowToken or "accent")
 		tint[1], tint[2], tint[3] = color[1], color[2], color[3]
-		tint[4] = self.glowShown and (color[4] or 1) or 0
+		tint[4] = self.glowShown and (color[4] or 1) * GlowOpacity(self) or 0
 		FUI.Motion.Color(self.context, self.host, self.glowChannel, tint, self.writeGlow, self.opts.instant)
 	end
 	if self.innerGlow then

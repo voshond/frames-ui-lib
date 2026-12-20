@@ -104,7 +104,6 @@ function Icon:OnApply(theme)
 	self.texture:SetPoint("BOTTOMRIGHT", -inset, inset)
 	if self.wash then FUI.Highlight.PlaceWash(self.wash, self.box) end
 	self:ApplyCount()
-	if self.opts.color then self.texture:SetVertexColor(self.context:ColorRGBA(self.opts.color)) end
 end
 
 -- The count's font: a third of the icon, outlined, in the heading colour.
@@ -114,9 +113,24 @@ function Icon:ApplyCount()
 	self.count:SetTextColor(self.context:ColorRGBA("heading"))
 end
 
+--[[
+A texture has one alpha: SetVertexColor's alpha and SetAlpha write the same
+value, the last call wins (FUL-49 lab). opts.color's alpha and the disabled
+dim therefore go into one vertex alpha; without opts.color, SetAlpha.
+]]
+local function DimTexture(icon)
+	local dim = icon.state.disabled and 0.5 or 1
+	if icon.opts.color then
+		local r, g, b, a = icon.context:ColorRGBA(icon.opts.color)
+		icon.texture:SetVertexColor(r, g, b, (a or 1) * dim)
+	else
+		icon.texture:SetAlpha(dim)
+	end
+end
+
 function Icon:ApplyState()
 	self.texture:SetDesaturated(self.state.disabled == true)
-	self.texture:SetAlpha(self.state.disabled and 0.5 or 1)
+	DimTexture(self)
 	if self.wash then FUI.Highlight.SetWash(self.context, self.wash, self.state.hover and not self.state.disabled, nil, self.opts.instant) end
 end
 
@@ -259,13 +273,10 @@ function CompactBorder:New(context, holder, opts)
 		end
 	end
 	if border.glows then
+		border.glowOpacity = context.theme.glow.opacity
 		local r, g, b, a = context:ColorRGBA(opts.glow == true and "accent" or opts.glow)
-		local opacity = context.theme.glow.opacity
-		for _, piece in ipairs(border.glows) do
-			piece:SetBlendMode("ADD")
-			piece:SetVertexColor(r, g, b, a)
-			piece:SetAlpha(opacity)
-		end
+		for _, piece in ipairs(border.glows) do piece:SetBlendMode("ADD") end
+		border:WriteGlow(r, g, b, a)
 	end
 	if opts.fill then
 		local inset = context.theme.border.inset * texel
@@ -314,10 +325,19 @@ function CompactBorder:SetColorRGBA(r, g, b, a)
 	self:WriteColor(r, g, b, a)
 end
 
+-- One alpha per texture (see Pieces' glow notes): the opacity replaces a,
+-- which may be secret.
+function CompactBorder:WriteGlow(r, g, b, a)
+	for _, piece in ipairs(self.glows) do
+		piece:SetVertexColor(r, g, b, a)
+		piece:SetAlpha(self.glowOpacity)
+	end
+end
+
 function CompactBorder:SetGlowColor(r, g, b, a)
 	CheckTint(self, "SetGlowColor")
 	if not self.glows then return end
-	for _, piece in ipairs(self.glows) do piece:SetVertexColor(r, g, b, a) end
+	self:WriteGlow(r, g, b, a)
 end
 
 function CompactBorder:SetShown(shown)
@@ -425,11 +445,12 @@ end
 -- Leaves the texture's tint alone unless it is or was disabled, or opts.color
 -- tints it: the caller may tint it (icon.texture).
 function Compact:ApplyTexture()
-	if self.opts.color then self.texture:SetVertexColor(self.context:ColorRGBA(self.opts.color)) end
 	if self.state.disabled or self.dimmed then
 		self.dimmed = self.state.disabled
 		self.texture:SetDesaturated(self.state.disabled == true)
-		self.texture:SetAlpha(self.state.disabled and 0.5 or 1)
+		DimTexture(self)
+	elseif self.opts.color then
+		DimTexture(self)
 	end
 end
 

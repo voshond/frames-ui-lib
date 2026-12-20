@@ -5,6 +5,22 @@ local Loader = require("wowmock.loader")
 
 local Helpers = { Mock = Mock, Loader = Loader }
 
+--[[
+The client keeps one alpha per texture: SetVertexColor's alpha and SetAlpha
+write the same value and the last call wins (FramesUI_Gallery lab, Forever
+1.60.1.71542). The mock keeps the two apart; these make it follow the client.
+]]
+local SetVertexColor, SetAlpha = Mock.Methods.SetVertexColor, Mock.Methods.SetAlpha
+function Mock.Methods:SetVertexColor(r, g, b, a)
+	SetVertexColor(self, r, g, b, a)
+	if a ~= nil and self.__type == "Texture" then self.__state.alpha = a end
+end
+function Mock.Methods:SetAlpha(alpha)
+	SetAlpha(self, alpha)
+	local color = self.__state.vertexColor
+	if color and self.__type == "Texture" then color[4] = alpha end
+end
+
 -- Client functions the mock leaves out. debugstack names the calling file
 -- the way the client does, so the library finds its art.
 Mock.Extend("FramesUI", {
@@ -328,8 +344,9 @@ end
 
 -- A glow texture's drawn strength: its vertex alpha (the colour) times its
 -- own alpha (the glow's opacity).
+-- The alpha the client draws a glow texture with (one alpha, see above).
 function Helpers.GlowAlpha(glow)
-	return glow.__state.vertexColor[4] * (glow.__state.alpha or 1)
+	return glow:GetAlpha()
 end
 
 -- Every texture region created on a frame (in creation order).

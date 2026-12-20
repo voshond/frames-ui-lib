@@ -583,6 +583,23 @@ describe("Border boxes #border", function()
 		assert.is_false(State(strip).shown)
 	end)
 
+	-- The client keeps one alpha per texture (the helpers make the mock do so):
+	-- a SetAlpha before SetVertexColor was lost, and every glow drew at 1.
+	it("draws a glow at its opacity, for a token and for a raw colour", function()
+		local _, UI, frame = Setup()
+		local box = UI:Box(frame, { instant = true })
+		box:SetGlow(true, "accent", "outer", 0.4)
+		local accent = UI.theme.colors.accent[4] or 1
+		for _, glow in pairs(box.glows) do Near(0.4 * accent, Helpers.GlowAlpha(glow)) end
+		box:SetGlowColor(1, 0, 0, 1)
+		for _, glow in pairs(box.glows) do
+			Near(0.4, Helpers.GlowAlpha(glow))
+			assert.equals(1, State(glow).vertexColor[1])
+		end
+		box:SetGlow(true, "accent", "outer", 1)
+		for _, glow in pairs(box.glows) do Near(accent, Helpers.GlowAlpha(glow)) end
+	end)
+
 	it("does nothing when colours, glow, light or visibility stay the same", function()
 		local _, UI, frame = Setup()
 		local box = UI:Box(frame, { shadow = "outer" })
