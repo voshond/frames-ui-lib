@@ -6,7 +6,7 @@ A switch: a small track with a knob that slides to its on or off end.
 
 	local glow = UI:Toggle(parent, {
 		label = "Show glow",
-		size = "md", -- sm, md, lg or xl. Omit for the original compact track.
+		size = "md", -- sm, md, lg or xl, after the button heights. Omit for the compact track.
 		description = "A soft light around the frame.",   -- muted, under the label
 		value = true,
 		tooltip = "Glow",
@@ -26,6 +26,13 @@ local State = FUI.State
 local Toggle = FUI.Widget:Extend("Toggle")
 
 local LABEL_GAP = 8
+--[[
+A knob is SCALE of the size it had up to MINOR 49 (a button's height less
+the track's inset, and never under two border cells), and at least
+MIN_KNOB texels: under two cells its box is thin and narrow, down to the
+17 texels a box of four overlapping corners needs.
+]]
+local SCALE, MIN_KNOB = 0.7, 17
 -- The knob sits above the track's border overlay (10 levels up).
 local KNOB_LEVELS = 12
 
@@ -53,15 +60,28 @@ function Toggle:OnCreate(parent, opts)
 	if opts.disabled then frame:Disable() end
 end
 
+-- Sets a box's thin and narrow options for its size; redraws on a change.
+local function Fit(box, width, height)
+	local cells = 2 * box:GetMetrics()
+	local thin, narrow = height < cells, width < cells
+	if thin == (box.opts.thin == true) and narrow == (box.opts.narrow == true) then return end
+	box.opts.thin, box.opts.narrow = thin, narrow
+	box:Apply()
+end
+
 function Toggle:OnApply(theme)
 	local inset = self.box:GetInset()
-	-- The knob is as small as a box gets; the track holds it inside its inset.
-	local knob = 2 * (self.knobBox:GetMetrics())
+	local size, texel = self.knobBox:GetMetrics()
+	local knob = 2 * size
 	if self.opts.size then knob = math.max(knob, theme.controls[self.opts.size] - 2 * inset) end
+	-- The track holds the knob inside its inset.
+	knob = math.max(MIN_KNOB * texel, Pixel.Snap(self.track, SCALE * knob))
 	local height = knob + 2 * inset
 	local width = Pixel.Snap(self.track, 2 * knob + 2 * inset)
 	self.track:SetSize(width, height)
 	self.knob:SetSize(knob, knob)
+	Fit(self.box, width, height)
+	Fit(self.knobBox, knob, knob)
 	self.knob:SetFrameLevel(self.track:GetFrameLevel() + KNOB_LEVELS)
 	self.inset, self.travel = inset, width - 2 * inset - knob
 	self:LayoutRow(self.track, LABEL_GAP)
