@@ -724,7 +724,7 @@ function Table:OnCreate(parent, opts)
 		end
 		self.clear = ui:Button(self.frame, {
 			width = 108, text = "Clear filters", symbol = "close", finish = "plain",
-			variant = self.box and "ghost" or "default",
+			variant = self.box and "tertiary" or "secondary",
 			inset = not self.box, shine = not self.box,
 			onClick = function() self:ClearFilters() end,
 		})

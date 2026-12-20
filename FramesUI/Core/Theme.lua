@@ -99,9 +99,11 @@ Theme.defaults = {
 	-- Control heights; a control is at least two border sizes tall.
 	controls = { xs = 18, sm = 24, md = 28, lg = 32, xl = 36, check = 20 },
 	-- Button colours: variant, then state, then fill/border/text tokens, and
-	-- glow: the colour of the glow around it in that state.
+	-- glow: the colour of the glow around it in that state. bare: the variant
+	-- draws no box (no fill, line, halo or shadow), only its label and icon;
+	-- underline: a line under the label in that state.
 	buttons = {
-		default = {
+		secondary = {
 			normal = { fill = "surface", border = "border", text = "text" },
 			hover = { fill = "surface", border = "borderHover", text = "heading" },
 			pressed = { fill = "surfacePressed", border = "borderHover", text = "text" },
@@ -130,12 +132,23 @@ Theme.defaults = {
 			pressed = { fill = "panel", border = "border", text = "text" },
 			disabled = { fill = "panel", border = "border", text = "textDisabled" },
 		},
-		ghost = {
-			normal = { fill = "transparent", border = "transparent", text = "textMuted" },
-			hover = { fill = "transparent", border = "transparent", text = "heading" },
-			pressed = { fill = "surfacePressed", border = "transparent", text = "text" },
-			selected = { fill = "selected", border = "transparent", text = "heading" },
-			disabled = { fill = "transparent", border = "transparent", text = "textDisabled" },
+		-- A hyperlink: the accent text, underlined on hover.
+		tertiary = {
+			bare = true,
+			normal = { text = "accent" },
+			hover = { text = "accentHover", underline = true },
+			pressed = { text = "accentPressed", underline = true },
+			selected = { text = "heading", underline = true },
+			disabled = { text = "textDisabled" },
+		},
+		-- An icon alone: only its colour changes.
+		icon = {
+			bare = true,
+			normal = { text = "textMuted" },
+			hover = { text = "heading" },
+			pressed = { text = "accent" },
+			selected = { text = "accent" },
+			disabled = { text = "textDisabled" },
 		},
 	},
 	-- The tick is Blizzard's own (checkmark-minimal, as in the addon list).

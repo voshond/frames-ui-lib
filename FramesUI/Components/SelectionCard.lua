@@ -20,7 +20,7 @@ badges and a selection indicator, and an optional description under it.
 	card:SetTitle(text); card:SetDescription(text); card:SetBadges(list)
 
 The card is a Button's box: hover, pressed, selected and disabled take
-theme.buttons[variant] ("default"), so a selected card has the selected
+theme.buttons[variant] ("secondary"), so a selected card has the selected
 fill, the accent border and its glow. The indicator is a Checkbox without
 a label at the title row's right end, ticked while the card is chosen. It
 takes no mouse: it lights up with the card's hover and dims with it.
