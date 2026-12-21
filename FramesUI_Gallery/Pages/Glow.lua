@@ -33,7 +33,8 @@ local function Example(UI, parent, x, y, inner, outer)
 		})
 	end
 	local label = UI:Text(tab, { text = "Open tab", style = "small" })
-	label:SetPoint("CENTER", tab, "CENTER", 0, size / 2)
+	-- Centred between the top line and the rail, as Tabs places its labels.
+	label:SetPoint("CENTER", tab, "CENTER", 0, (size - 7 * texel) / 2)
 
 	local function Update(newInner, newOuter)
 		inner, outer = newInner, newOuter
