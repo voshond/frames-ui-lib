@@ -788,6 +788,7 @@ function Table:OnCreate(parent, opts)
 	self.guide:Hide()
 	self.list = ui:VirtualList(self.frame, {
 		height = 1,
+		beamEdge = false, -- (a table keeps the flat wash, not a list's beam)
 		rowTypes = { data = {
 			height = self.rowHeight, highlight = opts.hover ~= false,
 			create = function(row) self:CreateRow(row) end,

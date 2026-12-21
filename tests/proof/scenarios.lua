@@ -470,8 +470,8 @@ local function HeaderHalos()
 		width = 280, height = 108,
 		rowTypes = { section = UI:NavHeaderRow({ height = 36, collapsible = false }) },
 		items = {
+			{ type = "section", text = "Redridge Mountains", haloSide = "center" },
 			{ type = "section", text = "Redridge Mountains" },
-			{ type = "section", text = "Redridge Mountains", haloSide = "left" },
 			{ type = "section", text = "Redridge Mountains", haloSide = "right" },
 		},
 	})

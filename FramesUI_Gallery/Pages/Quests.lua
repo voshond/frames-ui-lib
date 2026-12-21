@@ -363,8 +363,7 @@ local function Log(UI, page)
 	local items = LogItems()
 	local list = UI:VirtualList(holder, {
 		width = LOG_WIDTH - 2 * pad, height = LOG_HEIGHT - 2 * pad,
-		beamEdge = "left",
-		rowTypes = { zone = UI:NavHeaderRow({ height = ZONE_HEIGHT, haloSide = "left" }), quest = QuestRow(UI) },
+		rowTypes = { zone = UI:NavHeaderRow({ height = ZONE_HEIGHT }), quest = QuestRow(UI) },
 		items = items,
 		onRightClick = function(_, item)
 			if item.type == "quest" then UI:OpenMenu(QuestMenu(UI, item)) end
