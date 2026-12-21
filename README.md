@@ -86,7 +86,7 @@ repository, to try unreleased work.
 
 Releases before v1.52.0 were embedded: each addon loaded its own full copy
 through `Libs\FramesUI\lib.xml`. Those copies keep working beside the
-FramesUI addon, and LibStub keeps the newest (MINOR 52 and up):
+FramesUI addon, and LibStub keeps the newest (MINOR 53 and up):
 
 - An older copy that loads after FramesUI loses: its files return at once,
   and its addon's widgets come from `FramesUI_Widgets` when it makes the

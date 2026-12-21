@@ -351,21 +351,32 @@ for a strip whose last cell another piece covers. reach: a whole number the
 shadow is drawn that many times larger, around texel px across and py down
 (the glow's reach steps, see Pieces.PlaceGlow); each texel of art is then
 reach texels on screen, on whole texels when px and py are whole.
+rect: where the piece is when no texture of its own marks it (a Box with
+lines = false): its top left corner at target's rect.from point plus
+rect.fx, rect.fy, and its bottom right at rect.to plus rect.tx, rect.ty.
 ]]
 local NO_TRIM = {}
 
-function Pieces.PlaceShadow(shadow, target, texel, trim, reach, px, py)
+function Pieces.PlaceShadow(shadow, target, texel, trim, reach, px, py, rect)
 	local Atlas = FUI.Atlas
 	local bounds = shadowBounds[shadow]
 	local near = Atlas.crop
 	trim = trim or NO_TRIM
 	reach = reach or 1
+	local from, fx, fy, to, tx, ty = "TOPLEFT", 0, 0, "BOTTOMRIGHT", 0, 0
+	if rect then from, fx, fy, to, tx, ty = rect.from, rect.fx, rect.fy, rect.to, rect.tx, rect.ty end
 	local left, right = Grow(bounds.left - near, px, reach), Grow(bounds.right - near, px, reach)
 	local top, bottom = Grow(bounds.top - near, py, reach), Grow(bounds.bottom - near, py, reach)
 	shadow:ClearAllPoints()
-	shadow:SetPoint("TOPLEFT", target, "TOPLEFT", left * texel + (trim.left or 0), -top * texel - (trim.top or 0))
-	shadow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT",
-		(right - TEXELS) * texel - (trim.right or 0), (TEXELS - bottom) * texel + (trim.bottom or 0))
+	shadow:SetPoint("TOPLEFT", target, from, fx + left * texel + (trim.left or 0), fy - top * texel - (trim.top or 0))
+	shadow:SetPoint("BOTTOMRIGHT", target, to,
+		tx + (right - TEXELS) * texel - (trim.right or 0), ty + (TEXELS - bottom) * texel + (trim.bottom or 0))
+end
+
+-- PlaceShadow around an outline part ({ target =, name =, texel = }, and
+-- a rect's fields when it has no texture of its own).
+function Pieces.PlacePart(shadow, part, trim, reach, px, py)
+	Pieces.PlaceShadow(shadow, part.target, part.texel, trim, reach, px, py, part.from and part)
 end
 
 -- A glyph of Art/Icons.tga ("check", "chevron", "close", "search", "grip",
@@ -497,7 +508,8 @@ The client keeps one alpha per texture: SetVertexColor's alpha and SetAlpha
 write the same value and the last call wins, they do not multiply (lab,
 1.60.1.71542). A token colour carries the opacity in its vertex alpha
 (colour alpha x opacity, which Motion fades). A raw alpha may be secret,
-which refuses arithmetic: SetAlpha(opacity) after it replaces it.
+which refuses arithmetic: the opacity goes in as the vertex alpha instead,
+one call per piece.
 ]]
 local GLOW = { outer = "glow", inner = "glowInner", both = "glowBoth" }
 local tint = {}
@@ -506,17 +518,14 @@ local function GlowOpacity(self)
 	return self.glowOpacity or self.context.theme.glow.opacity
 end
 
-local function WriteRawGlow(self, r, g, b, a)
+local function WriteRawGlow(self, r, g, b)
+	if not self.glows then return end
 	local opacity = GlowOpacity(self)
-	for _, glow in pairs(self.glows) do
-		glow:SetVertexColor(r, g, b, a)
-		glow:SetAlpha(opacity)
-	end
+	for _, glow in pairs(self.glows) do glow:SetVertexColor(r, g, b, opacity) end
 end
 
 function Pieces.InitGlow(owner, channel)
 	owner.glowChannel = channel
-	owner.glowRaw = {}
 	owner.writeGlow = function(r, g, b, a)
 		for _, glow in pairs(owner.glows) do glow:SetVertexColor(r, g, b, a) end
 	end
@@ -528,16 +537,31 @@ out (a threat colour from a colour curve, secret in combat): no token,
 comparison, clamp or Motion. The glow keeps its shape and opacity, so place
 it first (SetGlow, out of combat): the opacity replaces a (see above). A
 later SetGlow with a token ends it.
+
+The colour it already has again makes no client call. A secret colour can't
+be compared, so it is always written.
 ]]
+local function Plain(r, g, b, a)
+	local IsSecret = issecretvalue
+	return not IsSecret or not (IsSecret(r) or IsSecret(g) or IsSecret(b) or IsSecret(a))
+end
+
 function Pieces.SetGlowColor(self, r, g, b, a)
 	local raw = self.glowRaw
+	if not raw then
+		raw = {}
+		self.glowRaw = raw
+	end
+	local plain = Plain(r, g, b, a)
+	if plain and self.glowIsRaw and self.glowRawPlain
+		and raw[1] == r and raw[2] == g and raw[3] == b and raw[4] == a then return end
 	raw[1], raw[2], raw[3], raw[4] = r, g, b, a
-	self.glowIsRaw = true
-	WriteRawGlow(self, r, g, b, a)
+	self.glowIsRaw, self.glowRawPlain = true, plain
+	WriteRawGlow(self, r, g, b)
 	local inner = self.innerGlow
 	if inner then
 		inner.glowRaw, inner.glowIsRaw = raw, true
-		WriteRawGlow(inner, r, g, b, a)
+		WriteRawGlow(inner, r, g, b)
 	end
 end
 
@@ -615,18 +639,20 @@ function Pieces.PlaceGlow(self)
 	local tier = self.glowTier or "glow"
 	local reach = tier == "glow" and (owner.GlowReachStep and owner:GlowReachStep() or owner.glowReach) or 1
 	if reach > 1 then tier = GLOW_STEPS[reach] end
+	local glows = self.glows or {}
+	self.glows = glows
 	for key, part in pairs(self.outline) do
-		local glow = self.glows[key]
+		local glow = glows[key]
 		if not glow then
 			glow = Pieces.Texture(self.host, "glow", self.opts.overlay)
-			self.glows[key] = glow
+			glows[key] = glow
 		end
 		Pieces.SetShadow(glow, tier, part.name)
 		if reach > 1 then
 			local px, py = owner:GlowPlacement(key, reach, part.texel, glowTrim)
-			Pieces.PlaceShadow(glow, part.target, part.texel, glowTrim, reach, px, py)
+			Pieces.PlacePart(glow, part, glowTrim, reach, px, py)
 		else
-			Pieces.PlaceShadow(glow, part.target, part.texel)
+			Pieces.PlacePart(glow, part)
 		end
 		glow:SetBlendMode("ADD")
 		glow:SetShown(self.shown ~= false and not self.hidden)
@@ -638,12 +664,12 @@ function Pieces.PlaceGlow(self)
 end
 
 function Pieces.ApplyGlow(self)
-	if not self.glowShown and not next(self.glows) then return end
+	if not self.glowShown and not (self.glows and next(self.glows)) then return end
 	local place = not self.glowPlaced
 	if place then Pieces.PlaceGlow(self) end
 	if self.glowIsRaw then
 		local raw = self.glowRaw
-		WriteRawGlow(self, raw[1], raw[2], raw[3], raw[4])
+		WriteRawGlow(self, raw[1], raw[2], raw[3])
 	else
 		local color = self.context:Color(self.glowToken or "accent")
 		tint[1], tint[2], tint[3] = color[1], color[2], color[3]

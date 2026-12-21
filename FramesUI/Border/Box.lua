@@ -23,6 +23,7 @@ tooltip border's line and halo, on whole pixels.
 		                              -- or a frame of the caller's (see below)
 		thin = true,                  -- shorter than two cells: no side edges (a ProgressBar's track)
 		narrow = true,                -- narrower than two cells: no top and bottom edges (a Toggle's knob)
+		lines = false,                -- no line textures: a glow, fill or shadow alone (see below)
 		metrics = { size = s, texel = t, width = w, height = h }, -- known pixel metrics (see SetMetrics)
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
@@ -78,8 +79,16 @@ narrow = true is the same across: for a box between 17 and 27 texels wide
 the left and right corners overlap and the top and bottom edges are left
 out. Both together make a small square from its four corners alone.
 box:SetShape({ corners =, open =, edgeStart = }) restyles the box in place.
-SetColors, SetGlow, SetLight and SetShown do nothing when nothing changes,
-so a unit frame can call them on every event.
+SetColors, SetGlow, SetGlowColor (a plain colour), SetLight and SetShown
+do nothing when nothing changes, so a unit frame can call them on every
+event.
+
+A box makes only what it draws: no shadow, glow, inner shadow, light or
+notch textures, and none of their tables, until one is asked for. lines =
+false leaves out the line textures too: the glow (and a fill or shadow)
+anchors to the host where the lines would be, so a glow-only holder (a
+unit frame's threat glow) draws 8 textures, not 16. Its light, which
+measures the line textures, is an error.
 
 The lines, glow and inner shadow draw on the host's overlay frame
 (Pieces.Overlay), above the host's content; the fill and outer shadow
@@ -111,8 +120,6 @@ towards the cut, at these texels of the corner's cell.
 ]]
 local NOTCHES = { tl = { 11, 1 }, tr = { 1, 1 }, bl = { 11, 11 }, br = { 1, 11 } }
 local TEXELS = 14
-local CORNER_ORDER = { "tl", "tr", "bl", "br" }
-local EDGE_ORDER = { "top", "bottom", "left", "right" }
 -- The corners at an edge's start (top or left end) and its end.
 local EDGE_CORNERS = {
 	top = { "tl", "tr" }, bottom = { "bl", "br" }, left = { "tl", "bl" }, right = { "tr", "br" },
@@ -120,11 +127,23 @@ local EDGE_CORNERS = {
 
 local nextId = 0
 
--- The tables a box keeps its pieces and state in.
-local TABLES = {
-	"corners", "edges", "shadows", "shadowShown", "outline", "parts", "glows", "insets", "lights", "lightPlaced", "trims",
-	"notches", "notched", "raw", "signature",
+-- The outline's pieces in drawing order: their keys, and the corner or edge.
+local OUTLINE = {
+	{ key = "corner.tl", corner = "tl" }, { key = "corner.tr", corner = "tr" },
+	{ key = "corner.bl", corner = "bl" }, { key = "corner.br", corner = "br" },
+	{ key = "edge.top", edge = "top" }, { key = "edge.bottom", edge = "bottom" },
+	{ key = "edge.left", edge = "left" }, { key = "edge.right", edge = "right" },
 }
+
+--[[
+The tables every box keeps its pieces and state in. The others (shadows,
+the outline and its parts, glows, insets, lights, notches, raw colours,
+Motion channels) it makes the first time a feature needs them.
+]]
+local TABLES = { "corners", "edges", "signature" }
+-- Made-later tables that come in pairs: each needs the other.
+local PARTNERS = { outline = "parts", shadows = "shadowShown", lights = "lightPlaced" }
+local NONE = {}
 
 function Box:New(context, host, opts)
 	nextId = nextId + 1
@@ -145,32 +164,75 @@ function Box:New(context, host, opts)
 	return box
 end
 
+-- The colour writers, each made the first time its part takes a colour.
+local WRITERS = {
+	writeBorder = function(box)
+		return function(r, g, b, a)
+			for _, texture in pairs(box.corners) do texture:SetVertexColor(r, g, b, a) end
+			for _, texture in pairs(box.edges) do texture:SetVertexColor(r, g, b, a) end
+		end
+	end,
+	writeFill = function(box)
+		return function(r, g, b, a)
+			if box.fill then box.fill:SetVertexColor(r, g, b, a) end
+			for _, notch in pairs(box.notches or NONE) do notch:SetVertexColor(r, g, b, a) end
+		end
+	end,
+	writeLight = function(box)
+		return function(r, g, b, a)
+			for _, light in pairs(box.lights) do light:SetVertexColor(r, g, b, a) end
+		end
+	end,
+}
+
+local function Writer(box, name)
+	local write = box[name]
+	if not write then
+		write = WRITERS[name](box)
+		box[name] = write
+	end
+	return write
+end
+
 --[[
-Makes the tables, Motion channels (on the host, which boxes can share) and
-colour writers the box lacks: all of them for a new box, the newer ones for
-a box an older copy built (Finish.lua). The next Apply redraws it whole.
+Makes the tables the box lacks, and its colour writers again: the tables
+for a new box, the newer ones for a box an older copy built (Finish.lua),
+whose writers then read this copy's fields. The next Apply redraws it whole.
 ]]
 function Box:Upgrade()
 	for _, key in ipairs(TABLES) do
 		if not self[key] then self[key] = {} end
 	end
-	if not self.rawColors then self.rawColors = { border = {}, fill = {} } end
-	local id = self.id
-	if not self.channels then
-		self.channels = { border = "border" .. id, fill = "fill" .. id, glow = "glow" .. id, light = "light" .. id }
+	-- An older box has some made-later tables, maybe without their partner.
+	for key, partner in pairs(PARTNERS) do
+		if self[key] and not self[partner] then self[partner] = {} end
 	end
-	self.writeBorder = function(r, g, b, a)
-		for _, texture in pairs(self.corners) do texture:SetVertexColor(r, g, b, a) end
-		for _, texture in pairs(self.edges) do texture:SetVertexColor(r, g, b, a) end
+	for name, make in pairs(WRITERS) do
+		if self[name] then self[name] = make(self) end
 	end
-	self.writeFill = function(r, g, b, a)
-		if self.fill then self.fill:SetVertexColor(r, g, b, a) end
-		for _, notch in pairs(self.notches) do notch:SetVertexColor(r, g, b, a) end
+end
+
+-- A part's Motion channel (on the host, which boxes can share), named the
+-- first time the box animates.
+local function Channel(box, part)
+	local channels = box.channels
+	if not channels then
+		local id = box.id
+		channels = { border = "border" .. id, fill = "fill" .. id, light = "light" .. id }
+		box.channels = channels
 	end
-	if not self.writeGlow then Pieces.InitGlow(self, self.channels.glow) end
-	self.writeLight = function(r, g, b, a)
-		for _, light in pairs(self.lights) do light:SetVertexColor(r, g, b, a) end
+	return channels[part]
+end
+
+-- Colours a part: straight away on an instant box that never animated (its
+-- channels were never defined), through Motion otherwise.
+local function Paint(box, part, color, writer)
+	local instant = box.opts.instant
+	if instant and not box.channels then
+		Writer(box, writer)(color[1], color[2], color[3], color[4] or 1)
+		return
 	end
+	Motion.Color(box.context, box.host, Channel(box, part), color, Writer(box, writer), instant)
 end
 
 local function CornerStyle(opts, corner)
@@ -258,8 +320,11 @@ Known pixel metrics: the drawn size and one texel as Pieces.Metrics gives
 them for this host (UI:BorderSize(host, nominal, scale)), and optionally
 the host's width and height (the light's feet need them). With them Apply
 reads no scale and no size, so a host whose scale or size is secret can
-restyle. Pass new ones when the host's scale or size changes: the box
-redraws at once. They are the caller's: the box never works them out.
+restyle. Pass new ones when the host's scale or size changes. A new scale
+redraws the box at once. A new width or height alone makes no client call:
+the pieces anchor to the host and follow it, and only the feet of light and
+glow reach steps redraw (see Box:Sized). They are the caller's: the box
+never works them out.
 ]]
 function Box:SetMetrics(size, texel, width, height)
 	local metrics = self.metrics or {}
@@ -282,36 +347,45 @@ function Box:Variant(top)
 	return suffix
 end
 
-function Box:ApplyCorner(corner, size, texel)
-	local style = CornerStyle(self.opts, corner)
+--[[
+A corner's line piece and its shadow name (both nil: it draws nothing),
+and whether it is a chamfered side join, which notches the fill.
+]]
+function Box:CornerPieces(corner)
+	local opts = self.opts
+	local style = CornerStyle(opts, corner)
+	local spec = CORNERS[corner]
+	if style == "chamfer" or style == "sharp" then
+		local name = (style == "chamfer" and "chamfer." or "corner.") .. corner
+		return name .. self:Variant(spec.top), name, false
+	elseif IsJoin(style) then
+		local piece, side = JoinPiece(opts, corner)
+		local name = piece .. (style == "joinChamfer" and ".chamfer" or "")
+		-- A side tab's top corner is its top edge; a rail join shines on request.
+		local shine = side and spec.top and opts.shine or not side and opts.joinShine
+		return name .. (shine and ".shine" or ""), name, side and style == "joinChamfer"
+	elseif style == "through" then
+		CheckThrough(opts, corner)
+	elseif style ~= false then
+		error("FramesUI: unknown corner style " .. tostring(style), 4)
+	end
+	return nil, nil, false
+end
+
+-- Draws a corner's line piece; returns its shadow name (nil: none).
+function Box:ApplyCorner(corner, size)
+	local piece, name, notched = self:CornerPieces(corner)
+	if notched and not self.notched then self.notched = {} end
+	if self.notched then self.notched[corner] = notched end
+	if self.opts.lines == false then return name end
 	local spec = CORNERS[corner]
 	local texture = Owned(self, self.corners, corner, "line")
-	self.notched[corner] = false
-	local variant = self:Variant(spec.top)
-	local shadowName
-	if style == "chamfer" then
-		Pieces.SetRail(texture, "chamfer." .. corner .. variant)
-		shadowName = "chamfer." .. corner
-	elseif style == "sharp" then
-		Pieces.SetRail(texture, "corner." .. corner .. variant)
-		shadowName = "corner." .. corner
-	elseif IsJoin(style) then
-		local piece, side = JoinPiece(self.opts, corner)
-		shadowName = piece .. (style == "joinChamfer" and ".chamfer" or "")
-		-- A side tab's top corner is its top edge; a rail join shines on request.
-		local shine = side and spec.top and self.opts.shine or not side and self.opts.joinShine
-		Pieces.SetRail(texture, shadowName .. (shine and ".shine" or ""))
-		self.notched[corner] = side and style == "joinChamfer"
-	elseif style == "through" then
-		CheckThrough(self.opts, corner)
-	elseif style ~= false then
-		error("FramesUI: unknown corner style " .. tostring(style), 3)
-	end
+	if piece then Pieces.SetRail(texture, piece) end
 	texture:ClearAllPoints()
 	texture:SetPoint(spec.point, self.host, spec.point)
 	texture:SetSize(size, size)
-	texture:SetShown(Drawn(style))
-	self:ApplyShadow("corner." .. corner, texture, shadowName, texel)
+	texture:SetShown(piece ~= nil)
+	return name
 end
 
 -- start and finish: how far the edge stays from the frame's corners.
@@ -332,40 +406,106 @@ function Box:EdgeSpan(edge, size)
 	return edgeStart or start, finish
 end
 
-function Box:ApplyEdge(edge, size, texel)
-	local texture = Owned(self, self.edges, edge, "line")
-	local fromPoint, fromX, fromY, toPoint, toX, toY = EDGE_POINTS[edge](size, self:EdgeSpan(edge, size))
-	texture:ClearAllPoints()
-	texture:SetPoint("TOPLEFT", self.host, fromPoint, fromX, fromY)
-	texture:SetPoint("BOTTOMRIGHT", self.host, toPoint, toX, toY)
-	Pieces.SetStrip(texture, edge, self:Variant(edge == "top"))
+-- Draws an edge's line; returns its shadow name (nil: none).
+function Box:ApplyEdge(edge, size)
 	local shown = EdgeShown(self.opts, edge)
-	texture:SetShown(shown)
-	self:ApplyShadow("edge." .. edge, texture, shown and Pieces.StripShadow(edge), texel)
+	if self.opts.lines ~= false then
+		local texture = Owned(self, self.edges, edge, "line")
+		local fromPoint, fromX, fromY, toPoint, toX, toY = EDGE_POINTS[edge](size, self:EdgeSpan(edge, size))
+		texture:ClearAllPoints()
+		texture:SetPoint("TOPLEFT", self.host, fromPoint, fromX, fromY)
+		texture:SetPoint("BOTTOMRIGHT", self.host, toPoint, toX, toY)
+		Pieces.SetStrip(texture, edge, self:Variant(edge == "top"))
+		texture:SetShown(shown)
+	end
+	return shown and Pieces.StripShadow(edge) or nil
 end
 
--- The shadow of one piece; name false hides it.
-function Box:ApplyShadow(key, target, name, texel)
-	local tier = self.opts.shadow
-	local shadow = self.shadows[key]
-	-- The outline's parts are made once per key and reused.
-	local part = name and self.parts[key]
-	if name and not part then
+-- Where a corner's cell sits on the host: its point, and the offsets of the
+-- cell's top left and bottom right corners from it.
+local function CellRect(corner, size)
+	local spec = CORNERS[corner]
+	local x = (corner == "tr" or corner == "br") and -size or 0
+	local y = spec.top and 0 or size
+	return spec.point, x, y, spec.point, x + size, y - size
+end
+
+--[[
+The outline: one part per drawn piece ({ target =, name =, texel = }), which
+the shadow, glow, inner shadow, light and hover halo follow. Made the first
+time one of them needs it, then kept up by every Apply.
+]]
+function Box:NeedsOutline()
+	local opts = self.opts
+	return self.outline ~= nil or opts.shadow or opts.inset or self.glowShown or self.lightShown
+		or opts.hoverHalo and not opts.hoverHalo.beamEdge
+end
+
+-- One part of the outline; name nil leaves the piece out.
+function Box:SetPart(entry, name, size, texel)
+	local key = entry.key
+	if not name then
+		self.outline[key] = nil
+		return
+	end
+	local part = self.parts[key]
+	if not part then
 		part = {}
 		self.parts[key] = part
 	end
-	if part then part.target, part.name, part.texel = target, name, texel end
-	self.outline[key] = part or nil
-	self.shadowShown[key] = tier and name and true or false
-	if not self.shadowShown[key] then
-		if shadow then shadow:Hide() end
-		return
+	part.name, part.texel = name, texel
+	if self.opts.lines == false then
+		part.target = self.host
+		if entry.corner then
+			part.from, part.fx, part.fy, part.to, part.tx, part.ty = CellRect(entry.corner, size)
+		else
+			part.from, part.fx, part.fy, part.to, part.tx, part.ty = EDGE_POINTS[entry.edge](size, self:EdgeSpan(entry.edge, size))
+		end
+	else
+		part.target = entry.corner and self.corners[entry.corner] or self.edges[entry.edge]
 	end
-	shadow = shadow or Owned(self, self.shadows, key, "shadow")
-	Pieces.SetShadow(shadow, tier, name)
-	Pieces.PlaceShadow(shadow, target, texel)
-	shadow:SetVertexColor(0, 0, 0, 1)
-	shadow:SetShown(self.shown ~= false)
+	self.outline[key] = part
+end
+
+-- The outline, made from the current shape when a feature first needs it
+-- after an Apply (pure Lua, no client call).
+function Box:Outline()
+	if self.outline then return self.outline end
+	self.outline, self.parts = {}, {}
+	if self.size then
+		for _, entry in ipairs(OUTLINE) do
+			local name
+			if entry.corner then
+				name = select(2, self:CornerPieces(entry.corner))
+			elseif EdgeShown(self.opts, entry.edge) then
+				name = Pieces.StripShadow(entry.edge)
+			end
+			self:SetPart(entry, name, self.size, self.texel)
+		end
+	end
+	return self.outline
+end
+
+-- Each outline part's shadow; only on a box with a shadow tier, or one that had it.
+function Box:ApplyShadows()
+	local tier = self.opts.shadow
+	if not tier and not self.shadows then return end
+	if not self.shadows then self.shadows, self.shadowShown = {}, {} end
+	for _, entry in ipairs(OUTLINE) do
+		local key = entry.key
+		local part = tier and self.outline[key]
+		local shadow = self.shadows[key]
+		self.shadowShown[key] = part and true or false
+		if part then
+			shadow = shadow or Owned(self, self.shadows, key, "shadow")
+			Pieces.SetShadow(shadow, tier, part.name)
+			Pieces.PlacePart(shadow, part)
+			shadow:SetVertexColor(0, 0, 0, 1)
+			shadow:SetShown(self.shown ~= false)
+		elseif shadow then
+			shadow:Hide()
+		end
+	end
 end
 
 --[[
@@ -422,21 +562,26 @@ function Box:ApplyFill(size, texel)
 		local left, top, right, bottom = self:FillInsets(size, texel)
 		for texture in pairs(self.inside) do PlaceAt(texture, self.host, left, top, right, bottom) end
 	end
-	self:ApplyNotches(texel)
+	self:ApplyNotches(size, texel)
 end
 
--- The fill in the notches of chamfered side joins (see NOTCHES).
-function Box:ApplyNotches(texel)
+-- The fill in the notches of chamfered side joins (see NOTCHES), from the
+-- corner's cell on the host.
+function Box:ApplyNotches(size, texel)
+	local notched = self.notched
+	if not notched then return end
 	for corner, at in pairs(NOTCHES) do
-		local notch = self.notches[corner]
-		if self.notched[corner] then
+		local notch = self.notches and self.notches[corner]
+		if notched[corner] then
+			if not self.notches then self.notches = {} end
 			notch = notch or Owned(self, self.notches, corner, "fill")
+			local point, x, y = CellRect(corner, size)
 			notch:ClearAllPoints()
-			notch:SetPoint("TOPLEFT", self.corners[corner], "TOPLEFT", at[1] * texel, -at[2] * texel)
+			notch:SetPoint("TOPLEFT", self.host, point, x + at[1] * texel, y - at[2] * texel)
 			notch:SetSize(2 * texel, 2 * texel)
 			notch:SetColorTexture(1, 1, 1, 1)
 		end
-		if notch then notch:SetShown(self.notched[corner] and self.fillToken ~= false and self.shown ~= false) end
+		if notch then notch:SetShown(notched[corner] and self.fillToken ~= false and self.shown ~= false) end
 	end
 end
 
@@ -450,13 +595,23 @@ function Box:SetShape(shape)
 	self:Apply()
 end
 
+--[[
+Whether the drawing depends on the host's width and height: only the feet
+of light and glow reach steps do. Everything else anchors to the host and
+follows its size with no client call.
+]]
+function Box:Sized()
+	return self.feet == true or (self.glowReach or 1) > 1
+end
+
 -- Whether anything Apply draws from changed since the last one (see
 -- Pieces.Changed). Feet of light that measure the host always redraw.
 function Box:Changed(size, texel)
 	local opts, metrics = self.opts, self.metrics
 	local open, edgeStart = opts.open, opts.edgeStart
+	local sized = metrics and self:Sized()
 	return Pieces.Changed(self.signature, size, texel, self.context.theme, self.fillToken,
-		metrics and metrics.width, metrics and metrics.height,
+		sized and metrics.width, sized and metrics.height, opts.lines,
 		opts.shadow, opts.shine, opts.halo, opts.inset, opts.bevel, opts.thin, opts.narrow, opts.fillInset, opts.joinShine,
 		opts.hoverHalo, opts.size,
 		CornerStyle(opts, "tl"), CornerStyle(opts, "tr"), CornerStyle(opts, "bl"), CornerStyle(opts, "br"),
@@ -472,8 +627,13 @@ function Box:Apply()
 	local size, texel = self:GetMetrics()
 	if not self:Changed(size, texel) then return end
 	self.size, self.texel = size, texel
-	for _, corner in ipairs(CORNER_ORDER) do self:ApplyCorner(corner, size, texel) end
-	for _, edge in ipairs(EDGE_ORDER) do self:ApplyEdge(edge, size, texel) end
+	local outline = self:NeedsOutline() and self:Outline()
+	for _, entry in ipairs(OUTLINE) do
+		local name
+		if entry.corner then name = self:ApplyCorner(entry.corner, size) else name = self:ApplyEdge(entry.edge, size) end
+		if outline then self:SetPart(entry, name, size, texel) end
+	end
+	self:ApplyShadows()
 	if Pieces.OwnsOverlay(self.opts.overlay) then Pieces.Overlay(self.host) end
 	self:ApplyFill(size, texel)
 	self:ApplyInset()
@@ -514,7 +674,7 @@ function Box:ApplyHoverHalo()
 	for key, part in pairs(self.outline) do
 		local texture = Owned(self, self.hoverPieces, key, "light")
 		Pieces.SetShadow(texture, tier, part.name)
-		Pieces.PlaceShadow(texture, part.target, part.texel)
+		Pieces.PlacePart(texture, part)
 		texture:SetVertexColor(r, g, b, opts.intensity or 0.4)
 	end
 	self:SetHoverHalo(self.hoverShown)
@@ -523,21 +683,27 @@ end
 function Box:SetHoverHalo(shown)
 	if not self.hoverPieces then return end
 	self.hoverShown = shown == true and self.shown ~= false and not self.released
+	local edge = self.opts.hoverHalo.beamEdge
 	for key, texture in pairs(self.hoverPieces) do
-		local active = self.outline[key] ~= nil
-		local edge = self.opts.hoverHalo.beamEdge
-		if edge then active = key == "beam" or (edge == "topBottom" and key == "bottomBeam") end
+		local active
+		if edge then
+			active = key == "beam" or (edge == "topBottom" and key == "bottomBeam")
+		else
+			active = self.outline[key] ~= nil
+		end
 		texture:SetShown(self.hoverShown and active)
 	end
 end
 
 -- The inner shadow: each piece's halo in the inset tier, inside only.
 function Box:ApplyInset()
+	if not self.opts.inset and not self.insets then return end
+	if not self.insets then self.insets = {} end
 	for key, part in pairs(self.outline) do
 		if self.opts.inset then
 			local inset = Owned(self, self.insets, key, "inset")
 			Pieces.SetShadow(inset, "inset", part.name)
-			Pieces.PlaceShadow(inset, part.target, part.texel)
+			Pieces.PlacePart(inset, part)
 			inset:SetVertexColor(0, 0, 0, 1)
 			inset:SetShown(self.shown ~= false)
 		end
@@ -615,9 +781,26 @@ end
 
 Box.SetGlow = Pieces.SetGlow
 Box.SetGlowColor = Pieces.SetGlowColor
-Box.SetGlowMix = Pieces.SetGlowMix
 Box.PlaceGlow = Pieces.PlaceGlow
-Box.ApplyGlow = Pieces.ApplyGlow
+
+-- The glow's channel, writer and outline, made the first time it shows.
+local function InitGlow(box)
+	if not box.writeGlow then Pieces.InitGlow(box, "glow" .. box.id) end
+	box:Outline()
+end
+
+function Box:ApplyGlow()
+	if not self.glowShown and not self.glows then return end
+	InitGlow(self)
+	Pieces.ApplyGlow(self)
+end
+
+-- The inner layer shares the outline, so it is made first.
+function Box:SetGlowMix(...)
+	if self.released then return end
+	InitGlow(self)
+	Pieces.SetGlowMix(self, ...)
+end
 
 local tint = {}
 
@@ -636,8 +819,9 @@ function Box:SetLight(shown, token)
 	self.lightShown = shown
 	if token then self.lightToken = token end
 	if self.released then return end
+	if self.opts.lines == false then error("FramesUI: light runs inside the lines: not on a box with lines = false", 2) end
 	-- Lights placed once stay placed (Apply moves them); a toggle only tints.
-	if next(self.lights) then self:TintLight() else self:ApplyLight() end
+	if self.lights then self:TintLight() else self:ApplyLight() end
 end
 
 -- Whether the piece under an outline key carries light: not a join corner,
@@ -682,6 +866,7 @@ local function PlaceFeet(box, edge, part, size, placed)
 		end
 	end
 	if count == 0 then return nil, true end
+	box.feet = true
 
 	local vertical = edge == "left" or edge == "right"
 	local start, finish = box:EdgeSpan(edge, size)
@@ -696,6 +881,7 @@ local function PlaceFeet(box, edge, part, size, placed)
 	local span = extent - start - finish - skipped
 	if span <= 0 then return nil, false end
 	local length = math.min(20 * part.texel, span / count)
+	if not box.trims then box.trims = {} end
 	local trim = box.trims[edge]
 	if not trim then
 		trim = {}
@@ -727,12 +913,13 @@ local function PlaceFeet(box, edge, part, size, placed)
 end
 
 function Box:ApplyLight()
-	if not self.lightShown and not next(self.lights) then return end
+	if not self.lightShown and not self.lights then return end
+	if not self.lights then self.lights, self.lightPlaced = {}, {} end
 	local size = self.size
 	local placed = self.lightPlaced
 	for key in pairs(placed) do placed[key] = nil end
-	self.measuresHost = false
-	for key, part in pairs(self.outline) do
+	self.measuresHost, self.feet = false, false
+	for key, part in pairs(self:Outline()) do
 		if self:Lit(key) then
 			local edge = key:match("^edge%.(%a+)$")
 			local trim, draw = nil, true
@@ -740,7 +927,7 @@ function Box:ApplyLight()
 			if draw then
 				local light = Owned(self, self.lights, key, "light")
 				Pieces.SetShadow(light, "light", part.name)
-				Pieces.PlaceShadow(light, part.target, part.texel, trim)
+				Pieces.PlacePart(light, part, trim)
 				placed[key] = true
 			end
 		end
@@ -756,33 +943,41 @@ function Box:TintLight()
 	local color = self.context:Color(self.lightToken or "accent")
 	tint[1], tint[2], tint[3] = color[1], color[2], color[3]
 	tint[4] = self.lightShown and (color[4] or 1) or 0
-	Motion.Color(self.context, self.host, self.channels.light, tint, self.writeLight, self.opts.instant)
+	Paint(self, "light", tint, "writeLight")
 end
 
 function Box:ApplyColors()
-	local context, instant, raw = self.context, self.opts.instant, self.raw
-	if raw.border then
+	local context, raw = self.context, self.raw or NONE
+	if self.opts.lines == false then
+		-- No lines to colour.
+	elseif raw.border then
 		local color = raw.border
-		self.writeBorder(color[1], color[2], color[3], color[4])
+		Writer(self, "writeBorder")(color[1], color[2], color[3], color[4])
 	else
-		Motion.Color(context, self.host, self.channels.border, context:Color(self.borderToken), self.writeBorder, instant)
+		Paint(self, "border", context:Color(self.borderToken), "writeBorder")
 	end
 	if raw.fill then
 		local color = raw.fill
-		self.writeFill(color[1], color[2], color[3], color[4])
+		Writer(self, "writeFill")(color[1], color[2], color[3], color[4])
 	elseif self.fillToken then
-		Motion.Color(context, self.host, self.channels.fill, context:Color(self.fillToken), self.writeFill, instant)
+		Paint(self, "fill", context:Color(self.fillToken), "writeFill")
 	end
 end
 
 -- New fill and line colours (tokens or colour tables), animated where motion
 -- is on. fill false keeps the current fill token. Ends a raw colour.
 function Box:SetColors(fill, border)
-	local raw = self.raw
+	local raw = self.raw or NONE
 	if (not fill or (fill == self.fillToken and not raw.fill))
 		and (not border or (border == self.borderToken and not raw.border)) then return end
-	if fill then self.fillToken, raw.fill = fill, nil end
-	if border then self.borderToken, raw.border = border, nil end
+	if fill then
+		self.fillToken = fill
+		if self.raw then self.raw.fill = nil end
+	end
+	if border then
+		self.borderToken = border
+		if self.raw then self.raw.border = nil end
+	end
 	if self.released then return end
 	if fill and not self.fill then self:ApplyFill(self.size, self.texel) end
 	self:ApplyColors()
@@ -795,19 +990,24 @@ comparison, clamp or Motion. They stay over theme changes until SetColors
 sets a token for that part. Use them on an instant box: a running colour
 tween would write over them.
 ]]
-local function SetRaw(box, part, write, r, g, b, a)
+local function SetRaw(box, part, writer, r, g, b, a)
+	if not box.raw then box.raw, box.rawColors = {}, {} end
 	local color = box.rawColors[part]
+	if not color then
+		color = {}
+		box.rawColors[part] = color
+	end
 	color[1], color[2], color[3], color[4] = r, g, b, a
 	box.raw[part] = color
-	write(r, g, b, a)
+	Writer(box, writer)(r, g, b, a)
 end
 
 function Box:SetBorderColorRGBA(r, g, b, a)
-	SetRaw(self, "border", self.writeBorder, r, g, b, a)
+	SetRaw(self, "border", "writeBorder", r, g, b, a)
 end
 
 function Box:SetFillColorRGBA(r, g, b, a)
-	SetRaw(self, "fill", self.writeFill, r, g, b, a)
+	SetRaw(self, "fill", "writeFill", r, g, b, a)
 end
 
 function Box:SetShown(shown)
@@ -821,20 +1021,20 @@ function Box:ShowPieces(shown)
 	if not shown then self:SetHoverHalo(false) end
 	for key, texture in pairs(self.corners) do texture:SetShown(shown and Drawn(CornerStyle(self.opts, key))) end
 	for key, texture in pairs(self.edges) do texture:SetShown(shown and EdgeShown(self.opts, key)) end
-	for key, texture in pairs(self.shadows) do texture:SetShown(shown and self.shadowShown[key]) end
-	for key, texture in pairs(self.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
+	for key, texture in pairs(self.shadows or NONE) do texture:SetShown(shown and self.shadowShown[key]) end
+	for key, texture in pairs(self.glows or NONE) do texture:SetShown(shown and self.outline[key] ~= nil) end
 	if self.innerGlow then
 		self.innerGlow.shown = shown
 		for key, texture in pairs(self.innerGlow.glows) do texture:SetShown(shown and self.outline[key] ~= nil) end
 	end
-	for key, texture in pairs(self.lights) do
+	for key, texture in pairs(self.lights or NONE) do
 		texture:SetShown(shown and self.lightPlaced[key] == true)
 	end
-	for key, texture in pairs(self.insets) do
+	for key, texture in pairs(self.insets or NONE) do
 		texture:SetShown(shown and self.opts.inset and self.outline[key] ~= nil or false)
 	end
 	if self.fill then self.fill:SetShown(shown and self.fillToken ~= false) end
-	for key, notch in pairs(self.notches) do notch:SetShown(shown and self.notched[key] and self.fillToken ~= false) end
+	for key, notch in pairs(self.notches or NONE) do notch:SetShown(shown and self.notched[key] and self.fillToken ~= false) end
 end
 
 function Box:Release()

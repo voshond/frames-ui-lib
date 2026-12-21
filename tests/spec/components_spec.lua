@@ -288,7 +288,7 @@ describe("Highlights #components", function()
 	it("glows around a selected button in the border's shape", function()
 		local FUI, UI = Setup()
 		local button = UI:Button(UIParent, { text = "Go" })
-		assert.is_nil(next(button.box.glows))
+		assert.is_nil(button.box.glows)
 		button:SetSelected(true)
 		local glows = button.box.glows
 		-- One per corner and edge, around the same piece as its line.
@@ -668,6 +668,41 @@ describe("Unit-frame budgets: aura borders #components #budgets", function()
 		end
 	end)
 
+	it("resizes on its own pieces: edges come once and fold away, the same size costs 0 calls", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local button, cover = Aura(16)
+		local border = UI:CompactBorder(cover, { anchor = button, size = 16, borderSize = cell, glow = true, fill = "panel" })
+		local lines, glows = border:GetTextures()
+		local corners = { lines[1], lines[2], lines[3], lines[4] }
+		assert.equals(4, #lines)
+		local made = Helpers.CountFrameCalls(function() border:Resize(40, 40) end)
+		assert.equals(0, made)
+		-- The same corners, cropped again, and the four edges with their glows.
+		for index, corner in ipairs(corners) do assert.equals(corner, lines[index]) end
+		assert.equals(8, #lines)
+		assert.equals(8, #glows)
+		assert.equals(math.min(20, cell), lines[1]:GetWidth())
+		local top = State(lines[5])
+		assert.equals("TOPRIGHT", top.points[2][3])
+		assert.same(State(lines[1]).vertexColor, top.vertexColor)
+		-- Back to 16: no texture made, the edges and their glows fold to nothing.
+		local count = #Helpers.Textures(cover)
+		border:Resize(16, 16)
+		assert.equals(count, #Helpers.Textures(cover))
+		for index = 5, 8 do
+			local points = State(lines[index]).points
+			assert.same({ "TOPLEFT", button, "TOPLEFT" }, { unpack(points[1], 1, 3) })
+			assert.same({ "BOTTOMRIGHT", button, "TOPLEFT" }, { unpack(points[2], 1, 3) })
+			assert.same({ "BOTTOMRIGHT", button, "TOPLEFT" }, { unpack(State(glows[index]).points[2], 1, 3) })
+		end
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() border:Resize(16, 16) end))
+		-- A new borderSize (a new scale) moves the fill's inset.
+		border:Resize(16, 16, 2 * cell)
+		local inset = UI.theme.border.inset * 2 * cell / 14
+		assert.same({ "TOPLEFT", button, "TOPLEFT", inset, -inset }, State(select(3, border:GetTextures())).points[1])
+	end)
+
 	it("dispel registrations: the texture set never changes after setup", function()
 		local _, UI = Setup()
 		local cell = UI:BorderSize(UIParent)
@@ -786,7 +821,7 @@ describe("Fields #components", function()
 	it("takes the accent border and a glow while focused", function()
 		local _, UI = Setup()
 		local input = UI:Input(UIParent, {})
-		assert.is_nil(next(input.box.glows))
+		assert.is_nil(input.box.glows)
 		input.edit:RunScript("OnEditFocusGained")
 		assert.same(UI.theme.colors.accent, State(input.box.corners.tl).vertexColor)
 		assert.equals(UI.theme.glow.opacity, Helpers.GlowAlpha(input.box.glows["corner.tl"]))
@@ -933,7 +968,7 @@ describe("Layers, bevels and inner shadows #components", function()
 		assert.same({ 0, 0, 0, 1 }, State(inset).vertexColor)
 		local flat = UI:Button(UIParent, { text = "Go", bevel = false, inset = false })
 		assert.is_nil(State(flat.box.fill).texture)
-		assert.is_nil(next(flat.box.insets))
+		assert.is_nil(flat.box.insets)
 	end)
 end)
 

@@ -8,13 +8,13 @@ context makes (Context.lua).
 	local panel = UI:Panel(UIParent, { width = 320, height = 200, title = "Hello" })
 	local button = UI:Button(panel:GetContent(), { text = "Save", variant = "primary", onClick = Save })
 
-Addons from before MINOR 52 embed their own full copy. LibStub keeps the
+Addons from before MINOR 53 embed their own full copy. LibStub keeps the
 newest; each of this library's files returns at once when its copy lost
 (__building is only set while the winning copy loads).
 ]]
 -- Raise MINOR with every change an embedding addon can see: with equal
 -- minors the first copy loaded wins, however old it is.
-local MAJOR, MINOR = "FramesUI-1.0", 52
+local MAJOR, MINOR = "FramesUI-1.0", 53
 local FUI, upgradedFrom = LibStub:NewLibrary(MAJOR, MINOR)
 if not FUI then return end
 
