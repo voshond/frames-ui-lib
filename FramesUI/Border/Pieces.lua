@@ -381,10 +381,11 @@ end
 
 -- Stretch one half across the header so the fade runs the full width.
 -- Keep the vertical coordinates intact so the peak stays on the rail.
+-- Headers light from the left unless they ask for "center" or "right".
 local HEADER_U = { center = { 0, 1 }, left = { 0.5, 1 }, right = { 1, 0.5 } }
 
 function Pieces.SetHeaderBloomSide(texture, side)
-	local u = HEADER_U[side or "center"]
+	local u = HEADER_U[side or "left"]
 	if not u then error("FramesUI: no header halo side " .. tostring(side), 2) end
 	texture:SetTexCoord(u[1], u[2], 0, 1)
 end

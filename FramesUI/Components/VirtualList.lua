@@ -2,9 +2,10 @@ local FUI = LibStub("FramesUI-1.0")
 if not FUI.__building then return end
 
 --[[
-Optional beamEdge = "left", "right", "top" or "bottom" replaces flat
-hover and selection with directional light. The beam replaces the left bar. Selection wins on hover. Set beamStyle = "strong"
-for a brighter beam with a wider hotspot.
+Hover and selection are directional light from the left edge
+(beamEdge, default "left"; "right", "top" or "bottom" turn it, false keeps
+the flat wash and the left bar). Selection wins on hover. Set beamStyle =
+"strong" for a brighter beam with a wider hotspot.
 
 A long list that only makes the rows in view, with row types of the
 caller's own: a quest log, a bag, a roster.
@@ -68,6 +69,7 @@ local VirtualList = FUI.Widget:Extend("VirtualList")
 local WIDTH, HEIGHT, MARKER, WHEEL_ROWS = 240, 300, 2, 3
 
 function VirtualList:OnCreate(parent, opts)
+	FUI.Highlight.ListEdge(opts)
 	local frame = CreateFrame("Frame", nil, parent)
 	self.frame = frame
 	frame:SetSize(opts.width or WIDTH, opts.height or HEIGHT)

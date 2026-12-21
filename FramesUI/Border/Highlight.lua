@@ -18,6 +18,14 @@ local Motion = FUI.Motion
 local Highlight = {}
 FUI.Highlight = Highlight
 
+-- Lists (NavList, VirtualList) light hover and selection from this edge
+-- unless their opts.beamEdge says otherwise; false keeps the flat wash.
+Highlight.LIST_EDGE = "left"
+
+function Highlight.ListEdge(opts)
+	if opts.beamEdge == nil then opts.beamEdge = Highlight.LIST_EDGE end
+end
+
 -- wash -> its colour writer, made the first time it is set.
 local writers = setmetatable({}, { __mode = "k" })
 -- The colour a wash moves to; Motion.Color reads it at once.

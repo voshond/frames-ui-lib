@@ -233,6 +233,7 @@ function Table:CreateRow(row)
 	row.cells = {}
 	row.stripe = Fill(row)
 	row.tint = Fill(row)
+	FUI.Highlight.RowTexture(row.tint, self.opts.beamEdge)
 	if self.opts.rowLines then
 		row.line = row:CreateTexture(nil, "ARTWORK")
 		row.line:SetPoint("BOTTOMLEFT")
@@ -265,7 +266,7 @@ function Table:Bind(row, item)
 		row.layout = self.layout
 		row.stripe:SetColorTexture(ui:ColorRGBA("text"))
 		row.stripe:SetAlpha(0.045)
-		row.tint:SetColorTexture(ui:ColorRGBA("selected"))
+		FUI.Highlight.RowColor(ui, row.tint, "selected", self.opts.beamEdge)
 		if row.line then row.line:SetColorTexture(ui:ColorRGBA("tableSeparator")) end
 		for _, c in ipairs(self.columns) do
 			local cell = row.cells[c.id]
@@ -748,7 +749,12 @@ function Table:CreateEditor()
 	editor:Hide()
 end
 
+-- Rows light hover and selection from their bottom edge, brightest in the
+-- middle like a centred header halo; beamEdge = false keeps the flat wash.
+local BEAM_EDGE = "bottom"
+
 function Table:OnCreate(parent, opts)
+	if opts.beamEdge == nil then opts.beamEdge = BEAM_EDGE end
 	local ui = self.context
 	self.frame = CreateFrame("Frame", nil, parent)
 	self.frame:SetSize(opts.width or 480, opts.height or 300)
@@ -788,6 +794,7 @@ function Table:OnCreate(parent, opts)
 	self.guide:Hide()
 	self.list = ui:VirtualList(self.frame, {
 		height = 1,
+		beamEdge = opts.beamEdge,
 		rowTypes = { data = {
 			height = self.rowHeight, highlight = opts.hover ~= false,
 			create = function(row) self:CreateRow(row) end,

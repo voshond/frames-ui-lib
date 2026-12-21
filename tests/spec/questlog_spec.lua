@@ -341,7 +341,7 @@ describe("VirtualList #components", function()
 	it("marks the chosen item's row, and only its row", function()
 		local _, UI = Setup()
 		local items = QuestItems(5)
-		local list = QuestList(UI, items, { selected = items[2] })
+		local list = QuestList(UI, items, { selected = items[2], beamEdge = false })
 		assert.is_true(State(list:GetRow(items[2]).selectedFill).shown)
 		assert.same(UI.theme.colors.selected, State(list:GetRow(items[2]).selectedFill).vertexColor)
 		list:SetSelected(items[3])
@@ -547,14 +547,14 @@ describe("Nav rows in a VirtualList #components", function()
 		local items = NavItems()
 		local list = NavRowList(UI, items)
 		local row = list:GetRow(items[1])
-		assert.same({ 0, 1, 0, 1 }, State(row.bloom).texCoords)
+		assert.same({ 0.5, 1, 0, 1 }, State(row.bloom).texCoords)
 		assert.same({ 1, 0.5, 0, 1 }, State(list:GetRow(items[4]).bloom).texCoords)
-		items[1].haloSide = "left"
-		list:RefreshItem(items[1])
-		assert.same({ 0.5, 1, 0, 1 }, State(list:GetRow(items[1]).bloom).texCoords)
-		items[1].haloSide = nil
+		items[1].haloSide = "center"
 		list:RefreshItem(items[1])
 		assert.same({ 0, 1, 0, 1 }, State(list:GetRow(items[1]).bloom).texCoords)
+		items[1].haloSide = nil
+		list:RefreshItem(items[1])
+		assert.same({ 0.5, 1, 0, 1 }, State(list:GetRow(items[1]).bloom).texCoords)
 	end)
 
 	it("draws a header's title, badge and chevron, and turns the chevron as it folds", function()
@@ -1122,6 +1122,23 @@ describe("Diamond #components", function()
 end)
 
 describe("Row beams #components", function()
+	it("lights lists from the left by default, and beamEdge = false keeps the flat wash and bar", function()
+		local _, UI = Setup()
+		local item = { type = "quest" }
+		local beamed = UI:VirtualList(UIParent, { rowTypes = { quest = UI:NavItemRow() }, items = { item }, selected = item })
+		assert.equals("left", beamed.opts.beamEdge)
+		assert.is_false(beamed:GetRow(item).marker:IsShown())
+		assert.is_false(beamed:GetRow(item).highlight:IsShown())
+		local flat = UI:VirtualList(UIParent, {
+			beamEdge = false, rowTypes = { quest = UI:NavItemRow() }, items = { item }, selected = item,
+		})
+		assert.is_true(flat:GetRow(item).marker:IsShown())
+		assert.is_true(flat:GetRow(item).highlight:IsShown())
+		local nav = UI:NavList(UIParent, { items = { { id = "a" } }, value = "a" })
+		assert.equals("left", nav.opts.beamEdge)
+		assert.is_false(nav.rows[1].marker:IsShown())
+	end)
+
 	it("suppresses native hover on selection and restores it on reuse", function()
 		local FUI, UI = Setup()
 		assert.is_false(FUI.motion)

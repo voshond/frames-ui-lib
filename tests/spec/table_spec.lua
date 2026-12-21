@@ -17,6 +17,20 @@ local function Setup(opts)
 end
 
 describe("Table", function()
+	it("lights rows from their bottom edge by default, and beamEdge = false keeps them flat", function()
+		local beamed = Setup({ selection = "single" })
+		assert.equals("bottom", beamed.list.opts.beamEdge)
+		beamed:Select(1)
+		local row = beamed.list.rows[1]
+		assert.equals("ADD", row.tint.__state.blendMode)
+		assert.equals("ADD", row.highlight.__state.blendMode)
+		local flat = Setup({ selection = "single", beamEdge = false })
+		assert.is_false(flat.list.opts.beamEdge)
+		flat:Select(1)
+		assert.is_nil(flat.list.rows[1].tint.__state.blendMode)
+		assert.same(flat.context.theme.colors.selected, flat.list.rows[1].tint.__state.vertexColor)
+	end)
+
 	it("joins the search, header and footer to the box and clears the search", function()
 		local t = Setup({ bordered = true, search = true, footer = "Counts" })
 		local function Check()

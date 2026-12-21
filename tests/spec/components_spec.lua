@@ -2122,7 +2122,7 @@ describe("NavList #components", function()
 	it("colours headers gold, indents by depth, and marks the chosen and hovered rows", function()
 		local _, UI = Setup()
 		local colors = UI.theme.colors
-		local nav = UI:NavList(UIParent, { items = Items(1), value = "1.2", height = 400 })
+		local nav = UI:NavList(UIParent, { items = Items(1), value = "1.2", height = 400, beamEdge = false })
 		local header, chosen, other, deep = RowOf(nav, "c1"), RowOf(nav, "1.2"), RowOf(nav, "1.3"), RowOf(nav, "1.6")
 		assert.same(colors.category, State(header.text).textColor)
 		assert.same(colors.text, State(other.text).textColor)

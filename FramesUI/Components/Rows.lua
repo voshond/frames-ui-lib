@@ -23,7 +23,8 @@ NavHeaderRow: the title on the left (theme.nav.header: its text colour and
 drop shadow), an optional Badge pill on the right (item.badge, its fill
 item.badgeColor and text item.badgeTextColor: tokens or { r, g, b, a }),
 and the collapse chevron at the right edge; the row stands on a rail with
-the header's halo rising from it. A click folds the items under it (the
+the header's halo rising from it, brightest on the left (opts.haloSide or
+item.haloSide: "center" or "right" moves it). A click folds the items under it (the
 VirtualList's header rule) and the chevron turns: down while folded, up
 while open, turning half round on the way where motion is on.
 collapsible = false leaves the chevron out (a header that only groups).

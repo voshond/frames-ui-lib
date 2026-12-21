@@ -2,9 +2,10 @@ local FUI = LibStub("FramesUI-1.0")
 if not FUI.__building then return end
 
 --[[
-Optional beamEdge = "left", "right", "top" or "bottom" replaces flat
-hover and selection with directional light. The beam replaces the left bar. Selection wins on hover. Set beamStyle = "strong"
-for a brighter beam with a wider hotspot.
+Hover and selection are directional light from the left edge
+(beamEdge, default "left"; "right", "top" or "bottom" turn it, false keeps
+the flat wash and the left bar). Selection wins on hover. Set beamStyle =
+"strong" for a brighter beam with a wider hotspot.
 
 A sidebar list to pick a page from, as in Blizzard's settings: gold
 category headers with their entries under them.
@@ -58,6 +59,7 @@ local WIDTH, HEIGHT, ROW_HEIGHT, HEADER_HEIGHT, PADDING, INDENT, MARKER, WHEEL_R
 local PIN_LEVELS = 20
 
 function NavList:OnCreate(parent, opts)
+	FUI.Highlight.ListEdge(opts)
 	local frame = CreateFrame("Frame", nil, parent)
 	self.frame = frame
 	frame:SetSize(opts.width or WIDTH, opts.height or HEIGHT)
