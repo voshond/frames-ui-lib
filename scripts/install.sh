@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Install / reinstall the addons into the WoW Forever client.
 #
-# Every top-level folder <Name>/ that contains <Name>.toc is an addon
-# (FramesUI_Gallery). The library itself (FramesUI/) has no TOC: addons
-# embed it, and the gallery links it as Libs/FramesUI.
+# Every top-level folder <Name>/ that contains <Name>.toc is an addon:
+# FramesUI (the core), FramesUI_Widgets (load on demand) and
+# FramesUI_Gallery, which depends on FramesUI.
 #
 # Usage:
 #   scripts/install.sh [addon...]              # remove old copies, copy fresh ones into AddOns/
@@ -11,7 +11,7 @@
 #   scripts/install.sh --uninstall [addon...]  # remove from AddOns/ (SavedVariables in WTF/ are kept)
 #   scripts/install.sh --host arch [addon...]  # the same on another machine over SSH (copy or --uninstall)
 #
-# Copies follow symlinks (rsync -L), so the embedded library lands as files.
+# Copies follow symlinks (rsync -L).
 #
 # Without addon names, all addons in the repo are handled. --host takes an
 # SSH destination (a host alias from your SSH config, or user@host) with

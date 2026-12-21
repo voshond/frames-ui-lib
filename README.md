@@ -10,15 +10,16 @@ panels, dividers, icons) are drawn with it. Animation goes through
 ## Repository
 
 ```
-FramesUI/            the library; the only folder an addon embeds
-  lib.xml            load order for TOC-based addons
-  files.txt          the same order, for addons that build from file lists
+FramesUI/            the FramesUI addon: the library's core, loaded at login
+  FramesUI.toc       its load order
   Libs/              LibStub and Polymorph-1.0 (v0.1.0)
   Core/              library setup, theme, contexts, state, motion
   Art/               generated art (Rails.tga, Shadows.tga, Fill.tga, Icons.tga, Atlas.lua)
                      and baked symbols (Symbols.tga, Symbols.lua)
   Fonts/             Roboto Condensed Regular, Medium and Bold (OFL)
-  Border/            boxes, rails and loose pieces
+  Border/            boxes, rails, loose pieces, compact borders
+FramesUI_Widgets/    the load-on-demand addon with the widgets
+  FramesUI_Widgets.toc
   Components/        widgets
 FramesUI_Gallery/    demo addon: /fui shows every piece and component
 symbols/             manifest.lua and the SVG sources of the baked symbols
@@ -28,40 +29,73 @@ scripts/             generate-art.lua, bake-symbols.lua, install.sh, proof.sh, r
 tests/               specs and proof scenarios (wow-ui-testing)
 ```
 
-## Embedding
+## Using FramesUI in an addon
 
-Every addon embeds a tagged release the same way: a pin file, a fetch script
-and one line in the TOC. A FramesUI fix then reaches an addon with one pin
-bump.
+FramesUI is two addons. The client loads and compiles them once, however
+many addons use them:
 
-1. Copy `scripts/fetch-framesui.sh` into the addon repository's `scripts/`.
-2. Write `.framesui-version` at the repository root: the release's full
-   commit SHA with its tag as a comment, then one line per folder to put
-   FramesUI in (default `Libs/FramesUI`). A repository with several addons
-   lists one folder per addon:
+- `FramesUI` is the core: Box, Rail, Piece, CompactBorder, glow, light,
+  themes and contexts. It loads at login (about 5200 lines).
+- `FramesUI_Widgets` is load on demand: every widget (Panel, Button, Text,
+  Table and the rest, about 9500 lines). It loads the first time a context
+  makes a widget, so it costs nothing at login for an addon that only draws
+  borders.
 
-   ```
-   53d7dbeba16af41182f8327e6f8e58a4b16be197 # v1.33.0
-   MyAddon/Libs/FramesUI
-   ```
+To use it:
 
-3. Git-ignore those folders and run `bash scripts/fetch-framesui.sh`. It
-   fetches the commit into each folder that is missing or stale.
-4. Load it before the addon's own files:
+1. Declare the dependency in the TOC, and load nothing of FramesUI
+   yourself:
 
    ```
    ## Interface: 16001
-   Libs\FramesUI\lib.xml
+   ## Dependencies: FramesUI
    MyAddon.lua
    ```
 
-5. Run the fetch script before tests and packaging, so the release zip ships
-   FramesUI inside the addon. CI runs `bash scripts/fetch-framesui.sh --check`
-   after the fetch: it fails when a copy differs from the pin (another commit,
-   or an edited or added file).
+2. Make a context as before. `UI:Box`, `UI:Rail`, `UI:Piece` and
+   `UI:CompactBorder` need the core only. The first other name
+   (`UI:Panel`, `UI:Button`, `UI:OpenMenu`) calls `FUI:LoadWidgets()`,
+   which loads `FramesUI_Widgets` and then makes the widget. A client
+   without it gets an error that names the addon.
+3. Make widgets from settings windows, slash commands or other code that
+   runs after login, not from the main chunk or `PLAYER_LOGIN`: that would
+   load the widgets at login again. An addon may call
+   `LibStub("FramesUI-1.0"):LoadWidgets()` itself, for example from its
+   own load-on-demand settings part.
+4. For specs and a dev client, copy `scripts/fetch-framesui.sh` into the
+   addon's `scripts/` and write `.framesui-version` at its root: the
+   release's full commit SHA with its tag as a comment. The script fetches
+   `FramesUI/` and `FramesUI_Widgets/` into `.framesui/` (git-ignore it).
+   Specs load `.framesui/FramesUI/FramesUI.toc` before the addon and load
+   `.framesui/FramesUI_Widgets/FramesUI_Widgets.toc` when
+   `C_AddOns.LoadAddOn("FramesUI_Widgets")` is called (see this
+   repository's `tests/helpers.lua`). CI runs `bash scripts/fetch-framesui.sh
+   --check` after the fetch.
+
+   ```
+   53d7dbeba16af41182f8327e6f8e58a4b16be197 # v1.52.0
+   ```
+
+5. Don't put FramesUI in the addon's zip. Players install the FramesUI
+   release (both folders) beside it.
 
 `FRAMES_UI_SRC=<frames-ui-lib checkout>` takes the commit from a local
 repository, to try unreleased work.
+
+### Older embedded copies
+
+Releases before v1.52.0 were embedded: each addon loaded its own full copy
+through `Libs\FramesUI\lib.xml`. Those copies keep working beside the
+FramesUI addon, and LibStub keeps the newest (MINOR 52 and up):
+
+- An older copy that loads after FramesUI loses: its files return at once,
+  and its addon's widgets come from `FramesUI_Widgets` when it makes the
+  first one. The client still compiles that copy, so switch the addon to
+  the dependency.
+- An older copy that loads before FramesUI made its own widgets. FramesUI
+  takes over its classes and loads `FramesUI_Widgets` right after its own
+  files (on its `ADDON_LOADED`), so no widget runs old methods on the new
+  core. The widgets then load at login.
 
 Releases are tagged `v1.<MINOR>.<patch>`: `1` is the major version of
 `FramesUI-1.0`, `MINOR` the LibStub minor in `FramesUI/Core/Init.lua`.
@@ -69,7 +103,7 @@ Releases are tagged `v1.<MINOR>.<patch>`: `1` is the major version of
 release; a change an addon can see raises `MINOR` first.
 
 Each addon makes its own context. The context holds the addon's theme, so
-addons that embed the library never share colours:
+addons never share colours:
 
 ```lua
 local UI = LibStub("FramesUI-1.0"):New("MyAddon", { preset = "gold" })
@@ -81,8 +115,7 @@ post:SetPoint("BOTTOMRIGHT")
 UI:SetTheme({ preset = "grey" })   -- restyles every widget of this context
 ```
 
-LibStub keeps the newest copy when several addons embed the library. A
-breaking API change needs a new major version (`FramesUI-2.0`).
+A breaking API change needs a new major version (`FramesUI-2.0`).
 
 ## Border system
 
