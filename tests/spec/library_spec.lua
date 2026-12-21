@@ -24,8 +24,10 @@ local function Sorted(list)
 	return copy
 end
 
--- Goldrush's embedded copy (MINOR 37), from git.
+-- Goldrush's embedded copy (MINOR 37) and AccountManager's (MINOR 33,
+-- the oldest on the client), from git.
 local OLD_COPY = "4548dd9"
+local OLDEST_COPY = "123533c"
 
 describe("FramesUI-1.0 library #library", function()
 	it("lists every Lua file of each addon in its TOC, Finish and End last", function()
@@ -130,6 +132,28 @@ describe("FramesUI-1.0 library #library", function()
 		UI:RefreshAll()
 		assert.equals(1, Helpers.widgetLoads)
 		assert.is_true(panel:IsA(FUI.Widgets.Panel))
+	end)
+
+	-- MINOR 33 (AccountManager's copy), on both sides of the core.
+	it("works beside the oldest embedded copy, loaded before or after it", function()
+		local FUI = Helpers.LoadOldAfterCore(OLDEST_COPY)
+		assert.equals(52, LibStub.minors["FramesUI-1.0"])
+		local UI = FUI:New("AccountManager")
+		UI:Panel(UIParent, { width = 200, height = 120, title = "Old" })
+		assert.equals(1, Helpers.widgetLoads)
+
+		local old
+		FUI, old = Helpers.LoadUpgrade(OLDEST_COPY, function(OldFUI)
+			local OldUI = OldFUI:New("AccountManager")
+			local panel = OldUI:Panel(UIParent, { width = 200, height = 120, title = "Old" })
+			return { UI = OldUI, panel = panel, button = OldUI:Button(panel:GetContent(), { text = "Go" }) }
+		end)
+		assert.equals(1, Helpers.widgetLoads)
+		assert.is_nil(FUI.__upgradedFrom)
+		assert.equals(FUI.Widgets.Panel, getmetatable(old.panel))
+		old.UI:SetTheme({ preset = "gold" })
+		old.button:SetText("Again")
+		assert.is_true(old.UI:Button(UIParent, { text = "New" }):IsA(FUI.Widgets.Button))
 	end)
 
 	-- MINOR 37 (Goldrush's copy): its boxes have no PlaceInside, which the
