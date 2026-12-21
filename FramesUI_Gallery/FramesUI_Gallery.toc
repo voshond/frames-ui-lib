@@ -4,8 +4,7 @@
 ## Author: voshond
 ## Version: 0.1.0
 ## SavedVariables: FramesUIGalleryResults
-
-Libs\FramesUI\lib.xml
+## Dependencies: FramesUI
 
 Gallery.lua
 Pages\Pieces.lua

@@ -1,36 +1,54 @@
 local Helpers = require("helpers")
 local Mock, Loader = Helpers.Mock, Helpers.Loader
 
-local function ManifestFiles()
-	local files = {}
-	for line in io.lines("FramesUI/files.txt") do
-		if line ~= "" and not line:match("^#") then files[#files + 1] = line end
+-- The files a TOC lists, as paths from the repository root.
+local function TocFiles(toc)
+	local dir, files = toc:match("^(.*)/[^/]+$"), {}
+	for line in io.lines(toc) do
+		if line ~= "" and not line:match("^#") then files[#files + 1] = dir .. "/" .. line:gsub("\\", "/") end
 	end
 	return files
 end
 
-local function XmlFiles()
+-- Every Lua file under dir, sorted.
+local function LuaFiles(dir)
 	local files = {}
-	for file in Helpers.ReadFile("FramesUI/lib.xml"):gmatch('<Script file="([^"]+)"') do
-		files[#files + 1] = (file:gsub("\\", "/"))
-	end
+	for file in io.popen("find " .. dir .. " -name '*.lua'"):lines() do files[#files + 1] = file end
+	table.sort(files)
 	return files
 end
+
+local function Sorted(list)
+	local copy = { unpack(list) }
+	table.sort(copy)
+	return copy
+end
+
+-- Goldrush's embedded copy (MINOR 37), from git.
+local OLD_COPY = "4548dd9"
 
 describe("FramesUI-1.0 library #library", function()
-	it("lists the same files in lib.xml and files.txt, and every one exists", function()
-		assert.same(ManifestFiles(), XmlFiles())
-		for _, file in ipairs(ManifestFiles()) do
-			assert.is_not_nil(io.open("FramesUI/" .. file), file)
+	it("lists every Lua file of each addon in its TOC, Finish and End last", function()
+		local core, widgets = TocFiles(Helpers.CORE_TOC), TocFiles(Helpers.WIDGETS_TOC)
+		assert.same(LuaFiles("FramesUI"), Sorted(core))
+		assert.same(LuaFiles("FramesUI_Widgets"), Sorted(widgets))
+		assert.equals("FramesUI/Core/Finish.lua", core[#core])
+		assert.equals("FramesUI_Widgets/Begin.lua", widgets[1])
+		assert.equals("FramesUI_Widgets/End.lua", widgets[#widgets])
+	end)
+
+	it("keeps widget files out of the core", function()
+		for _, file in ipairs(TocFiles(Helpers.CORE_TOC)) do
+			assert.is_nil(file:find("Components/", 1, true), file)
 		end
 	end)
 
 	it("adds no global but LibStub", function()
-		Mock.Install()
-		Mock.InstallUI()
+		Helpers.Install()
 		local before = {}
 		for key in pairs(_G) do before[key] = true end
-		Loader.LoadToc("tests/fixtures/Host/Host.toc", "Host")
+		Loader.LoadToc(Helpers.CORE_TOC, "FramesUI")
+		LibStub("FramesUI-1.0"):New("Host"):Text(UIParent, { text = "x" })
 		local added = {}
 		for key in pairs(_G) do
 			if not before[key] then added[#added + 1] = key end
@@ -38,33 +56,87 @@ describe("FramesUI-1.0 library #library", function()
 		assert.same({ "LibStub" }, added)
 	end)
 
-	it("keeps one copy when two addons embed the same version", function()
+	it("loads no widget file for boxes, rails, glow and compact borders", function()
+		local FUI = Helpers.LoadCore()
+		local UI = FUI:New("UnitFrames")
+		local frame = CreateFrame("Button", nil, UIParent)
+		frame:SetSize(120, 40)
+		local box = UI:Box(frame, { instant = true, shadow = "outer" })
+		box:SetGlow(true, "accent", "inner", 0.5)
+		box:SetGlowMix(true, "danger", 0.25, 1)
+		box:SetLight(true, "accent")
+		UI:Rail(frame, { axis = "h", from = { frame, "TOPLEFT", 0, -20 }, to = { frame, "TOPRIGHT", 0, -20 } })
+		UI:Piece(frame, { name = "cross.h3", at = { frame, "TOPLEFT", 40, -20 } })
+		local cell = UI:BorderSize(frame)
+		UI:CompactBorder(frame, { size = 24, borderSize = cell, glow = true, fill = "panel" }):SetColor("accent")
+		UI:RefreshAll()
+		UI:SetTheme({ preset = "gold" })
+		assert.equals(0, Helpers.widgetLoads)
+		assert.equals("pending", FUI.__widgets)
+		assert.is_nil(FUI.Widget)
+		assert.is_nil(UI.notAField)
+		assert.equals(0, Helpers.widgetLoads)
+	end)
+
+	it("loads the widgets once, with the first widget a context makes", function()
+		local FUI = Helpers.LoadCore()
+		local UI = FUI:New("Host")
+		local button = UI:Button(UIParent, { text = "Go" })
+		assert.equals(1, Helpers.widgetLoads)
+		assert.is_true(button:IsA(FUI.Widget))
+		assert.equals("loaded", FUI.__widgets)
+		assert.is_nil(FUI.__building)
+		UI:OpenMenu({ { text = "One" } })
+		FUI:New("Other"):Panel(UIParent, { width = 100, height = 80 })
+		assert.is_false(FUI:LoadWidgets())
+		assert.equals(1, Helpers.widgetLoads)
+	end)
+
+	it("loads the widgets for a context method they add", function()
+		local FUI = Helpers.LoadCore()
+		local UI = FUI:New("Host")
+		assert.is_not_nil(UI:NavItemRow({ height = 20 }))
+		assert.equals(1, Helpers.widgetLoads)
+	end)
+
+	it("names the missing addon when the widgets can't load", function()
+		local FUI = Helpers.LoadCore(false)
+		local UI = FUI:New("Host")
+		local ok, err = pcall(function() UI:Button(UIParent, { text = "Go" }) end)
+		assert.is_false(ok)
+		assert.is_not_nil(tostring(err):find("FramesUI_Widgets addon (MISSING)", 1, true))
+	end)
+
+	it("keeps one copy when the widgets load again", function()
 		local FUI = Helpers.LoadLibrary()
-		local Atlas = FUI.Atlas
-		Loader.LoadToc("tests/fixtures/Host/Host.toc", "Other")
+		local Button = FUI.Widgets.Button
+		Loader.LoadToc(Helpers.WIDGETS_TOC, "Again")
 		assert.equals(FUI, LibStub("FramesUI-1.0"))
-		assert.equals(Atlas, FUI.Atlas)
+		assert.equals(Button, FUI.Widgets.Button)
 		assert.is_nil(FUI.__building)
 		assert.is_not_nil(LibStub("Polymorph-1.0", true))
 	end)
 
-	it("takes over from an older copy another addon loaded first", function()
-		local FUI = Helpers.LoadLibrary()
-		local minor = FUI.MINOR
-		LibStub.minors["FramesUI-1.0"] = minor - 1
-		FUI.Widgets = {}
-		Loader.LoadToc("tests/fixtures/Host/Host.toc", "Other")
+	-- MINOR 37 (Goldrush's copy), loaded after the core: it loses, its files
+	-- return at once, and its addon's widgets come from FramesUI_Widgets.
+	it("serves an older embedded copy that loads after it", function()
+		local FUI = Helpers.LoadOldAfterCore(OLD_COPY)
 		assert.equals(FUI, LibStub("FramesUI-1.0"))
-		assert.equals(minor, LibStub.minors["FramesUI-1.0"])
-		assert.is_not_nil(FUI.Widgets.TextBox)
-		assert.is_not_nil(FUI.Widgets.SplitPanel)
-		assert.is_nil(FUI.__building)
+		assert.equals(52, LibStub.minors["FramesUI-1.0"])
+		assert.equals(0, Helpers.widgetLoads)
+		local UI = LibStub("FramesUI-1.0"):New("Old", { preset = "gold" })
+		local panel = UI:Panel(UIParent, { width = 200, height = 120, title = "Old" })
+		UI:Button(panel:GetContent(), { text = "Go", variant = "primary" })
+		UI:RefreshAll()
+		assert.equals(1, Helpers.widgetLoads)
+		assert.is_true(panel:IsA(FUI.Widgets.Panel))
 	end)
 
 	-- MINOR 37 (Goldrush's copy): its boxes have no PlaceInside, which the
-	-- newer Highlight calls on them.
+	-- newer Highlight calls on them. Its widget classes keep their old
+	-- methods until FramesUI_Widgets loads, right after the core.
 	it("keeps the widgets an older copy built working after it takes over", function()
-		local FUI, old = Helpers.LoadUpgrade("4548dd9", function(OldFUI)
+		local FUI, old = Helpers.LoadUpgrade(OLD_COPY, function(OldFUI)
 			local UI = OldFUI:New("Old")
 			local frame = CreateFrame("Frame", nil, UIParent)
 			frame:SetSize(100, 40)
@@ -81,6 +153,9 @@ describe("FramesUI-1.0 library #library", function()
 			}
 		end)
 		assert.is_true(FUI.MINOR > 37)
+		assert.equals(1, Helpers.widgetLoads)
+		assert.equals("loaded", FUI.__widgets)
+		assert.is_nil(FUI.__upgradedFrom)
 		local UI = old.UI
 		old.rail:SetGlow(true, "accent", "inner", 0.8)
 		for _, member in ipairs({ old.box, old.button, old.icon, old.close, old.rail }) do
@@ -107,9 +182,9 @@ describe("FramesUI-1.0 library #library", function()
 	it("finds its art next to its own files", function()
 		local ns = Helpers.LoadGallery()
 		local FUI = LibStub("FramesUI-1.0")
-		assert.equals("Interface\\AddOns\\FramesUI_Gallery\\Libs\\FramesUI\\Art\\", FUI.mediaPath)
-		assert.equals("Interface\\AddOns\\FramesUI_Gallery\\Libs\\FramesUI\\Art\\Rails", FUI:Media("Rails"))
-		assert.equals("Interface\\AddOns\\FramesUI_Gallery\\Libs\\FramesUI\\Fonts\\RobotoCondensed-Bold.ttf",
+		assert.equals("Interface\\AddOns\\FramesUI\\Art\\", FUI.mediaPath)
+		assert.equals("Interface\\AddOns\\FramesUI\\Art\\Rails", FUI:Media("Rails"))
+		assert.equals("Interface\\AddOns\\FramesUI\\Fonts\\RobotoCondensed-Bold.ttf",
 			FUI:FontFile("RobotoCondensed-Bold.ttf"))
 		assert.equals("Fonts\\FRIZQT__.TTF", FUI:FontFile("Fonts\\FRIZQT__.TTF"))
 		assert.is_not_nil(ns.UI)

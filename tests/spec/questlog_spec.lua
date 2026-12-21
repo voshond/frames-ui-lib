@@ -165,11 +165,11 @@ describe("Badge #components", function()
 		-- GetText, SetText, the text's width, the pixel's scale, SetSize, and
 		-- the text and its width again for MeasureLater: a list row sets it
 		-- on every bind.
-		local calls = Helpers.CountClientCalls("FramesUI/", function() badge:SetText("14") end)
+		local calls = Helpers.CountClientCalls(Helpers.LIBRARY, function() badge:SetText("14") end)
 		assert.equals(7, calls)
 		assert.equals("14", badge:GetText())
 		assert.equals(corner, State(badge.left).points[1])
-		assert.equals(1, Helpers.CountClientCalls("FramesUI/", function() badge:SetText("14") end))
+		assert.equals(1, Helpers.CountClientCalls(Helpers.LIBRARY, function() badge:SetText("14") end))
 	end)
 end)
 

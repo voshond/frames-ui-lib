@@ -9,6 +9,10 @@ theme.
 	local UI = FUI:New("Golddigger", { preset = "gold", border = { size = 12 } })
 	UI:Button(parent, opts)      -- any class in FUI.Widgets, by name
 	UI:SetTheme({ preset = "grey" })
+
+The first name a context lacks (UI:Panel, UI:OpenMenu) loads the widgets
+(FUI:LoadWidgets) and looks again. Box, Rail, Piece and CompactBorder are
+in the core: a context that only draws them never loads a widget file.
 ]]
 local Theme = FUI.Theme
 
@@ -19,10 +23,21 @@ FUI.Context = Context
 -- class -> its UI:Name(parent, opts) constructor, made once.
 local constructors = setmetatable({}, { __mode = "k" })
 
-function Context.__index(context, key)
+-- A constructor or method by name: PascalCase. Fields (theme, stale,
+-- pendingRefresh) are lower case and never load the widgets.
+local function Lookup(key)
 	local method = Context[key]
 	if method ~= nil then return method end
-	local class = FUI.Widgets[key]
+	return nil, FUI.Widgets[key]
+end
+
+function Context.__index(context, key)
+	local method, class = Lookup(key)
+	if method ~= nil then return method end
+	if not class and type(key) == "string" and key:find("^%u") and FUI:LoadWidgets() then
+		method, class = Lookup(key)
+		if method ~= nil then return method end
+	end
 	if not class then return nil end
 	local new = constructors[class]
 	if not new then
@@ -39,6 +54,36 @@ local function BuildTheme(spec)
 		if key ~= "preset" then overrides[key] = value end
 	end
 	return Theme.Build(spec.preset or "grey", overrides)
+end
+
+--[[
+Loads FramesUI_Widgets once, if this copy still waits for its widgets.
+Returns true when it loaded them now. An addon may call it from its own
+load-on-demand settings part, before its first window. Errors when the
+client can't load them (the addon is missing or disabled): a context
+can't make widgets without them.
+]]
+function FUI:LoadWidgets()
+	if self.__widgets ~= "pending" then return false end
+	local LoadAddOn = C_AddOns and C_AddOns.LoadAddOn or _G.LoadAddOn
+	local loaded, reason = LoadAddOn("FramesUI_Widgets")
+	if not loaded or self.__widgets == "pending" then
+		error("FramesUI: can't load the FramesUI_Widgets addon (" .. tostring(reason or "not loaded") .. ")", 2)
+	end
+	return true
+end
+
+-- Taking over from an older copy: its widgets and boxes now call this
+-- copy's methods (Class.lua), so each one that has an Upgrade fills in the
+-- fields this copy's methods read and the older copy never made.
+function FUI:UpgradeMembers()
+	if not self.__upgradedFrom then return end
+	for _, context in ipairs(self.contexts) do
+		for _, member in ipairs(context.order) do
+			if member.Upgrade and not member.released then member:Upgrade() end
+		end
+	end
+	self.__upgradedFrom = nil
 end
 
 -- Every context, across library upgrades, for screen changes.

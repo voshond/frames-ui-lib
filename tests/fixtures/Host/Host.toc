@@ -1,4 +1,0 @@
-## Interface: 16001
-## Title: Host
-
-..\..\..\FramesUI\lib.xml
