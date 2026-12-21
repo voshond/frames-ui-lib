@@ -159,9 +159,10 @@ describe("Border boxes #border", function()
 		-- Its cut's notch gets the fill too, at the turn's node.
 		local notch = State(tab.notches.bl)
 		assert.is_true(notch.shown)
-		assert.same({ "TOPLEFT", tab.corners.bl, "TOPLEFT" }, { unpack(notch.points[1], 1, 3) })
+		-- 11 texels into the corner's cell, which sits at the frame's bottom left.
+		assert.same({ "TOPLEFT", frame, "BOTTOMLEFT" }, { unpack(notch.points[1], 1, 3) })
 		Near(11 * TEXEL, notch.points[1][4], "notch x")
-		Near(-11 * TEXEL, notch.points[1][5], "notch y")
+		Near(size - 11 * TEXEL, notch.points[1][5], "notch y")
 		assert.same(State(tab.fill).vertexColor, notch.vertexColor)
 
 		local right = UI:Box(frame, { corners = { tr = "join", br = "join" }, open = { right = true }, shine = true })
@@ -461,7 +462,7 @@ describe("Border boxes #border", function()
 	it("casts shadows only when asked", function()
 		local FUI, UI, frame = Setup()
 		local plain = UI:Box(frame, {})
-		assert.is_nil(next(plain.shadows))
+		assert.is_nil(plain.shadows)
 		local shadowed = UI:Box(frame, { shadow = "outer" })
 		local count = 0
 		for _, texture in pairs(shadowed.shadows) do
@@ -828,6 +829,125 @@ describe("Unit-frame budgets #border #budgets", function()
 				box:SetHoverHalo(on)
 			end
 		end))
+	end)
+
+	-- The tables and closures a box keeps: in its fields and inside them, not
+	-- its host, context, options or textures. The signature counts as one: it
+	-- holds the theme and other values, not tables of the box's.
+	local function Kept(box)
+		local tables, closures, seen = 0, 0, {}
+		local SKIP = { host = true, context = true, opts = true }
+		local function Walk(value)
+			if type(value) == "function" then
+				closures = closures + 1
+			elseif type(value) == "table" and not seen[value] and rawget(value, "__state") == nil then
+				seen[value] = true
+				tables = tables + 1
+				for _, inner in pairs(value) do Walk(inner) end
+			end
+		end
+		for key, value in pairs(box) do
+			if key == "signature" then
+				tables = tables + 1
+			elseif not SKIP[key] then
+				Walk(value)
+			end
+		end
+		return tables, closures
+	end
+
+	it("plain unit-frame Box: 8 textures, 64 calls, 4 tables, 1 closure, nothing for unused features", function()
+		local _, UI = Setup()
+		local button, border, opts = UnitFrame(UI)
+		opts.hoverHalo = nil
+		local box
+		local calls = Helpers.CountClientCalls("FramesUI/", function() box = UI:Box(button, opts) end)
+		-- v1.48.0 (MINOR 51): 70 calls, about 30 tables and 4 closures.
+		assert.equals(64, calls)
+		assert.equals(8, Textures(button, border))
+		-- corners, edges, signature and metrics; the line colour's writer.
+		local tables, closures = Kept(box)
+		assert.equals(4, tables)
+		assert.equals(1, closures)
+		for _, key in ipairs({
+			"shadows", "shadowShown", "outline", "parts", "glows", "insets", "lights", "lightPlaced", "trims",
+			"notches", "notched", "raw", "rawColors", "channels", "glowRaw", "writeGlow", "writeLight", "writeFill",
+		}) do
+			assert.is_nil(box[key], key)
+		end
+		-- The glow makes its tables when first shown.
+		box:SetGlow(true, "accent")
+		local glows = 0
+		for _ in pairs(box.glows) do glows = glows + 1 end
+		assert.equals(8, glows)
+	end)
+
+	it("glow-only Box (lines = false): 8 glow textures, 0 line textures, anchored to the host", function()
+		local _, UI = Setup()
+		local button, border, opts = UnitFrame(UI)
+		opts.hoverHalo, opts.lines = nil, false
+		local box = UI:Box(button, opts)
+		box:SetGlow(true, "accent")
+		assert.equals(8, Textures(button, border))
+		assert.is_nil(next(box.corners))
+		assert.is_nil(next(box.edges))
+		local size, texel = box:GetMetrics()
+		local pad = LibStub("FramesUI-1.0").Atlas.pad
+		-- The corner's glow: its cell at the host's corner, grown by the glow's padding.
+		local points = State(box.glows["corner.tl"]).points
+		assert.same({ "TOPLEFT", button, "TOPLEFT" }, { unpack(points[1], 1, 3) })
+		Near(-pad * texel, points[1][4], "glow left")
+		assert.same({ "BOTTOMRIGHT", button, "TOPLEFT" }, { unpack(points[2], 1, 3) })
+		Near(size, points[2][4], "glow cell right")
+		-- An edge's glow runs between the corner cells.
+		points = State(box.glows["edge.top"]).points
+		assert.same({ "TOPLEFT", button, "TOPLEFT" }, { unpack(points[1], 1, 3) })
+		Near(size, points[1][4], "edge start")
+		assert.same({ "BOTTOMRIGHT", button, "TOPRIGHT" }, { unpack(points[2], 1, 3) })
+		Near(-size, points[2][4], "edge end")
+		-- Toggles and raw colours still work, and light needs lines.
+		box:SetGlowColor(1, 0, 0, 1)
+		box:SetBorderColorRGBA(1, 0, 0, 1)
+		box:SetGlow(false)
+		assert.has_error(function() box:SetLight(true) end)
+	end)
+
+	it("host size change with the same settings: 0 calls; glow reach steps redraw", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local size, texel = opts.metrics.size, opts.metrics.texel
+		local box = UI:Box(button, opts)
+		box:SetGlow(true, "accent")
+		box:SetGlowColor(1, 0, 0, 1)
+		local width = 200
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function()
+			width = width + 10
+			button:SetSize(width, 48)
+			box:SetMetrics(size, texel, width, 48)
+		end))
+		-- A new scale redraws.
+		assert.is_true(Helpers.CountClientCalls("FramesUI/", function() box:SetMetrics(size * 2, texel * 2, width, 48) end) > 0)
+		-- A grown glow is capped by the size, so it follows it.
+		box:SetGlowReach(2)
+		assert.is_true(Helpers.CountClientCalls("FramesUI/", function() box:SetMetrics(size * 2, texel * 2, 300, 48) end) > 0)
+	end)
+
+	it("SetGlowColor with the same colour: 0 calls; a secret colour is always written", function()
+		local _, UI = Setup()
+		local button, _, opts = UnitFrame(UI)
+		local box = UI:Box(button, opts)
+		box:SetGlow(true, "accent")
+		box:SetGlowColor(1, 0.1, 0, 1)
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() box:SetGlowColor(1, 0.1, 0, 1) end))
+		assert.equals(8, Helpers.CountClientCalls("FramesUI/", function() box:SetGlowColor(1, 0.2, 0, 1) end))
+		local r, g, b, a = Helpers.SecretColor(1, 0.2, 0, 1)
+		box:SetGlowColor(r, g, b, a)
+		assert.equals(8, Helpers.CountClientCalls("FramesUI/", function() box:SetGlowColor(r, g, b, a) end))
+		-- After a secret one, a plain colour is written again.
+		assert.equals(8, Helpers.CountClientCalls("FramesUI/", function() box:SetGlowColor(1, 0.2, 0, 1) end))
+		-- A token glow in between ends the raw colour: the same raw colour writes again.
+		box:SetGlow(true, "danger")
+		assert.equals(8, Helpers.CountClientCalls("FramesUI/", function() box:SetGlowColor(1, 0.2, 0, 1) end))
 	end)
 
 	it("40-raid refresh with the same settings: 0 FramesUI calls", function()
