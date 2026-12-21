@@ -84,7 +84,7 @@ repository, to try unreleased work.
 
 ### Older embedded copies
 
-Releases before v1.52.0 were embedded: each addon loaded its own full copy
+Releases before v1.53.0 were embedded: each addon loaded its own full copy
 through `Libs\FramesUI\lib.xml`. Those copies keep working beside the
 FramesUI addon, and LibStub keeps the newest (MINOR 53 and up):
 
