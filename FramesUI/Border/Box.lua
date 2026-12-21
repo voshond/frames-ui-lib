@@ -141,6 +141,8 @@ the outline and its parts, glows, insets, lights, notches, raw colours,
 Motion channels) it makes the first time a feature needs them.
 ]]
 local TABLES = { "corners", "edges", "signature" }
+-- Made-later tables that come in pairs: each needs the other.
+local PARTNERS = { outline = "parts", shadows = "shadowShown", lights = "lightPlaced" }
 local NONE = {}
 
 function Box:New(context, host, opts)
@@ -200,6 +202,10 @@ whose writers then read this copy's fields. The next Apply redraws it whole.
 function Box:Upgrade()
 	for _, key in ipairs(TABLES) do
 		if not self[key] then self[key] = {} end
+	end
+	-- An older box has some made-later tables, maybe without their partner.
+	for key, partner in pairs(PARTNERS) do
+		if self[key] and not self[partner] then self[partner] = {} end
 	end
 	for name, make in pairs(WRITERS) do
 		if self[name] then self[name] = make(self) end

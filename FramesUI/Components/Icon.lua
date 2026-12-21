@@ -174,6 +174,7 @@ and borderSize (UI:BorderSize, measured out of combat).
 		fill = "panel",                  -- optional fill inside the inset
 	})
 	local lines, glows, fill = border:GetTextures()  -- e.g. for the engine's dispel tint
+	border:Resize(32, 32)            -- a new size on the same pieces (and borderSize, after a scale change)
 
 The holder holds the pieces: give it the frame that must draw them, such
 as a cover above a cooldown swipe. Lines draw on its OVERLAY layer (or

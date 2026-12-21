@@ -107,8 +107,10 @@ call wins; they do not multiply. Up to MINOR 47, `Pieces.ApplyGlow` set the
 opacity and then the vertex colour, so every Box, Rail and compact glow drew
 at full strength (out of combat, the lab's 0.5 glow read 1.000). Since
 v1.48.0 a token glow puts colour alpha x opacity into its vertex alpha, and
-a raw (secret) glow colour gets `SetAlpha(opacity)` after it (no arithmetic
-on a secret). The specs' mock follows the client through `tests/helpers.lua`.
+a raw (secret) glow colour got `SetAlpha(opacity)` after it (no arithmetic
+on a secret). Since MINOR 52 the raw colour goes in as
+`SetVertexColor(r, g, b, opacity)`: the same alpha in one call. The specs'
+mock follows the client through `tests/helpers.lua`.
 
 In combat with v1.48.0 (12:38, a Young Wolf targeted, lab on opaque black):
 

@@ -668,6 +668,41 @@ describe("Unit-frame budgets: aura borders #components #budgets", function()
 		end
 	end)
 
+	it("resizes on its own pieces: edges come once and fold away, the same size costs 0 calls", function()
+		local _, UI = Setup()
+		local cell = UI:BorderSize(UIParent)
+		local button, cover = Aura(16)
+		local border = UI:CompactBorder(cover, { anchor = button, size = 16, borderSize = cell, glow = true, fill = "panel" })
+		local lines, glows = border:GetTextures()
+		local corners = { lines[1], lines[2], lines[3], lines[4] }
+		assert.equals(4, #lines)
+		local made = Helpers.CountFrameCalls(function() border:Resize(40, 40) end)
+		assert.equals(0, made)
+		-- The same corners, cropped again, and the four edges with their glows.
+		for index, corner in ipairs(corners) do assert.equals(corner, lines[index]) end
+		assert.equals(8, #lines)
+		assert.equals(8, #glows)
+		assert.equals(math.min(20, cell), lines[1]:GetWidth())
+		local top = State(lines[5])
+		assert.equals("TOPRIGHT", top.points[2][3])
+		assert.same(State(lines[1]).vertexColor, top.vertexColor)
+		-- Back to 16: no texture made, the edges and their glows fold to nothing.
+		local count = #Helpers.Textures(cover)
+		border:Resize(16, 16)
+		assert.equals(count, #Helpers.Textures(cover))
+		for index = 5, 8 do
+			local points = State(lines[index]).points
+			assert.same({ "TOPLEFT", button, "TOPLEFT" }, { unpack(points[1], 1, 3) })
+			assert.same({ "BOTTOMRIGHT", button, "TOPLEFT" }, { unpack(points[2], 1, 3) })
+			assert.same({ "BOTTOMRIGHT", button, "TOPLEFT" }, { unpack(State(glows[index]).points[2], 1, 3) })
+		end
+		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() border:Resize(16, 16) end))
+		-- A new borderSize (a new scale) moves the fill's inset.
+		border:Resize(16, 16, 2 * cell)
+		local inset = UI.theme.border.inset * 2 * cell / 14
+		assert.same({ "TOPLEFT", button, "TOPLEFT", inset, -inset }, State(select(3, border:GetTextures())).points[1])
+	end)
+
 	it("dispel registrations: the texture set never changes after setup", function()
 		local _, UI = Setup()
 		local cell = UI:BorderSize(UIParent)
