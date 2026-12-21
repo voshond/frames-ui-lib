@@ -46,9 +46,20 @@ end
 
 --[[
 Client calls the library makes from `file` (a path fragment, such as
-"Components/VirtualList") while `run` runs: method calls on mocked
-objects, counted by a debug hook.
+"Components/VirtualList", or a list of them: Helpers.LIBRARY is both
+addons) while `run` runs: method calls on mocked objects, counted by a
+debug hook.
 ]]
+Helpers.LIBRARY = { "FramesUI/", "FramesUI_Widgets/" }
+
+local function FromFile(source, file)
+	if type(file) == "string" then return source:find(file, 1, true) ~= nil end
+	for _, fragment in ipairs(file) do
+		if source:find(fragment, 1, true) then return true end
+	end
+	return false
+end
+
 function Helpers.CountClientCalls(file, run)
 	local count = 0
 	-- Every mocked method is one checked wrapper; its implementation is a
@@ -59,7 +70,7 @@ function Helpers.CountClientCalls(file, run)
 		local callee = debug.getinfo(2, "S")
 		if not (callee and callee.source == wrapper.source and callee.linedefined == wrapper.linedefined) then return end
 		local caller = debug.getinfo(3, "S")
-		if caller and caller.source:find(file, 1, true) then count = count + 1 end
+		if caller and FromFile(caller.source, file) then count = count + 1 end
 	end, "c")
 	local ok, err = pcall(run)
 	debug.sethook()
@@ -141,10 +152,34 @@ local function InstallColorPicker()
 	_G.OpacitySliderFrame = slider
 end
 
-local function Install()
+-- The library's two addons. Helpers.widgetLoads counts the client's loads
+-- of FramesUI_Widgets.
+Helpers.CORE_TOC = "FramesUI/FramesUI.toc"
+Helpers.WIDGETS_TOC = "FramesUI_Widgets/FramesUI_Widgets.toc"
+
+--[[
+C_AddOns.LoadAddOn as the client has it for the library's load-on-demand
+addon: the first call loads its files, later calls return true at once.
+widgets = false makes it a missing addon.
+]]
+local function InstallAddOns(widgets)
+	Helpers.widgetLoads = 0
+	C_AddOns.LoadAddOn = function(name)
+		if name ~= "FramesUI_Widgets" then return true end
+		if widgets == false then return false, "MISSING" end
+		if not Mock.loadedAddons[name] then
+			Helpers.widgetLoads = Helpers.widgetLoads + 1
+			Loader.LoadToc(Helpers.WIDGETS_TOC, name)
+		end
+		return true
+	end
+end
+
+local function Install(widgets)
 	Mock.Install()
 	Mock.InstallUI()
 	InstallColorPicker()
+	InstallAddOns(widgets)
 	for name, atlas in pairs(ATLASES) do
 		Mock.atlasInfo[name] = {
 			width = atlas.width, height = atlas.height, uv = { atlas.left, atlas.right, atlas.top, atlas.bottom },
@@ -152,12 +187,32 @@ local function Install()
 	end
 end
 
--- The library alone, loaded as an addon named `host` would embed it.
-function Helpers.LoadLibrary()
-	Install()
-	Loader.LoadToc("tests/fixtures/Host/Host.toc", "Host")
+Helpers.Install = Install
+
+-- The FramesUI addon as the client loads it at login, with ADDON_LOADED
+-- after its files.
+local function LoadCoreToc()
+	Loader.LoadToc(Helpers.CORE_TOC, "FramesUI")
+	Mock.FireEvent("ADDON_LOADED", "FramesUI")
+end
+
+--[[
+The core alone (FramesUI), as at login: the widgets wait for the first
+widget a context makes. widgets = false leaves FramesUI_Widgets out, as a
+client without it.
+]]
+function Helpers.LoadCore(widgets)
+	Install(widgets)
+	LoadCoreToc()
 	local FUI = LibStub("FramesUI-1.0")
 	FUI.motion = false
+	return FUI
+end
+
+-- The core and its widgets, loaded.
+function Helpers.LoadLibrary()
+	local FUI = Helpers.LoadCore()
+	FUI:LoadWidgets()
 	return FUI
 end
 
@@ -179,15 +234,34 @@ function Helpers.LoadUpgrade(commit, build)
 	old.motion = false
 	old:SetMediaPath(dir .. "/FramesUI")
 	local built = build(old)
-	Loader.LoadToc("tests/fixtures/Host/Host.toc", "Host")
+	LoadCoreToc()
 	os.execute(string.format("rm -rf '%s'", dir))
 	return LibStub("FramesUI-1.0"), built
 end
 
--- The gallery addon with its embedded library. Returns its namespace
--- ({ UI, Gallery }).
+--[[
+An older embedded copy from git at `commit`, loaded after the core as the
+addon "Old" embeds it (it loses to the core). Returns the library and the
+old copy's addon folder, removed by the caller with Helpers.RemoveDir.
+]]
+function Helpers.LoadOldAfterCore(commit)
+	local FUI = Helpers.LoadCore()
+	local dir = os.tmpname()
+	os.remove(dir)
+	assert(os.execute(string.format("mkdir -p '%s' && git archive %s FramesUI | tar -x -C '%s'", dir, commit, dir)))
+	local toc = io.open(dir .. "/Old.toc", "w")
+	toc:write("## Interface: 16001\n## Title: Old\n\nFramesUI\\lib.xml\n")
+	toc:close()
+	Loader.LoadToc(dir .. "/Old.toc", "Old")
+	os.execute(string.format("rm -rf '%s'", dir))
+	return FUI
+end
+
+-- The gallery addon after the FramesUI addon it depends on. Returns its
+-- namespace ({ UI, Gallery }).
 function Helpers.LoadGallery()
 	Install()
+	LoadCoreToc()
 	local ns = Loader.LoadToc("FramesUI_Gallery/FramesUI_Gallery.toc", "FramesUI_Gallery")
 	LibStub("FramesUI-1.0").motion = false
 	return ns

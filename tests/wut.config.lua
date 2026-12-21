@@ -7,7 +7,7 @@ return {
 		scenarios = { "tests/proof/scenarios.lua" },
 	},
 	syntax = {
-		include = { "FramesUI", "FramesUI_Gallery" },
+		include = { "FramesUI", "FramesUI_Widgets", "FramesUI_Gallery" },
 		exclude = { "*/Libs/*" },
 	},
 }

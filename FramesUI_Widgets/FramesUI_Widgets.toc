@@ -1,0 +1,41 @@
+## Interface: 16001
+## Title: FramesUI Widgets
+## Notes: FramesUI's widgets (panels, buttons, lists), loaded when an addon makes its first one.
+## Author: voshond
+## Dependencies: FramesUI
+## LoadOnDemand: 1
+
+Begin.lua
+Components\Widget.lua
+Components\Text.lua
+Components\Divider.lua
+Components\Panel.lua
+Components\Button.lua
+Components\Checkbox.lua
+Components\Icon.lua
+Components\ScrollArea.lua
+Components\Input.lua
+Components\ItemSearch.lua
+Components\Select.lua
+Components\SegmentButton.lua
+Components\Handle.lua
+Components\List.lua
+Components\Modal.lua
+Components\SplitPanel.lua
+Components\Tabs.lua
+Components\Slider.lua
+Components\ColorSwatch.lua
+Components\NavList.lua
+Components\Toggle.lua
+Components\ProgressBar.lua
+Components\Badge.lua
+Components\Diamond.lua
+Components\SelectionCard.lua
+Components\ChoiceGroup.lua
+Components\VirtualList.lua
+Components\Rows.lua
+Components\ContextMenu.lua
+Components\Diagram.lua
+Components\ActionSlot.lua
+Components\Table.lua
+End.lua

@@ -10,12 +10,17 @@
   texture paths.
 - Style: tabs, PascalCase modules and methods. Every library file starts with
   `local FUI = LibStub("FramesUI-1.0")` and `if not FUI.__building then return end`.
-- Raise `MINOR` in `FramesUI/Core/Init.lua` with every change an embedding
-  addon can see (a new component, option or method). With equal minors
-  LibStub keeps the first copy loaded, so an addon with an older copy
+- Raise `MINOR` in `FramesUI/Core/Init.lua` with every change an addon can
+  see (a new component, option or method). With equal minors LibStub keeps
+  the first copy loaded, so an addon with an older embedded copy
   (AccountManager) hides the new one.
-- New library files go into both `FramesUI/lib.xml` and `FramesUI/files.txt`,
-  in the same order, before `Core/Finish.lua`. A spec checks this.
+- The library is two addons: `FramesUI` (the core, loaded at login) and
+  `FramesUI_Widgets` (load on demand, loaded by the first widget a context
+  makes). Code that unit frames or other runtime frames need (Box, Rail,
+  glow, CompactBorder) goes in the core; it never calls a widget. New core
+  files go into `FramesUI/FramesUI.toc` before `Core/Finish.lua`, new
+  widget files into `FramesUI_Widgets/FramesUI_Widgets.toc` between
+  `Begin.lua` and `End.lua`. A spec checks this.
 - The library adds no global except LibStub. The gallery may add its slash
   command and window name.
 - Widgets follow the lifecycle in `FramesUI/Components/Widget.lua`: `OnCreate`

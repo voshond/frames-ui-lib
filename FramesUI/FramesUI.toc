@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: FramesUI
+## Notes: The FramesUI-1.0 library: borders, glow and compact borders. Its widgets load on demand (FramesUI_Widgets).
+## Author: voshond
+
+Libs\LibStub\LibStub.lua
+Libs\Polymorph\Polymorph.lua
+Core\Init.lua
+Core\Class.lua
+Core\Theme.lua
+Core\Context.lua
+Core\Pixel.lua
+Core\State.lua
+Core\Motion.lua
+Art\Atlas.lua
+Art\Symbols.lua
+Border\Pieces.lua
+Border\Box.lua
+Border\Rail.lua
+Border\Highlight.lua
+Border\CompactBorder.lua
+Core\Finish.lua

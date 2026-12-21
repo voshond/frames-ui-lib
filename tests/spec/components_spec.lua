@@ -391,7 +391,7 @@ describe("Compact icons #components", function()
 	-- Calls from every library file (CreateFrame not counted): the icon, the
 	-- pieces it sets, and a full Icon's Box and Motion.
 	local function Calls(run)
-		return Helpers.CountClientCalls("FramesUI/", run)
+		return Helpers.CountClientCalls(Helpers.LIBRARY, run)
 	end
 
 	-- KB of Lua memory `run` allocates, with the collector stopped.
@@ -561,7 +561,7 @@ describe("Compact borders on a caller's frame #components", function()
 		for _, size in ipairs({ 12, 16, 20, 24, 40 }) do
 			local _, cover = AuraButton(size)
 			local border
-			local calls = Helpers.CountClientCalls("FramesUI/", function()
+			local calls = Helpers.CountClientCalls(Helpers.LIBRARY, function()
 				border = UI:CompactBorder(cover, { size = size, borderSize = cell })
 			end)
 			local over = size > 2 * cell
@@ -634,7 +634,7 @@ describe("Compact borders on a caller's frame #components", function()
 		assert.same(UI.theme.colors.border, State(lines[1]).vertexColor)
 		border:SetColor("accent")
 		assert.same(UI.theme.colors.accent, State(lines[4]).vertexColor)
-		assert.equals(0, Helpers.CountClientCalls("FramesUI/", function() border:SetColor("accent") end))
+		assert.equals(0, Helpers.CountClientCalls(Helpers.LIBRARY, function() border:SetColor("accent") end))
 		border:SetColorRGBA(0.2, 0.4, 0.6, 1)
 		assert.same({ 0.2, 0.4, 0.6, 1 }, State(lines[2]).vertexColor)
 		border:SetShown(false)
