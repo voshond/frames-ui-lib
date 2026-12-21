@@ -81,7 +81,7 @@ function Modal:OnCreate(parent, opts)
 		local spec = opts[key]
 		if spec then
 			self.buttons[key] = self.context:Button(self.footer, {
-				text = spec.text, width = spec.width, variant = key == "primary" and "primary" or "default",
+				text = spec.text, width = spec.width, variant = key == "primary" and "primary" or "secondary",
 				onClick = function(button)
 					if spec.onClick and spec.onClick(self, button) == false then return end
 					self:Close()

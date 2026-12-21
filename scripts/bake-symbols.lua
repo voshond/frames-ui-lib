@@ -42,17 +42,15 @@ local function Exists(path)
 	return file ~= nil
 end
 
--- symbols/svg/<name>.svg, downloaded on first use: the filled variant, or
--- the symbol itself when it has none (chevrons and arrows are solid).
+-- symbols/svg/<name>.svg, downloaded on first use under its Lucide name
+-- ("_" in the symbol's name is "-" in Lucide's).
 local function Source(name)
 	local path = string.format("%s/%s.svg", SOURCES, name)
 	if Exists(path) then return path end
-	for _, variant in ipairs({ name .. "-fill", name }) do
-		local url = string.format(manifest.source, variant)
-		if Run(string.format("curl -fsSL -m 30 '%s' -o '%s'", url, path)) then return path end
-	end
+	local url = string.format(manifest.source, (name:gsub("_", "-")))
+	if Run(string.format("curl -fsSL -m 30 '%s' -o '%s'", url, path)) then return path end
 	os.remove(path)
-	error("no source for symbol " .. name .. " at " .. manifest.source:format(name))
+	error("no source for symbol " .. name .. " at " .. url)
 end
 
 -- Coverage of every texel of the cell, 0 to 1, row by row.

@@ -15,6 +15,8 @@ local Gallery = { pages = {}, order = {} }
 ns.Gallery = Gallery
 
 local WIDTH, HEIGHT, NAV = 1280, 672, 140
+-- Room under a scrolling page's lowest child.
+local PAGE_MARGIN = 16
 
 local SECTIONS = {
 	{ title = "Artwork", pages = { "pieces", "compare", "glow", "symbols" } },
@@ -84,7 +86,39 @@ function Gallery.ResultsBox(UI, parent, width, height)
 	return box
 end
 
--- build(UI, frame) fills `frame`, the page area.
+--[[
+How tall a page's content is: from its top down to the lowest shown child
+frame or region, and at least the page area's height.
+]]
+function Gallery.ContentHeight(frame, minimum)
+	local top = frame:GetTop()
+	if not top then return minimum end
+	local lowest = top
+	local function Visit(...)
+		for index = 1, select("#", ...) do
+			local region = select(index, ...)
+			local bottom = region:IsShown() and region:GetBottom()
+			if bottom and bottom < lowest then lowest = bottom end
+		end
+	end
+	Visit(frame:GetChildren())
+	Visit(frame:GetRegions())
+	return math.max(minimum, top - lowest + PAGE_MARGIN)
+end
+
+-- Fits a page's scroll area to its content: now, and once more after text
+-- measured late has settled.
+function Gallery:FitPage(page)
+	local function Fit()
+		if page.area.released then return end
+		page.area:SetContentHeight(Gallery.ContentHeight(page.frame, page.frame:GetHeight()))
+	end
+	Fit()
+	C_Timer.After(0, Fit)
+end
+
+-- build(UI, frame) fills `frame`, the page area. A page taller than the
+-- area scrolls.
 function Gallery:AddPage(key, title, build)
 	self.pages[key] = { key = key, title = title, build = build }
 	self.order[#self.order + 1] = key
@@ -116,7 +150,8 @@ function Gallery:Build()
 
 	self.layout = UI:SplitPanel(frame, {
 		width = WIDTH, height = HEIGHT - panel.headerHeight, border = false, padding = "lg",
-		panes = { { key = "nav", size = NAV, fixed = true, padding = 0 }, { key = "page" } },
+		-- The page pane's padding is its scroll area's: the bar stays flush.
+		panes = { { key = "nav", size = NAV, fixed = true, padding = 0 }, { key = "page", padding = 0 } },
 	})
 	self.layout:SetPoint("TOPLEFT", 0, -panel.headerHeight)
 	-- SplitPanel already stops at the inner edge of the header and bottom rails.
@@ -145,13 +180,20 @@ function Gallery:Show(key)
 	key = self.pages[key] and key or self.current or self.order[1]
 	local page = self.pages[key]
 	if not page.frame then
-		page.frame = CreateFrame("Frame", nil, self.layout:GetPane("page"))
-		page.frame:SetAllPoints()
+		local pane = self.layout:GetPane("page")
+		page.area = UI:ScrollArea(pane, { width = pane:GetWidth(), height = pane:GetHeight(), padding = "lg" })
+		page.area:SetPoint("TOPLEFT")
+		page.frame = CreateFrame("Frame", nil, page.area:GetContent())
+		-- As wide as the content, which leaves room for the bar while it shows.
+		page.frame:SetPoint("TOPLEFT")
+		page.frame:SetPoint("TOPRIGHT")
+		page.frame:SetHeight(pane:GetHeight() - 2 * UI:Spacing("lg"))
 		page.build(UI, page.frame)
 	end
 	for otherKey, other in pairs(self.pages) do
-		if other.frame then other.frame:SetShown(otherKey == key) end
+		if other.area then other.area:GetFrame():SetShown(otherKey == key) end
 	end
+	self:FitPage(page)
 	self.nav:Select(key)
 	self.current = key
 	self.window:Show()

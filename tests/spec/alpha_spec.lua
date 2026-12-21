@@ -16,7 +16,7 @@ local function Setup()
 end
 
 describe("One alpha per texture #alpha", function()
-	it("keeps the Table's row line, stripe and column line alphas", function()
+	it("keeps the Table's row line and stripe alphas", function()
 		local _, UI = Setup()
 		local t = UI:Table(UIParent, {
 			rowLines = true, stripes = true,
@@ -27,12 +27,9 @@ describe("One alpha per texture #alpha", function()
 		assert.equals(0.35, row.line:GetAlpha())
 		assert.equals(0.045, row.stripe:GetAlpha())
 		assert.is_true(row.stripe:IsShown())
-		local rail = t.headers.name.rail
-		assert.equals(0.35, rail.line:GetAlpha())
 		UI:SetTheme({ preset = "gold" })
 		assert.equals(0.35, row.line:GetAlpha())
 		assert.equals(0.045, row.stripe:GetAlpha())
-		assert.equals(0.35, rail.line:GetAlpha())
 	end)
 
 	it("keeps the Diamond core at the colour's alpha", function()

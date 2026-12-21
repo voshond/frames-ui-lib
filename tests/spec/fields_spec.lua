@@ -99,16 +99,28 @@ describe("Input units", function()
 end)
 
 describe("Toggle sizes", function()
-	it("keeps the compact default and uses the button scale for named sizes", function()
+	it("draws its knob at about 70% of a button's height, thin and narrow under two cells", function()
 		local UI = Setup()
 		local compact = UI:Toggle(UIParent)
-		local minimum = 2 * compact.knobBox:GetMetrics() + 2 * compact.box:GetInset()
-		assert.equals(minimum, compact.track:GetHeight())
-		for _, size in ipairs({ "sm", "md", "lg", "xl" }) do
-			local toggle = UI:Toggle(UIParent, { size = size })
-			local button = UI:Button(UIParent, { size = size, text = size })
-			assert.equals(math.max(minimum, button:GetFrame():GetHeight()), toggle.track:GetHeight())
+		local cells, texel = compact.knobBox:GetMetrics()
+		cells = 2 * cells
+		local inset = compact.box:GetInset()
+		local previous = 0
+		for _, size in ipairs({ false, "sm", "md", "lg", "xl" }) do
+			local toggle = size and UI:Toggle(UIParent, { size = size }) or compact
+			local before = cells
+			if size then
+				local button = UI:Button(UIParent, { size = size, text = size })
+				before = math.max(cells, button:GetFrame():GetHeight() - 2 * inset)
+			end
+			local knob = toggle.knob:GetHeight()
+			assert.is_true(math.abs(knob - math.max(17 * texel, 0.7 * before)) <= 1, tostring(size))
+			assert.is_true(knob >= previous)
+			assert.equals(knob + 2 * inset, toggle.track:GetHeight())
+			assert.equals(knob < cells, toggle.knobBox.opts.narrow == true)
+			assert.equals(knob < cells, toggle.knobBox.opts.thin == true)
 			assert.is_true(toggle.travel > 0)
+			previous = knob
 		end
 	end)
 end)

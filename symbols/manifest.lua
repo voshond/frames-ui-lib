@@ -1,14 +1,15 @@
 --[[
 The symbols scripts/bake-symbols.lua bakes into FramesUI/Art/Symbols.tga.
 
-Sources are Material Symbols Rounded, weight 700, filled (Apache 2.0). A
-symbol's name is its Material name (fonts.google.com/icons). Other SVGs go
-into symbols/svg/ by hand, under a name Material doesn't use. The bake
-downloads a missing source into symbols/svg/; commit it with the art.
+Sources are Lucide icons (lucide.dev, ISC) from lucide-static 0.469.0, all
+at Lucide's stroke of 2 and never grown, so every symbol has the same
+stroke. A new symbol's name is its Lucide name with "_" for "-"; the bake
+downloads a missing source into symbols/svg/, commit it with the art. The
+first set keeps the names it had as Material symbols, so callers did not
+change. Other SVGs go into symbols/svg/ by hand.
 
 grow thickens a symbol by that many pixels at its native size (a 20 pixel
-cell): Blizzard's yellow glyphs are about twice as heavy as Material's thin
-strokes, so plus, check and chevrons grow. Solid symbols need none.
+cell). Only shapes that are not Lucide icons use it.
 
 A finish is the look baked over every symbol, after Blizzard's yellow
 glyphs (common-dropdown-icon-*, common-button-list-plus):
@@ -19,7 +20,7 @@ glyphs (common-dropdown-icon-*, common-button-list-plus):
 - shadow: the alpha of a hard black shadow, half a pixel down and right
 ]]
 return {
-	source = "https://unpkg.com/@material-symbols/svg-700@0.51.0/rounded/%s.svg",
+	source = "https://unpkg.com/lucide-static@0.469.0/icons/%s.svg",
 	finishes = {
 		{
 			name = "gold",
@@ -38,18 +39,20 @@ return {
 		},
 	},
 	symbols = {
-		{ "chevron_left", grow = 1 },
-		{ "chevron_right", grow = 1 },
-		{ "keyboard_arrow_down", grow = 1 },
-		{ "keyboard_arrow_up", grow = 1 },
-		{ "add", grow = 1 },
-		{ "remove", grow = 1 },
-		{ "check", grow = 1 },
-		{ "close", grow = 1 },
-		{ "search", grow = 0.25 },
+		-- Lucide under the names they had as Material symbols (close is x,
+		-- home is house, keyboard_arrow_down is chevron-down...).
+		{ "chevron_left" },
+		{ "chevron_right" },
+		{ "keyboard_arrow_down" },
+		{ "keyboard_arrow_up" },
+		{ "add" },
+		{ "remove" },
+		{ "check" },
+		{ "close" },
+		{ "search" },
 		{ "filter_alt" },
-		{ "sort", grow = 0.25 },
-		{ "refresh", grow = 0.25 },
+		{ "sort" },
+		{ "refresh" },
 		{ "edit" },
 		{ "delete" },
 		{ "settings" },
@@ -76,10 +79,8 @@ return {
 		{ "ribbon_chevron_left", grow = 0.5 },
 		{ "ribbon_chevron_right", grow = 0.5 },
 		{ "more_vert" },
-		-- Lucide, see FramesUI/Art/Lucide-LICENSE.txt.
-		{ "list_filter", grow = 0.4 },
-		-- Lucide 0.469.0 at its stroke of 2, no grow, so every stroke is the
-		-- same. lucide_ marks the ones whose names Material already has.
+		{ "list_filter" },
+		-- lucide_ marks the names the set above already has.
 		{ "maximize_2" },
 		{ "expand" },
 		{ "minimize_2" },

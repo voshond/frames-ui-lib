@@ -455,12 +455,21 @@ function Table:CreateHeader(c)
 	local rail = CreateFrame("Button", nil, self.frame)
 	header.rail, rail.id = rail, id
 	rail:SetFrameLevel(self.frame:GetFrameLevel() + 15)
-	rail.line = rail:CreateTexture(nil, "OVERLAY")
-	rail.line:SetPoint("TOP")
-	rail.line:SetPoint("BOTTOM")
-	rail.line:SetWidth(1)
-	rail:SetScript("OnEnter", function() rail.line:SetAlpha(1) end)
-	rail:SetScript("OnLeave", function() rail.line:SetAlpha(self.opts.columnLines == false and 0 or 0.35) end)
+	--[[
+	The column line: rails with an inner shadow on the table's frame. In a
+	box, one runs over the header and one down the body, each teed into the
+	lines it meets, so the header's rail crosses it. PlaceColumnLine places
+	them; the button only takes the mouse.
+	]]
+	rail.lines = {}
+	for index = 1, (self.box and self.opts.header ~= false) and 2 or 1 do
+		rail.lines[index] = self.context:Rail(self.frame, {
+			axis = "v", shadow = "inner", ends = self.box and "tee" or "none",
+			from = { self.frame, "TOPLEFT" }, to = { self.frame, "TOPLEFT" },
+		})
+	end
+	rail:SetScript("OnEnter", function() self:LightColumnLine(rail, true) end)
+	rail:SetScript("OnLeave", function() self:LightColumnLine(rail, false) end)
 	rail:SetScript("OnMouseDown", function(_, button)
 		if button == "LeftButton" then self:Drag(rail, id) end
 	end)
@@ -504,10 +513,47 @@ function Table:Headers()
 			local rail = h.rail
 			local low, high = Limits(self.layout, p)
 			rail:EnableMouse(not p.fixed and c.resize ~= false and low < high)
-			rail.line:SetColorTexture(self.context:ColorRGBA("tableSeparator"))
-			rail.line:SetAlpha(self.opts.columnLines == false and 0 or 0.35)
 			Place(rail, self.pad + p.x + p.w - 4, self.top, 8, self.span)
+			self:PlaceColumnLine(rail, self.pad + p.x + p.w)
 		end
+		self:LightColumnLine(h.rail, false)
+	end
+end
+
+--[[
+A column line's rails, their line at x. A tee's base is the third texel of
+its cell from a line above (the top wall, the rail under the search or the
+header's rail) and the twelfth into a line below (the header's rail, the
+footer's rail or the bottom wall): the rail starts 3 texels above the first
+and ends 2 below the second. Without a box the line runs from the header's
+top to the list's bottom.
+]]
+function Table:PlaceColumnLine(rail, x)
+	local stops, lines = self.lineStops, rail.lines
+	local _, texel = lines[1]:GetMetrics()
+	local left = x - 3 * texel
+	local function Span(line, top, bottom)
+		line.opts.from[3], line.opts.from[4] = left, -top
+		line.opts.to[3], line.opts.to[4] = left, -bottom
+		line:Apply()
+	end
+	if not self.box then
+		Span(lines[1], stops.top, stops.bottom)
+	elseif lines[2] then
+		Span(lines[1], stops.top - 3 * texel, stops.header + 2 * texel)
+		Span(lines[2], stops.header - 3 * texel, stops.bottom + 2 * texel)
+	else
+		Span(lines[1], stops.top - 3 * texel, stops.bottom + 2 * texel)
+	end
+end
+
+-- Shows a column's line (columnLines = false: only while hovered), in the
+-- hover colour while hovered.
+function Table:LightColumnLine(rail, hovered)
+	local shown = rail:IsShown() and (hovered or self.opts.columnLines ~= false)
+	for _, line in ipairs(rail.lines) do
+		if shown ~= not line.hidden then line:SetShown(shown) end
+		line:SetColor(hovered and "borderHover" or "border")
 	end
 end
 
@@ -545,6 +591,9 @@ function Table:Layout()
 	RailAt(self.topRail, y - 4 * texel)
 	RailAt(self.bottomRail, y + height - 3 * texel)
 	self.span = y + height - self.top
+	-- The lines a column line meets: the top wall or the rail under the search,
+	-- the header's rail, and the footer's rail or the bottom wall.
+	self.lineStops = { top = self.top - texel, header = y - texel, bottom = y + height }
 	Place(self.list.frame, pad, y, w, height)
 	self.layout = self:Measure(self.list.area:GetContent():GetWidth())
 	self:Headers()
@@ -724,7 +773,7 @@ function Table:OnCreate(parent, opts)
 		end
 		self.clear = ui:Button(self.frame, {
 			width = 108, text = "Clear filters", symbol = "close", finish = "plain",
-			variant = self.box and "ghost" or "default",
+			variant = self.box and "tertiary" or "secondary",
 			inset = not self.box, shine = not self.box,
 			onClick = function() self:ClearFilters() end,
 		})
@@ -803,7 +852,10 @@ function Table:OnRelease()
 			if cell.widget and cell.widget.Release then cell.widget:Release() end
 		end
 	end
-	for _, h in pairs(self.headers) do if h.icon then h.icon:Release() end end
+	for _, h in pairs(self.headers) do
+		if h.icon then h.icon:Release() end
+		for _, line in ipairs(h.rail.lines) do line:Release() end
+	end
 	for _, widget in ipairs({ self.list, self.reset, self.editor.first, self.editor.second,
 		self.editor.close, self.editor.box, self.search, self.clear }) do widget:Release() end
 	if self.clearRail then self.clearRail:Release() end

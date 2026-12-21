@@ -1,22 +1,28 @@
 local _, ns = ...
 
--- A button and an open tab share the same glow strengths.
+local BUTTON, ROW = 32, 96
+
+-- A button and an open tab share the same glow strengths. The tab is as
+-- tall as Tabs makes one beside a button of that height: the button's lines
+-- are 5 texels less than its height apart, and the tab runs down to the
+-- bottom of the rail's row.
 local function Example(UI, parent, x, y, inner, outer)
 	local holder = CreateFrame("Frame", nil, parent)
-	holder:SetSize(200, 104)
 	holder:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-	local button = UI:Button(holder, { width = 145, height = 32, text = "Button", instant = true })
+	local button = UI:Button(holder, { width = 145, height = BUTTON, text = "Button", instant = true })
 	button:SetPoint("TOPLEFT", 20, -3)
 	button:GetFrame():EnableMouse(false)
 
 	local tab = CreateFrame("Frame", nil, holder)
-	tab:SetSize(145, 48)
-	tab:SetPoint("TOPLEFT", 20, -51)
+	local size, texel = UI:BorderSize(holder)
+	local height = BUTTON - 5 * texel + size
+	holder:SetSize(200, BUTTON + height + 14)
+	tab:SetSize(145, height)
+	tab:SetPoint("TOPLEFT", 20, -(BUTTON + 11))
 	local box = UI:Box(tab, {
 		corners = { bl = "joinChamfer", br = "joinChamfer" }, open = { bottom = true },
 		fill = "panel", shine = true, instant = true,
 	})
-	local size = UI:BorderSize(tab)
 	local rails = {}
 	for index, left in ipairs({ true, false }) do
 		local point = left and "BOTTOMLEFT" or "BOTTOMRIGHT"
@@ -52,9 +58,9 @@ local function Build(UI, page)
 	end
 	for row, inner in ipairs(values) do
 		local text = UI:Text(page, { text = "Inner " .. inner, style = "h3" })
-		text:SetPoint("TOPLEFT", 0, -105 - (row - 1) * 124)
+		text:SetPoint("TOPLEFT", 0, -105 - (row - 1) * ROW)
 		for column, outer in ipairs(values) do
-			Example(UI, page, 90 + (column - 1) * 205, -96 - (row - 1) * 124, inner, outer)
+			Example(UI, page, 90 + (column - 1) * 205, -96 - (row - 1) * ROW, inner, outer)
 		end
 	end
 

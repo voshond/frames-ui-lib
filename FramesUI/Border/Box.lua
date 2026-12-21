@@ -22,6 +22,7 @@ tooltip border's line and halo, on whole pixels.
 		overlay = false,              -- lines on the host itself, no overlay frame (leaf hosts),
 		                              -- or a frame of the caller's (see below)
 		thin = true,                  -- shorter than two cells: no side edges (a ProgressBar's track)
+		narrow = true,                -- narrower than two cells: no top and bottom edges (a Toggle's knob)
 		metrics = { size = s, texel = t, width = w, height = h }, -- known pixel metrics (see SetMetrics)
 	})
 	box:SetColors("surfaceHover", "borderHover")   -- animated
@@ -73,6 +74,9 @@ join the top and bottom edges, so the left and right edges (which would
 have a negative length) are left out. Under 17 texels a corner's wall
 would reach past the other edge. With halo = "outer" and no inset, the
 overlapping cells draw the same line and only the outer halo doubles.
+narrow = true is the same across: for a box between 17 and 27 texels wide
+the left and right corners overlap and the top and bottom edges are left
+out. Both together make a small square from its four corners alone.
 box:SetShape({ corners =, open =, edgeStart = }) restyles the box in place.
 SetColors, SetGlow, SetLight and SetShown do nothing when nothing changes,
 so a unit frame can call them on every event.
@@ -184,10 +188,12 @@ local function IsOpen(opts, edge)
 	return opts.open ~= nil and opts.open[edge] == true
 end
 
--- Whether an edge draws: not open, and not a thin box's wall (its
--- corners' own lines are the wall).
+-- Whether an edge draws: not open, and not a thin box's wall or a narrow
+-- box's top or bottom (its corners' own lines are that side).
 local function EdgeShown(opts, edge)
-	return not IsOpen(opts, edge) and not (opts.thin and (edge == "left" or edge == "right"))
+	if IsOpen(opts, edge) then return false end
+	if edge == "left" or edge == "right" then return not opts.thin end
+	return not opts.narrow
 end
 
 local function IsJoin(style)
@@ -451,7 +457,7 @@ function Box:Changed(size, texel)
 	local open, edgeStart = opts.open, opts.edgeStart
 	return Pieces.Changed(self.signature, size, texel, self.context.theme, self.fillToken,
 		metrics and metrics.width, metrics and metrics.height,
-		opts.shadow, opts.shine, opts.halo, opts.inset, opts.bevel, opts.thin, opts.fillInset, opts.joinShine,
+		opts.shadow, opts.shine, opts.halo, opts.inset, opts.bevel, opts.thin, opts.narrow, opts.fillInset, opts.joinShine,
 		opts.hoverHalo, opts.size,
 		CornerStyle(opts, "tl"), CornerStyle(opts, "tr"), CornerStyle(opts, "bl"), CornerStyle(opts, "br"),
 		IsOpen(opts, "top"), IsOpen(opts, "bottom"), IsOpen(opts, "left"), IsOpen(opts, "right"),

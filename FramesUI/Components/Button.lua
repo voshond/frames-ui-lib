@@ -9,7 +9,8 @@ A push button in the tooltip border.
 		hoverHalo = { beamEdge = "topBottom", intensity = 0.45 }, -- replaces the wash
 		-- Use "left", "right", "top" or "bottom" for a single beam.
 		-- For all edges use { style = "edge" or "wide", intensity = 0.2 }
-		variant = "primary",     -- "default", "primary", "ghost" or "tab" (a side tab, in its panel's colours)
+		variant = "primary",     -- "primary" (solid), "secondary" (outlined, the default), "tertiary"
+		                         -- (a hyperlink) or "tab" (a side tab, in its panel's colours)
 		size = "md",             -- "sm", "md", "lg", "xl": the theme's control heights
 		icon = 134400,           -- optional, a texture path or file ID, left of the text
 		glyph = "chevron",       -- or a glyph of Art/Icons.tga, in the text's colour
@@ -26,7 +27,10 @@ page), disabled (SetEnabled). The border casts a soft inner shadow
 (inset = false turns it off); bevel = true shades the fill lighter at the
 top. Colours come from theme.buttons[variant][state].
 Hover adds unit-frames' mouseover wash; a state's glow token in the theme
-adds a glow around the border (selected default and primary buttons).
+adds a glow around the border (selected secondary and primary buttons).
+A tertiary button draws no box: its accent label fits its width and is
+underlined on hover. The older names still work: "default" is secondary,
+"ghost" tertiary (an IconButton's "ghost" is "icon").
 ]]
 local Motion = FUI.Motion
 local Pixel = FUI.Pixel
@@ -35,6 +39,8 @@ local State = FUI.State
 local Button = FUI.Widget:Extend("Button")
 
 local PADDING, ICON_GAP, MIN_WIDTH = 12, 6, 48
+-- Older variant names.
+local ALIASES = { default = "secondary", ghost = "tertiary" }
 
 -- A button's box options from its own (ButtonSkin shares them).
 function Button.BoxOptions(opts)
@@ -76,6 +82,7 @@ function Button:OnCreate(parent, opts)
 	self.text:SetWordWrap(false)
 	self.text:SetFont(self.context:Font("label"))
 	self.text:SetText(opts.text or "")
+	self:Upgrade()
 	State.Track(self, frame)
 	frame:SetScript("OnClick", function(_, mouseButton)
 		if self.state.disabled then return end
@@ -89,8 +96,33 @@ function Button:OnCreate(parent, opts)
 	end)
 end
 
+-- Makes what the button lacks: the underline for a new button, and for one
+-- an older copy built (Finish.lua). A tertiary button's line under its
+-- label, one pixel tall (OnApply).
+function Button:Upgrade()
+	if self.underline then return end
+	self.underline = self.frame:CreateTexture(nil, "OVERLAY")
+	self.underline:SetColorTexture(1, 1, 1, 1)
+	self.underline:SetPoint("TOPLEFT", self.text, "BOTTOMLEFT", 0, -1)
+	self.underline:SetPoint("TOPRIGHT", self.text, "BOTTOMRIGHT", 0, -1)
+	self.underline:Hide()
+end
+
 function Button:GetVariant()
-	return self.opts.variant or "default"
+	local variant = self.opts.variant or "secondary"
+	return ALIASES[variant] or variant
+end
+
+-- The theme's styles for a button widget's variant. A theme an older copy
+-- built has no newer names: its widgets fall back to the name they were given.
+function Button.Styles(widget)
+	local buttons = widget.context.theme.buttons
+	return buttons[widget:GetVariant()] or buttons[widget.opts.variant or "default"] or buttons.default
+end
+
+-- Whether the variant draws no box.
+function Button:IsBare()
+	return Button.Styles(self).bare == true
 end
 
 -- The theme's height for the size, and never less than two border sizes.
@@ -108,8 +140,10 @@ function Button:OnApply(theme)
 		self.icon:SetSize(iconSize, iconSize)
 		content = content + iconSize + ((self.opts.text or "") ~= "" and ICON_GAP or 0)
 	end
-	local width = self.opts.width or math.max(MIN_WIDTH, Pixel.Snap(frame, content + 2 * PADDING))
+	local padding = self:IsBare() and 0 or PADDING
+	local width = self.opts.width or math.max(padding > 0 and MIN_WIDTH or 0, Pixel.Snap(frame, content + 2 * padding))
 	frame:SetSize(width, height)
+	self.underline:SetHeight(Pixel.Unit(frame))
 	FUI.Highlight.PlaceWash(self.wash, self.box)
 	self:LayoutContent(0)
 	self:MeasureLater(FUI.Widget.Unmeasured(self.text))
@@ -159,17 +193,19 @@ local function GlyphWriter(icon)
 end
 
 function Button.ApplyStyle(widget, label)
-	local styles = widget.context.theme.buttons[widget:GetVariant()]
+	local styles = Button.Styles(widget)
 	local style = styles[widget:GetStateName(styles)] or styles.normal
-	widget.box:SetColors(style.fill, style.border)
+	local bare = styles.bare == true
+	widget.box:SetShown(not bare)
+	if not bare then widget.box:SetColors(style.fill, style.border) end
 	local state = widget.state
-	local hovered = state.hover and not state.pressed and not state.disabled
+	local hovered = state.hover and not state.pressed and not state.disabled and not bare
 	if widget.box.opts.hoverHalo then
 		widget.box:SetHoverHalo(hovered)
 	else
 		FUI.Highlight.SetWash(widget.context, widget.wash, hovered, nil, widget.opts.instant)
 	end
-	widget:SetGlow(style.glow ~= nil, style.glow)
+	widget:SetGlow(not bare and style.glow ~= nil, style.glow)
 	if label then
 		Motion.Color(widget.context, label, "text", widget.context:Color(style.text), TextWriter(label))
 	end
@@ -178,11 +214,25 @@ end
 
 function Button:ApplyState()
 	local style = Button.ApplyStyle(self, self.text)
+	self.underline:SetShown(style.underline == true)
+	if style.underline then
+		Motion.Color(self.context, self.underline, "underline", self.context:Color(style.text), GlyphWriter(self.underline))
+	end
 	if self.tinted then
 		Motion.Color(self.context, self.icon, "glyph", self.context:Color(style.text), GlyphWriter(self.icon))
 	elseif self.icon then
 		self.icon:SetDesaturated(self.state.disabled == true)
-		self.icon:SetAlpha(self.state.disabled and 0.5 or 1)
+		-- An icon variant shades the icon; the others keep its own colours.
+		if self:IsBare() then
+			self.shaded = true
+			Motion.Color(self.context, self.icon, "glyph", self.context:Color(style.text), GlyphWriter(self.icon))
+		else
+			if self.shaded then
+				self.shaded = nil
+				self.icon:SetVertexColor(1, 1, 1)
+			end
+			self.icon:SetAlpha(self.state.disabled and 0.5 or 1)
+		end
 	end
 	self:LayoutContent(self.state.pressed and 1 or 0)
 end
@@ -199,7 +249,7 @@ end
 
 function Button:SetVariant(variant)
 	self.opts.variant = variant
-	self:ApplyState()
+	self:Apply()
 end
 
 function Button:OnRelease()
@@ -210,12 +260,19 @@ end
 --[[
 A square button with only an icon.
 
-	UI:IconButton(parent, { icon = "Interface\\Buttons\\UI-StopButton", tooltip = "Close", variant = "ghost" })
+	UI:IconButton(parent, { symbol = "settings", finish = "plain", tooltip = "Settings", variant = "icon" })
 
 iconSize sets the icon's size inside the button; crop = false shows the
-whole texture (button art rather than an item icon).
+whole texture (button art rather than an item icon). variant = "icon" draws
+no box: only the icon's colour changes on hover (a glyph or plain symbol
+takes the text token, other icons are shaded by it).
 ]]
 local IconButton = Button:Extend("IconButton")
+
+function IconButton:GetVariant()
+	local variant = Button.GetVariant(self)
+	return variant == "tertiary" and "icon" or variant
+end
 
 function IconButton:OnCreate(parent, opts)
 	opts.text = nil
@@ -352,7 +409,7 @@ FramesUI's button look on a button another addon or Blizzard made, such as
 a UIPanelButtonTemplate:
 
 	local skin = UI:ButtonSkin(TradeFrameTradeButton, { variant = "primary" })
-	skin:SetVariant("default")
+	skin:SetVariant("secondary")
 	skin:Release()                 -- the stock look again
 
 The button stays its owner's: its scripts, clicks, label, tooltip and other

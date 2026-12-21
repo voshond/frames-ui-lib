@@ -4,7 +4,7 @@ local _, ns = ...
 -- SetState so the page shows them all at once; the live ones react to the
 -- mouse as usual.
 local STATES = { "normal", "hover", "pressed", "selected", "disabled" }
-local VARIANTS = { "default", "primary", "ghost" }
+local VARIANTS = { "primary", "secondary", "tertiary" }
 local ICONS = {
 	{ "Interface\\Icons\\INV_Misc_QuestionMark", { 0.62, 0.62, 0.62, 1 } },
 	{ "Interface\\Icons\\INV_Misc_Coin_01", { 1, 1, 1, 1 } },
@@ -88,8 +88,17 @@ local function Buttons(UI, page, x)
 		button:SetPoint("TOPLEFT", x + 74 + (column - 1) * 40, -y)
 		Force(button, state)
 	end
-	local close = UI:IconButton(page, { icon = "Interface\\Buttons\\UI-StopButton", crop = false, variant = "ghost" })
-	close:SetPoint("TOPLEFT", x + 74 + #STATES * 40 + 12, -y)
+
+	y = y + 40
+	local bareLabel = UI:Text(page, { text = "icon only", style = "small" })
+	bareLabel:SetPoint("TOPLEFT", x, -(y + 9))
+	for column, state in ipairs(STATES) do
+		local button = UI:IconButton(page, { symbol = "settings", finish = "plain", tooltip = "Settings", variant = "icon" })
+		button:SetPoint("TOPLEFT", x + 74 + (column - 1) * 40, -y)
+		Force(button, state)
+	end
+	local item = UI:IconButton(page, { icon = "Interface\\Icons\\INV_Misc_Gear_01", tooltip = "Settings", variant = "icon" })
+	item:SetPoint("TOPLEFT", x + 74 + #STATES * 40 + 12, -y)
 	return y + 40
 end
 

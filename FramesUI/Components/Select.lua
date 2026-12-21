@@ -216,7 +216,8 @@ end
 
 function Select:LayoutPopup()
 	local popup, frame = self.popup, self.opts.anchor or self.control
-	local inset = self.popupBox:GetInset() + 2
+	-- Rows and the bar run flush to the box's fill: no padding of its own.
+	local inset = self.popupBox:GetInset()
 	local shown = math.min(#self.options, self.opts.maxRows or MAX_ROWS)
 	popup:ClearAllPoints()
 	popup:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -GAP)

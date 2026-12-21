@@ -85,6 +85,7 @@ function Rail:Upgrade()
 		if not self[key] then self[key] = {} end
 	end
 	if not self.channel then self.channel = "rail" .. self.id end
+	if not self.snapped then self.snapped = { from = {}, to = {} } end
 	self.writeLines = function(r, g, b, a)
 		local textures = self.textures
 		for _, key in ipairs(LINES) do
@@ -115,6 +116,15 @@ local function Ends(opts)
 	return ends[1] or "cap", ends[2] or "cap"
 end
 
+--[[
+An anchor's offsets on whole physical pixels of the host. Line art is
+sampled NEAREST: a rail half a pixel off shows the texel beside its line,
+so a vertical rail at a column's edge drew its dark halo and no line.
+]]
+local function Snap(value, unit)
+	return math.floor((value or 0) / unit + 0.5) * unit
+end
+
 local function Bases(opts)
 	local bases = opts.bases
 	if not bases then return 3, 12 end
@@ -134,9 +144,10 @@ function Rail:ApplyEnd(side, style, base, size, texel)
 	Pieces.SetLayer(texture, style == "tee" and "overlay" or "line")
 	Pieces.SetRail(texture, name .. self:Variant())
 	local anchor = side == "from" and self.opts.from or self.opts.to
+	local at = self.snapped[side]
 	local point = side == "from" and "TOPLEFT" or (self.opts.axis == "h" and "TOPRIGHT" or "BOTTOMLEFT")
 	texture:ClearAllPoints()
-	texture:SetPoint(point, anchor[1], anchor[2], anchor[3] or 0, anchor[4] or 0)
+	texture:SetPoint(point, anchor[1], anchor[2], at[1], at[2])
 	texture:SetSize(size, size)
 	texture:Show()
 	self:ApplyShadow(side .. "Shadow", texture, name, texel)
@@ -227,6 +238,10 @@ function Rail:Apply()
 		from[1], from[2], from[3], from[4], to[1], to[2], to[3], to[4]) then
 		return
 	end
+	local unit = FUI.Pixel.Unit(self.host)
+	local snapped = self.snapped
+	snapped.from[1], snapped.from[2] = Snap(from[3], unit), Snap(from[4], unit)
+	snapped.to[1], snapped.to[2] = Snap(to[3], unit), Snap(to[4], unit)
 	local first = self:ApplyEnd("from", fromStyle, fromBase, size, texel)
 	local last = self:ApplyEnd("to", toStyle, toBase, size, texel)
 
@@ -235,12 +250,12 @@ function Rail:Apply()
 	if first then
 		strip:SetPoint("TOPLEFT", first, horizontal and "TOPRIGHT" or "BOTTOMLEFT")
 	else
-		strip:SetPoint("TOPLEFT", from[1], from[2], from[3] or 0, from[4] or 0)
+		strip:SetPoint("TOPLEFT", from[1], from[2], snapped.from[1], snapped.from[2])
 	end
 	if last then
 		strip:SetPoint("BOTTOMRIGHT", last, horizontal and "BOTTOMLEFT" or "TOPRIGHT")
 	else
-		local x, y = to[3] or 0, to[4] or 0
+		local x, y = snapped.to[1], snapped.to[2]
 		if horizontal then y = y - size else x = x + size end
 		strip:SetPoint("BOTTOMRIGHT", to[1], to[2], x, y)
 	end

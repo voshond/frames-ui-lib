@@ -32,9 +32,11 @@
   Reuse the existing control or baked icon. Use `closable = true` on a Panel,
   `UI:CornerClose` on a frame with a Box, or `UI:CloseButton` in a header.
 - For a missing icon, add its name to `symbols/manifest.lua`. Run
-  `luajit scripts/bake-symbols.lua` to fetch Material Symbols Rounded and
-  bake the atlas. For other sources, first save the licensed SVG in
-  `symbols/svg/` and record its license in `THIRD_PARTY_NOTICES.md`.
+  `luajit scripts/bake-symbols.lua` to fetch it from Lucide (`lucide-static`
+  0.469.0, stroke 2, never grown) and bake the atlas. Every symbol has
+  Lucide's stroke: no filled icons. For other sources, first save the
+  licensed SVG in `symbols/svg/` and record its license in
+  `THIRD_PARTY_NOTICES.md`.
   Repeat the bake after changes to the script, manifest or SVGs. Commit the
   source SVGs and `FramesUI/Art/Symbols.*` with the change. The spec checks
   the manifest because renderer versions can shift texels.

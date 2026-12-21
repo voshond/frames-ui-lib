@@ -25,6 +25,11 @@ end
 -- One texel on the mock's 1080 pixel tall screen: one physical pixel.
 local TEXEL = 768 / 1080
 
+-- An offset on whole physical pixels, as rails place their anchors.
+local function Px(value)
+	return math.floor(value / TEXEL + 0.5) * TEXEL
+end
+
 -- The atlas piece a line texture shows.
 local function PieceName(FUI, texture)
 	local coords = State(texture).texCoords
@@ -850,7 +855,7 @@ describe("Border rails #border", function()
 		-- An anchor moved in place redraws.
 		rail.opts.to[4] = -30
 		assert.is_true(Helpers.CountClientCalls("FramesUI/", function() rail:Apply() end) > 1)
-		assert.equals(-30, State(rail.textures.toPiece).points[1][5])
+		Near(Px(-30), State(rail.textures.toPiece).points[1][5], "moved anchor")
 		rail:SetShown(false)
 		assert.is_false(rail.textures.strip:IsShown())
 		rail:SetShown(true)
@@ -870,8 +875,10 @@ describe("Border rails #border", function()
 		local _, first, last, strip = RailPieces(UI, frame, { axis = "h", ends = "tee" })
 		assert.equals("tee.v3.e", PieceName(FUI, first))
 		assert.equals("tee.v12.w", PieceName(FUI, last))
-		assert.same({ "TOPLEFT", frame, "TOPLEFT", 0, -20 }, State(first).points[1])
-		assert.same({ "TOPRIGHT", frame, "TOPRIGHT", 0, -20 }, State(last).points[1])
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", 0 }, { unpack(State(first).points[1], 1, 4) })
+		assert.same({ "TOPRIGHT", frame, "TOPRIGHT", 0 }, { unpack(State(last).points[1], 1, 4) })
+		Near(Px(-20), State(first).points[1][5], "first tee")
+		Near(Px(-20), State(last).points[1][5], "last tee")
 		assert.same({ "TOPLEFT", first, "TOPRIGHT" }, { unpack(State(strip).points[1], 1, 3) })
 		assert.same({ "BOTTOMRIGHT", last, "BOTTOMLEFT" }, { unpack(State(strip).points[2], 1, 3) })
 		-- Tees go on top of the wall they join.
@@ -906,9 +913,21 @@ describe("Border rails #border", function()
 		})
 		assert.is_nil(last)
 		assert.same({ "BOTTOMRIGHT", other, "BOTTOMLEFT", 0 }, { unpack(State(strip).points[2], 1, 4) })
-		Near(12 - 14 * TEXEL, State(strip).points[2][5], "strip bottom")
+		Near(Px(12) - 14 * TEXEL, State(strip).points[2][5], "strip bottom")
 		assert.is_not_nil(first)
 		assert.is_not_nil(rail)
+	end)
+
+	it("puts its anchors on whole pixels, so NEAREST art shows the line", function()
+		local _, UI, frame = Setup()
+		local rail = UI:Rail(frame, {
+			axis = "v", ends = "tee", shadow = "inner",
+			from = { frame, "TOPLEFT", 60.3, -20 }, to = { frame, "BOTTOMLEFT", 60.3, 0 },
+		})
+		local x = State(rail.textures.fromPiece).points[1][4]
+		Near(Px(60.3), x, "from x")
+		Near(0, math.abs(x / TEXEL - math.floor(x / TEXEL + 0.5)), "whole pixels")
+		Near(x, State(rail.textures.toPiece).points[1][4], "to x")
 	end)
 
 	it("refuses tees the atlas has no piece for", function()
