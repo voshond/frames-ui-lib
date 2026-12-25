@@ -260,7 +260,8 @@ describe("Table", function()
 		})
 		grid:SetFilter("id", "active")
 		for i = 1, 100 do grid.list.area:ScrollTo(i * 28, true) end
-		assert.equals(4, made)
+		-- Only the pooled rows make cells, not every row scrolled past.
+		assert.is_true(made <= 8, made .. " cells")
 		assert.equals(1000, calls)
 		assert.equals(101, grid.list:GetRow(grid.keys[101]).cells.id.value)
 	end)

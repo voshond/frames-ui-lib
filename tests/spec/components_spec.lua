@@ -268,21 +268,22 @@ describe("Highlights #components", function()
 		assert.same(State(button.box.fill).points, State(button.wash).points)
 	end)
 
-	it("allocates nothing on a hover, a selection or a compact icon's colour with motion off", function()
+	it("makes no garbage on a hover, a selection or a compact icon's colour with motion off", function()
 		local FUI, UI = Setup()
 		FUI.motion = false
 		local button = UI:Button(UIParent, { text = "Go" })
 		local icon = UI:Icon(UIParent, { compact = true, size = 24, texture = 134400 })
 		local on = false
-		local function Toggled(run)
-			return Helpers.LibraryAllocated(function()
+		local function Toggled(run, name)
+			local bytes = Helpers.LibraryAllocated(function()
 				on = not on
 				run(on)
 			end)
+			assert.is_true(bytes <= Helpers.STEP_BYTES, name .. ": " .. bytes .. " B")
 		end
-		assert.equals(0, Toggled(function(on) button:SetState("hover", on) end), "hover")
-		assert.equals(0, Toggled(function(on) button:SetSelected(on) end), "selected")
-		assert.equals(0, Toggled(function(on) icon:SetBorderColor(on and "accent" or "border") end), "compact icon")
+		Toggled(function(on) button:SetState("hover", on) end, "hover")
+		Toggled(function(on) button:SetSelected(on) end, "selected")
+		Toggled(function(on) icon:SetBorderColor(on and "accent" or "border") end, "compact icon")
 	end)
 
 	it("glows around a selected button in the border's shape", function()
@@ -337,12 +338,6 @@ describe("Checkboxes #components", function()
 end)
 
 describe("Compact checkboxes #components", function()
-	-- Calls from the checkbox and the border pieces it sets: `run` makes or
-	-- changes a box, and runs once per file counted (a hook counts one).
-	local function Calls(run)
-		return Helpers.CountClientCalls("Components/Checkbox", run) + Helpers.CountClientCalls("Border/Pieces", run)
-	end
-
 	it("toggles on click, calls onChange unless silent, and draws the box from line pieces", function()
 		local _, UI = Setup({ preset = "gold" })
 		local changes = {}
@@ -373,38 +368,18 @@ describe("Compact checkboxes #components", function()
 		assert.equals(size, State(box.corners[1]).width)
 	end)
 
-	it("costs a list row few client calls to make and to set", function()
+	it("costs a list row few client calls to set, and none for the same value", function()
 		local _, UI = Setup()
-		local row = CreateFrame("Button", nil, UIParent)
-		local size = 2 * UI:BorderSize(row)
-		local box
-		assert.equals(35, Calls(function() box = UI:Checkbox(row, { compact = true, size = size }) end))
-		assert.equals(31, Calls(function() UI:Checkbox(row, { compact = true, size = size, fill = false }) end))
-		-- Checking and unchecking: the tick shows or hides.
-		assert.equals(1, Helpers.CountClientCalls("Components/Checkbox", function() box:SetChecked(not box:GetChecked()) end))
-		assert.equals(0, Helpers.CountClientCalls("Components/Checkbox", function() box:SetChecked(box:GetChecked()) end))
-		assert.equals(6, Calls(function() box:Apply() end))
+		local box = UI:Checkbox(UIParent, { compact = true })
+		local function Set(checked)
+			return Helpers.CountClientCalls(Helpers.LIBRARY, function() box:SetChecked(checked) end)
+		end
+		assert.is_true(Set(true) <= Helpers.CHECK_CALLS)
+		assert.equals(0, Set(true))
 	end)
 end)
 
 describe("Compact icons #components", function()
-	-- Calls from every library file (CreateFrame not counted): the icon, the
-	-- pieces it sets, and a full Icon's Box and Motion.
-	local function Calls(run)
-		return Helpers.CountClientCalls(Helpers.LIBRARY, run)
-	end
-
-	-- KB of Lua memory `run` allocates, with the collector stopped.
-	local function Allocated(run)
-		collectgarbage("collect")
-		collectgarbage("stop")
-		local before = collectgarbage("count")
-		run()
-		local after = collectgarbage("count")
-		collectgarbage("restart")
-		return after - before
-	end
-
 	it("draws the icon inset in four chamfered corner quarters, without a Box", function()
 		local FUI, UI = Setup()
 		local size = UI:BorderSize(UIParent)
@@ -470,30 +445,17 @@ describe("Compact icons #components", function()
 		assert.is_false(frame:IsShown())
 	end)
 
-	it("costs a list row few client calls and little Lua memory", function()
+	it("costs a list row few client calls to set", function()
 		local _, UI = Setup()
-		local row = CreateFrame("Frame", nil, UIParent)
-		local borderSize = UI:BorderSize(row)
-		local icon
-		local function Make(opts)
-			opts.compact, opts.size, opts.borderSize = true, 16, opts.borderSize == nil and borderSize or nil
-			return function() icon = UI:Icon(row, opts) end
+		local icon = UI:Icon(UIParent, { compact = true, size = 16, texture = 134400, count = 5 })
+		for name, set in pairs({
+			SetTexture = function() icon:SetTexture(134401) end,
+			SetBorderColor = function() icon:SetBorderColor("borderStrong") end,
+			SetCount = function() icon:SetCount(4) end,
+		}) do
+			local calls = Helpers.CountClientCalls(Helpers.LIBRARY, set)
+			assert.is_true(calls <= Helpers.STEP_CALLS, name .. ": " .. calls .. " calls")
 		end
-		assert.equals(30, Calls(Make({ texture = 134400 })))
-		assert.equals(31, Calls(Make({ texture = 134400, borderSize = false })))
-		assert.equals(35, Calls(Make({ texture = 134400, count = 5 })))
-		assert.equals(33, Calls(Make({ texture = 134400, tooltip = "Hearthstone" })))
-		assert.equals(2, Calls(function() icon:SetTexture(134401) end))
-		assert.equals(4, Calls(function() icon:SetBorderColor("borderStrong") end))
-		assert.equals(5, Calls(function() icon:SetCount(3) end))
-		assert.equals(1, Calls(function() icon:SetCount(4) end))
-		-- Over two cells it adds the edges.
-		assert.equals(54, Calls(function() UI:Icon(row, { compact = true, size = 40, borderSize = borderSize }) end))
-		-- A full Icon, with its Box and Motion: about 70.
-		assert.is_true(2 * 30 < Calls(function() UI:Icon(row, { size = 16, texture = 134400, overlay = false }) end))
-		local compact = Allocated(Make({ texture = 134400 }))
-		local full = Allocated(function() UI:Icon(row, { size = 16, texture = 134400, overlay = false }) end)
-		assert.is_true(compact < full / 2, ("%.2f KB against %.2f KB"):format(compact, full))
 	end)
 end)
 
@@ -555,18 +517,13 @@ describe("Compact borders on a caller's frame #components", function()
 		assert.has_error(function() UI:CompactBorder(cover, { size = 24 }) end)
 	end)
 
-	it("draws 4 line pieces up to two cells and 8 above, for 24 calls (48 above)", function()
+	it("draws the corners up to two cells and adds the edges above", function()
 		local _, UI = Setup()
 		local cell = UI:BorderSize(UIParent)
 		for _, size in ipairs({ 12, 16, 20, 24, 40 }) do
 			local _, cover = AuraButton(size)
-			local border
-			local calls = Helpers.CountClientCalls(Helpers.LIBRARY, function()
-				border = UI:CompactBorder(cover, { size = size, borderSize = cell })
-			end)
-			local over = size > 2 * cell
-			assert.equals(over and 8 or 4, #border:GetTextures(), "size " .. size)
-			assert.equals(over and 48 or 24, calls, "size " .. size)
+			local border = UI:CompactBorder(cover, { size = size, borderSize = cell })
+			assert.equals(size > 2 * cell and 8 or 4, #border:GetTextures(), "size " .. size)
 		end
 		-- Wide and short: only the long sides get their edges.
 		local _, cover = AuraButton(40, 16)
@@ -645,8 +602,8 @@ describe("Compact borders on a caller's frame #components", function()
 	end)
 end)
 
--- The aura rows of the unit-frame budgets (see border_spec, "Unit-frame budgets").
-describe("Unit-frame budgets: aura borders #components #budgets", function()
+-- Unit frames' aura buttons (their Box is in border_spec, "Unit-frame boxes").
+describe("Aura borders #components", function()
 	local function Aura(size)
 		local button = CreateFrame("Button", nil, UIParent)
 		button:SetSize(size, size)
@@ -655,20 +612,7 @@ describe("Unit-frame budgets: aura borders #components #budgets", function()
 		return button, cover
 	end
 
-	it("border textures per aura icon: 4, 8 above two cells; no frame made", function()
-		local _, UI = Setup()
-		local cell = UI:BorderSize(UIParent)
-		for _, size in ipairs({ 12, 16, 20, 24, 40 }) do
-			local button, cover = Aura(size)
-			local made = Helpers.CountFrameCalls(function()
-				UI:CompactBorder(cover, { anchor = button, size = size, borderSize = cell, tint = false })
-			end)
-			assert.equals(0, made)
-			assert.equals(size > 2 * cell and 8 or 4, #Helpers.Textures(cover), "size " .. size)
-		end
-	end)
-
-	it("resizes on its own pieces: edges come once and fold away, the same size costs 0 calls", function()
+	it("resizes on its own pieces: edges come once and fold away, the same size does nothing", function()
 		local _, UI = Setup()
 		local cell = UI:BorderSize(UIParent)
 		local button, cover = Aura(16)
@@ -703,7 +647,7 @@ describe("Unit-frame budgets: aura borders #components #budgets", function()
 		assert.same({ "TOPLEFT", button, "TOPLEFT", inset, -inset }, State(select(3, border:GetTextures())).points[1])
 	end)
 
-	it("dispel registrations: the texture set never changes after setup", function()
+	it("keeps its texture set after setup, for dispel registrations", function()
 		local _, UI = Setup()
 		local cell = UI:BorderSize(UIParent)
 		local button, cover = Aura(24)

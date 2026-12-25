@@ -51,6 +51,12 @@
 - wowproof ignores texture `SetScale` and draws nine-slice margins unscaled.
   Build art from plain textures with texture coordinates. Regenerated art
   shows at once: wowproof names its cached conversions by content hash.
+- Specs don't limit the cost of one-time work (creating, opening, settings
+  changes): no call, texture or byte budgets. Only hot paths (a frame, a
+  scroll step, a combat event) get a limit, a loose one from
+  `tests/helpers.lua` (`Helpers.STEP_CALLS`). An unchanged Apply redraws
+  nothing: no client call when the metrics are known. To measure a change,
+  compare `scripts/performance-probe.lua` on two checkouts.
 - Don't edit `FramesUI/Libs/` (vendored) or `.wut/` (fetched).
 - Visual changes: run `scripts/proof.sh [names]` and look at the PNGs in
   `.proof/`. It is wow-ui-testing's render CLI: `--tree` writes the frame
