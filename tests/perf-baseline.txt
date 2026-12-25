@@ -99,10 +99,10 @@ release 500 Text widgets: 11.0 ms
 release 2000 Text widgets: 20.9 ms
 release 8000 Text widgets: 326.7 ms
 
-# After FUL-21 to FUL-25 and the budget work (FramesUI MINOR 46), for comparison with the above.
+# After FUL-21 to FUL-26 (FramesUI MINOR 46), for comparison with the above. Recorded numbers, not limits.
 # Bytes are now the library's own (Helpers.LibraryAllocated stubs the mock's setters); a create
-# also counts its new objects' mock state. "== unit-frame budgets" is the plan's unit-frame Box
-# and aura border; tests/spec budgets pin them.
+# also counts its new objects' mock state. "== unit-frame chrome" is the Box as unit
+# frames draw it and the aura border.
 == motion false
 create Box                             24269 B    74 calls    2 frames    9 textures  
     ClearAllPoints=9 CreateTexture=9 GetEffectiveScale=1 SetColorTexture=1 SetFrameLevel=1 SetPoint=14 SetShown=9 SetSize=5 SetTexCoord=8 SetTexture=8 SetVertexColor=9
@@ -200,14 +200,14 @@ raid 40: colour pass                       0 B  1800 calls    0 frames    0 text
     SetVertexColor=1800
 raid 40: hover sweep                       0 B   640 calls    0 frames    0 textures  
     SetShown=640
-== unit-frame budgets
-budget box: create                     20368 B    64 calls    0 frames    8 textures  
+== unit-frame chrome
+chrome box: create                     20368 B    64 calls    0 frames    8 textures  
     ClearAllPoints=8 CreateTexture=8 SetPoint=12 SetShown=8 SetSize=4 SetTexCoord=8 SetTexture=8 SetVertexColor=8
-budget box: SetGlowColor                   0 B     8 calls    0 frames    0 textures  
+chrome box: SetGlowColor                   0 B     8 calls    0 frames    0 textures  
     SetVertexColor=8
-budget box: SetBorderColorRGBA             0 B     8 calls    0 frames    0 textures  
+chrome box: SetBorderColorRGBA             0 B     8 calls    0 frames    0 textures  
     SetVertexColor=8
-budget box: Apply, same                    0 B     0 calls    0 frames    0 textures  
+chrome box: Apply, same                    0 B     0 calls    0 frames    0 textures  
     
 compact border 16: create               5558 B    24 calls    0 frames    4 textures  
     CreateTexture=4 SetPoint=4 SetSize=4 SetTexCoord=4 SetTexture=4 SetVertexColor=4

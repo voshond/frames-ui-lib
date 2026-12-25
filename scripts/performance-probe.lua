@@ -3,7 +3,8 @@ Offline census of FramesUI in the mocked client: per operation, the Lua
 bytes the library allocates (the mock's setters stubbed out; a create also
 counts its new objects' mock state), the client calls it makes and the
 objects it creates.
-Not a client CPU test: run it on two checkouts to compare a change.
+Not a client CPU test: run it on two checkouts to compare a change. It only
+reports numbers. It has no budgets, and no number here is a target.
 Run from the repository root:
 
   luajit scripts/performance-probe.lua
@@ -200,37 +201,36 @@ Measure(string.format("raid %d: hover sweep", RAID), function()
 end, 10)
 
 --[[
-The budget configuration (tests/spec budgets): the unit frame's Box as the
-plan draws it, instant, with no shadow or fill, on the frame's own border
-child and with known metrics; aura borders with UI:CompactBorder on the
-aura button's cover.
+Unit-frame chrome: the Box as unit frames draw it, instant, with no shadow
+or fill, on the frame's own border child and with known metrics; aura
+borders with UI:CompactBorder on the aura button's cover.
 ]]
-Print("== unit-frame budgets")
-local function BudgetFrame()
+Print("== unit-frame chrome")
+local function ChromeFrame()
 	local button = UnitButton(200, 48)
 	local border = CreateFrame("Frame", nil, button)
 	border:SetAllPoints()
 	return button, border
 end
-local function BudgetBox(button, border)
+local function ChromeBox(button, border)
 	return UI:Box(button, {
 		instant = true, shadow = false, fill = false, overlay = border,
 		metrics = { size = knownSize, texel = knownTexel, width = 200, height = 48 },
 	})
 end
-local budgetFrames = {}
-for index = 1, 25 do budgetFrames[index] = { BudgetFrame() } end
+local chromeFrames = {}
+for index = 1, 25 do chromeFrames[index] = { ChromeFrame() } end
 local made = 0
-Measure("budget box: create", function()
+Measure("chrome box: create", function()
 	made = made + 1
-	local frame = budgetFrames[made]
-	BudgetBox(frame[1], frame[2])
+	local frame = chromeFrames[made]
+	ChromeBox(frame[1], frame[2])
 end, 20)
-local budget = BudgetBox(BudgetFrame())
-budget:SetGlow(true, "accent")
-Measure("budget box: SetGlowColor", function() budget:SetGlowColor(1, 0.1, 0, 1) end)
-Measure("budget box: SetBorderColorRGBA", function() budget:SetBorderColorRGBA(1, 0.1, 0, 1) end)
-Measure("budget box: Apply, same", function() budget:Apply() end)
+local chrome = ChromeBox(ChromeFrame())
+chrome:SetGlow(true, "accent")
+Measure("chrome box: SetGlowColor", function() chrome:SetGlowColor(1, 0.1, 0, 1) end)
+Measure("chrome box: SetBorderColorRGBA", function() chrome:SetBorderColorRGBA(1, 0.1, 0, 1) end)
+Measure("chrome box: Apply, same", function() chrome:Apply() end)
 local auraButton = CreateFrame("Button", nil, parent)
 local auraCover = CreateFrame("Frame", nil, auraButton)
 for _, size in ipairs({ 16, 40 }) do
@@ -238,15 +238,15 @@ for _, size in ipairs({ 16, 40 }) do
 		UI:CompactBorder(auraCover, { anchor = auraButton, size = size, borderSize = cell, tint = false })
 	end, 20)
 end
-local budgetUI = FUI:New("Budget")
+local chromeUI = FUI:New("Chrome")
 for index = 1, RAID do
-	local button, border = BudgetFrame()
-	budgetUI:Box(button, {
+	local button, border = ChromeFrame()
+	chromeUI:Box(button, {
 		instant = true, shadow = false, fill = false, overlay = border,
 		metrics = { size = knownSize, texel = knownTexel, width = 200, height = 48 },
 	})
 end
-Measure(string.format("raid %d: refresh, same settings", RAID), function() budgetUI:RefreshAll() end, 10)
+Measure(string.format("raid %d: refresh, same settings", RAID), function() chromeUI:RefreshAll() end, 10)
 
 for _, count in ipairs({ 500, 2000, 8000 }) do
 	local texts = {}
