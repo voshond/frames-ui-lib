@@ -119,16 +119,14 @@ keeps theme.checkbox.normal's colour when checked.
 	local box = UI:Checkbox(row, {
 		compact = true,
 		size = UI:BorderSize(list:GetFrame()) * 2,   -- measured once per list; else once per box
-		fill = false,                                -- no fill: four client calls less
+		fill = false,                                -- no fill texture
 		checked = true,
 		onChange = function(checkbox, checked) end,
 	})
 	box:SetChecked(false, true)                      -- silent: no onChange
 
-Client calls: making one costs CreateFrame and 35 calls (31 with fill =
-false; one more without size). Checking or unchecking costs 1 (the
-tick's SetShown), the same value again none; SetEnabled and a theme
-change cost 6. size: its side, two border sizes (Context:BorderSize),
+Checking or unchecking only shows or hides the tick; the same value again
+makes no client call. size: its side, two border sizes (Context:BorderSize),
 so its texels land on whole pixels.
 ]]
 local Compact = FUI.Class.Extend(Checkbox, "CompactCheckbox")

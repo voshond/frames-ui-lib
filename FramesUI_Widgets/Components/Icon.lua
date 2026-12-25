@@ -185,10 +185,8 @@ SetTexture, SetSymbol, SetCount, SetBorderColor, SetTooltip, SetEnabled
 and the Widget methods work as on an Icon. size: at least 16 texels (about
 11 units at 1080p), or the chamfer's cut is cropped away.
 
-Client calls (the specs count them): making one costs CreateFrame and 30
-calls (a full Icon about 100), one more without borderSize, 5 more with a
-count, 3 more with a tooltip, 24 more over two cells. SetTexture costs 2,
-SetBorderColor 4, SetCount 1 (5 the first time a count shows).
+It is much cheaper to make and to set than a full Icon, so a list row can
+set it on every bind. scripts/performance-probe.lua reports the numbers.
 ]]
 local Compact = FUI.Class.Extend(Icon, "CompactIcon")
 Icon.Compact = Compact
