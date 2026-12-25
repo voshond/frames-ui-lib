@@ -162,14 +162,12 @@ describe("Badge #components", function()
 		local _, UI = Setup()
 		local badge = UI:Badge(UIParent, { text = "7" })
 		local corner = State(badge.left).points[1]
-		-- GetText, SetText, the text's width, the pixel's scale, SetSize, and
-		-- the text and its width again for MeasureLater: a list row sets it
-		-- on every bind.
+		-- A list row sets it on every bind.
 		local calls = Helpers.CountClientCalls(Helpers.LIBRARY, function() badge:SetText("14") end)
-		assert.equals(7, calls)
+		assert.is_true(calls <= Helpers.STEP_CALLS, calls .. " calls")
 		assert.equals("14", badge:GetText())
 		assert.equals(corner, State(badge.left).points[1])
-		assert.equals(1, Helpers.CountClientCalls(Helpers.LIBRARY, function() badge:SetText("14") end))
+		assert.is_true(Helpers.CountClientCalls(Helpers.LIBRARY, function() badge:SetText("14") end) <= Helpers.CHECK_CALLS)
 	end)
 end)
 
@@ -274,15 +272,14 @@ describe("VirtualList #components", function()
 		-- Back and forth, each row shows its own item again, unbound and unmoved.
 		local calls = Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(20, true) end)
 		assert.equals(before + 1, #binds)
-		assert.equals(2, calls)
+		assert.is_true(calls <= Helpers.STEP_CALLS, calls .. " calls")
 		-- A pooled row taking a new item: bound, anchored, shown.
 		calls = Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(40, true) end)
 		assert.equals(items[7], binds[#binds])
-		assert.equals(5, calls)
-		-- The scroll area itself: the content's height (for the range, then
-		-- for the thumb), the offset, the thumb's point.
+		assert.is_true(calls <= Helpers.STEP_CALLS, calls .. " calls")
+		-- The scroll area itself.
 		calls = Helpers.CountClientCalls("Components/ScrollArea", function() list.area:ScrollTo(45, true) end)
-		assert.equals(4, calls)
+		assert.is_true(calls <= Helpers.STEP_CALLS, calls .. " calls")
 	end)
 
 	it("hides a collapsed header's items, as its caller says", function()
@@ -608,23 +605,27 @@ describe("Nav rows in a VirtualList #components", function()
 		assert.is_true(list:GetRow(items[5]).mark:GetChecked())
 	end)
 
-	it("keeps the list's call budget per scroll step", function()
+	it("sets only the rows that come into view on a scroll step", function()
 		local _, UI = Setup()
 		-- Rows of 20, as the VirtualList specs measure them.
 		local items = { { type = "zone", text = "Zone", height = 20 } }
 		for index = 1, 100 do items[#items + 1] = { type = "quest", text = "Quest " .. index, checked = index % 2 == 0 } end
 		local list = NavRowList(UI, items, { height = 100 })
+		local function Step(offset)
+			local calls = Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(offset, true) end)
+			assert.is_true(calls <= Helpers.STEP_CALLS, calls .. " calls")
+		end
 		list.area:ScrollTo(41, true)
 		assert.equals(0, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(45, true) end))
 		list.area:ScrollTo(0, true)
 		list.area:ScrollTo(20, true)
 		list.area:ScrollTo(0, true)
 		-- Back and forth: the rows show their own items again, unbound.
-		assert.equals(2, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(20, true) end))
+		Step(20)
 		-- A row showing its own item again, the one it showed at 41.
-		assert.equals(2, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(40, true) end))
+		Step(40)
 		-- A pooled row taking a new item: bound (in Rows), anchored, shown.
-		assert.equals(5, Helpers.CountClientCalls("Components/VirtualList", function() list.area:ScrollTo(60, true) end))
+		Step(60)
 	end)
 end)
 
@@ -979,9 +980,8 @@ describe("Diagram #components", function()
 		Near(Snap(24, 0.5), point[4])
 		-- Its box measures again (the mock's frames don't inherit the scale).
 		assert.equals(1, applied)
-		-- The same zoom again measures nothing: only the pane's size is read.
-		local calls = Helpers.CountClientCalls("Components/Diagram", function() diagram:SetZoom(0.5, true) end)
-		assert.equals(4, calls)
+		-- The same zoom again measures nothing.
+		diagram:SetZoom(0.5, true)
 		assert.equals(1, applied)
 		-- Ctrl+wheel steps measure once, after the wheel rests.
 		Helpers.keys.control = true

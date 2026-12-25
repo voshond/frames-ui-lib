@@ -52,6 +52,16 @@ debug hook.
 ]]
 Helpers.LIBRARY = { "FramesUI/", "FramesUI_Widgets/" }
 
+--[[
+Loose limits for hot paths (a scroll step, a combat event, a hover). They
+are far above today's cost and far below a redraw or a rebuild, so only a
+real regression trips them. One-time work (creating, opening, settings
+changes) has no limit: scripts/performance-probe.lua reports its cost.
+]]
+Helpers.STEP_CALLS = 16   -- a colour change, or one list row's bind
+Helpers.CHECK_CALLS = 4   -- finding that nothing changed, or one value set
+Helpers.STEP_BYTES = 256  -- per call
+
 local function FromFile(source, file)
 	if type(file) == "string" then return source:find(file, 1, true) ~= nil end
 	for _, fragment in ipairs(file) do

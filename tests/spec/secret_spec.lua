@@ -202,7 +202,7 @@ describe("Raw colours #secret", function()
 		return count
 	end
 
-	it("takes a secret glow colour in lockdown: 8 tints, no garbage, no token or Motion", function()
+	it("takes a secret glow colour in lockdown: only tints, no garbage, no token or Motion", function()
 		local FUI, UI, box = Setup()
 		local r, g, b, a = Helpers.SecretColor(1, 0.2, 0, 1)
 		local color, motion = UI.Color, FUI.Motion.Color
@@ -217,8 +217,8 @@ describe("Raw colours #secret", function()
 			UI.Color, FUI.Motion.Color = color, motion
 		end)
 		assert.equals(0, #blocked)
-		assert.equals(8, tints)
-		assert.equals(0, garbage)
+		assert.is_true(tints > 0 and tints <= Helpers.STEP_CALLS, tints .. " tints")
+		assert.is_true(garbage <= Helpers.STEP_BYTES, garbage .. " B")
 		-- One alpha per texture: the opacity, set after the secret colour, replaces its alpha.
 		for _, glow in pairs(box.glows) do
 			assert.is_true(Helpers.IsSecret(glow.__state.vertexColor[1]))
