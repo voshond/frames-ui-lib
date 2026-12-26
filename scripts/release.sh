@@ -2,7 +2,8 @@
 # Tags origin/main as the next FramesUI release and makes its GitHub release.
 # The tag is v1.<MINOR>.<patch>: MINOR from FramesUI/Core/Init.lua, patch one
 # above the newest tag with that MINOR (0 for a new MINOR). Addons pin the
-# printed SHA in .framesui-version (see README, "Embedding").
+# printed SHA in .framesui-version (see README, "Using FramesUI in an addon").
+# The release carries the installable ZIP and its checksum (scripts/package.sh).
 #
 #   bash scripts/release.sh [--dry-run]
 set -euo pipefail
@@ -27,4 +28,8 @@ tag="v1.$minor.$patch"
 
 echo "$sha # $tag"
 ((dry)) && exit 0
-gh release create "$tag" --repo voshond/frames-ui-lib --target "$sha" --generate-notes --title "FramesUI $tag"
+files="$(mktemp -d)"
+trap 'rm -rf -- "$files"' EXIT
+archive="$(bash scripts/package.sh "$sha" "$tag" "$files")"
+gh release create "$tag" "$archive" "$archive.sha256" --repo voshond/frames-ui-lib --target "$sha" \
+	--generate-notes --title "FramesUI $tag"

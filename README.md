@@ -25,7 +25,7 @@ FramesUI_Gallery/    demo addon: /fui shows every piece and component
 symbols/             manifest.lua and the SVG sources of the baked symbols
 scripts/             generate-art.lua, bake-symbols.lua, install.sh, proof.sh, run-tests.sh,
                      fetch-framesui.sh (addons copy it), release.sh,
-                     performance-probe.lua
+                     package.sh (the release ZIP), performance-probe.lua
 tests/               specs and proof scenarios (wow-ui-testing)
 ```
 
@@ -76,8 +76,17 @@ To use it:
    53d7dbeba16af41182f8327e6f8e58a4b16be197 # v1.52.0
    ```
 
-5. Don't put FramesUI in the addon's zip. Players install the FramesUI
-   release (both folders) beside it.
+5. Never load FramesUI from inside the addon's own folder. Players get it in
+   one of two ways:
+
+   - The addon's ZIP holds the folders `FramesUI` and `FramesUI_Widgets`
+     beside its own, at the commit it pins. UnitFrames ships this way.
+   - They install `FramesUI-v1.<MINOR>.<patch>.zip` from this repository's
+     releases into `Interface/AddOns`.
+
+   Two addons that ship it share one folder, and the one installed last
+   wins. So check the MINOR: `LibStub("FramesUI-1.0").MINOR` can be older
+   than the one the addon pins.
 
 `FRAMES_UI_SRC=<frames-ui-lib checkout>` takes the commit from a local
 repository, to try unreleased work.
@@ -100,7 +109,8 @@ FramesUI addon, and LibStub keeps the newest (MINOR 53 and up):
 Releases are tagged `v1.<MINOR>.<patch>`: `1` is the major version of
 `FramesUI-1.0`, `MINOR` the LibStub minor in `FramesUI/Core/Init.lua`.
 `bash scripts/release.sh` tags the head of `main` and makes the GitHub
-release; a change an addon can see raises `MINOR` first.
+release with the installable ZIP; a change an addon can see raises `MINOR`
+first. `bash scripts/package.sh <commit> <version> <directory>` builds the ZIP alone.
 
 Each addon makes its own context. The context holds the addon's theme, so
 addons never share colours:
