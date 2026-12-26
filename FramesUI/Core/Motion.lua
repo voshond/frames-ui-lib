@@ -69,6 +69,8 @@ function Motion.Values(context, owner, channel, values, write, opts)
 	local handle = Poly(owner)
 	local names = keys[channel]
 	local target = targets[channel]
+	-- Another owner on this channel may have other names: Polymorph rejects those.
+	wipe(target)
 	for name, value in pairs(values) do target[names[name]] = value end
 	if not known then
 		channels = channels or {}
