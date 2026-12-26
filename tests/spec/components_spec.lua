@@ -1326,6 +1326,16 @@ describe("SegmentButton #components", function()
 		control:Apply()
 		assert.same({ second.left, second.width }, { Indicator(control) })
 	end)
+
+	it("shares its motion channel with a toggle, whose knob has no width", function()
+		local FUI, UI = Setup()
+		FUI.motion = true
+		local toggle = UI:Toggle(UIParent, { label = "Toggle" })
+		local control = UI:SegmentButton(UIParent, { options = OPTIONS, value = "buy", width = 240 })
+		control:SetValue("sell")
+		assert.has_no_error(function() toggle:SetValue(true) end)
+		assert.is_true(toggle:GetValue())
+	end)
 end)
 
 describe("ScrollArea #components", function()

@@ -14,7 +14,7 @@ newest; each of this library's files returns at once when its copy lost
 ]]
 -- Raise MINOR with every change an embedding addon can see: with equal
 -- minors the first copy loaded wins, however old it is.
-local MAJOR, MINOR = "FramesUI-1.0", 53
+local MAJOR, MINOR = "FramesUI-1.0", 54
 local FUI, upgradedFrom = LibStub:NewLibrary(MAJOR, MINOR)
 if not FUI then return end
 
